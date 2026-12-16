@@ -1,0 +1,20 @@
+# Copyrighted ROMs: never commit or redistribute
+/base roms/
+
+# External reference projects (each has its own repository)
+/MegaManXSNESRecomp/
+/coop-anything/
+
+# ROM files anywhere in the tree
+*.nes
+
+# Build output, including generated C (ROM-derived)
+/build/
+
+# Save files and save states
+*.sav
+*.srm
+*.state
+
+# Logs
+*.log
