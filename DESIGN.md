@@ -1,0 +1,201 @@
+# Mega Man Legacy Recompiled (working title: MMMulti)
+
+> **Status:** Design / pre-development. Nothing in this document is built yet.
+> It sets direction, scope and conventions for the repository.
+
+Play the six NES *Mega Man* games natively on PC from a single launcher, using
+static recompilation of the original 6502 code — no emulator core in the main
+loop. The long-term goal is to follow the path proven by
+[MegaManXSNESRecomp](https://github.com/mstan/MegaManXSNESRecomp): faithful
+native ports first, then quality-of-life features, widescreen, local co-op,
+netplay and cross-game mods.
+
+Players supply their own legally-dumped ROMs. **No ROM or ROM-derived data is
+ever committed to or distributed from this repository.**
+
+---
+
+## 1. Goals
+
+### Primary goals
+1. **One launcher, six games.** *Mega Man* 1 through 6 (USA) selectable from a
+   shared launcher, each verified against a known-good ROM dump.
+2. **Static recompilation.** Translate known 6502 code blocks to C at build
+   time; fall back to a linked interpreter for anything untranslated, and
+   report native vs. interpreted execution at exit (as MMX Recomp does for 65816).
+3. **Accuracy first.** Every game must be completable and behave like the
+   original before any enhancement lands. Enhancements are opt-in mods.
+4. **Shared engine, thin titles.** NES hardware (CPU glue, PPU, APU, mappers,
+   input) lives in one shared framework; each game supplies only its
+   declarations, hooks and game-specific code.
+
+### Stretch goals (post-parity, opt-in via **Mods**)
+| Planned | Feature | What it adds |
+|:-------:|---------|--------------|
+| &#9744; | **Battery-style saves** | Remember passwords (MM2–MM6) and prefill them; optional save states and rewind. |
+| &#9744; | **Adaptive widescreen** | Expanded gameplay view at 16:9 / 21:9, where the level layout allows it. |
+| &#9744; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. |
+| &#9744; | **Enhanced audio** | Per-channel mixing, optional remixed/MSU-style music packs (user-supplied). |
+| &#9744; | **Local co-op** | Second player (e.g. Proto Man or a second Mega Man) with independent health/weapons. Research via `coop-anything/`. |
+| &#9744; | **Netplay** | Two-player online co-op with rollback, modelled on MMX Recomp's netplay. |
+| &#9744; | **Cross-game mods** | E.g. Mega Buster charge / slide in MM1–MM3, weapons imported between games. |
+| &#9744; | **Boss Rush** | Robot Master gauntlets per game and across all six. |
+
+### Non-goals
+- Shipping ROMs, extracted graphics, music or any copyrighted game data.
+- Supporting ROM hacks, translations or non-USA revisions in the first release
+  (JP *Rockman* variants may be added later as separate targets, as MMX does
+  with *Rockman X*).
+- A general-purpose NES emulator.
+
+---
+
+## 2. Supported ROMs
+
+Each title targets exactly one dump. The launcher strips the 16-byte iNES
+header before checking, so the hashes below are for the **headerless** PRG+CHR
+data. Mapper/size values are as reported by the local dumps' iNES headers and
+should be confirmed against No-Intro / NesCartDB before they are locked in.
+
+| Game | Expected file (No-Intro) | Mapper | PRG | CHR | SHA-256 (headerless) |
+|------|--------------------------|:------:|----:|----:|----------------------|
+| Mega Man   | `Mega Man (USA).nes`         | 2 (UxROM) | 128 KiB | RAM     | `5314ad0c406161195b6bb100ee11304bab8af121bba85992be896d5cb26b109e` |
+| Mega Man 2 | `Mega Man 2 (USA).nes`       | 1 (MMC1)  | 256 KiB | RAM     | `1e588d435e75d80c5c0b578b4fa8d196f2cf4346c11c9a7b7e435d768828ad01` |
+| Mega Man 3 | `Mega Man 3 (USA).nes`       | 4 (MMC3)  | 256 KiB | 128 KiB | `5b85c1ff632c6ac34742ac87b9c8ddee9a13827caf1212ecfa1d11f1f9dece50` |
+| Mega Man 4 | `Mega Man 4 (USA) (Rev 1).nes` | 4 (MMC3)| 512 KiB | RAM     | `ed8bc89c9cd44bf566666451779d7db2da3d9c211ff2a4824372c172b554e05b` |
+| Mega Man 5 | `Mega Man 5 (USA).nes`       | 4 (MMC3)  | 256 KiB | 256 KiB | `4ddb728c3a007f1aa7184b60a1355cfd376cae46edc007fd48e6bcf41207cdb7` |
+| Mega Man 6 | `Mega Man 6 (USA).nes`       | 4 (MMC3)  | 512 KiB | RAM     | `2037babe50fed7a13b6f6559914cb81497245c9477592e6f8da183df09a3609a` |
+
+SHA-1 (headerless), for bug reports:
+
+| Game | SHA-1 |
+|------|-------|
+| Mega Man   | `6047e52929dfe8ed4708d325766ccb8d3d583c7d` |
+| Mega Man 2 | `2ec08f9341003ded125458df8697ca5ef09d2209` |
+| Mega Man 3 | `6780b3fcc547c013ee45afac6bb30c6fc6d8b46e` |
+| Mega Man 4 | `c70db279964e0f835427ca0a406d54a45ae7783a` |
+| Mega Man 5 | `36842491bb513c80beb9f2fb2aa30edaa1121ca4` |
+| Mega Man 6 | `26d33987cff21c651fe3d638f4a739c33a18c240` |
+
+Like MMX Recomp, the launcher should **refuse** an unrecognized dump and say
+what it got versus what it needs (wrong revision, wrong region, Legacy
+Collection extract, patched ROM, archive not extracted, etc.).
+
+Only three mappers are required for all six games: **UxROM (2), MMC1 (1) and
+MMC3 (4)**. MMC3 scanline IRQs (used for status bars and split scrolling in
+MM3–MM6) are the main timing-sensitive hardware feature to get right.
+
+---
+
+## 3. Architecture
+
+```
+            ┌──────────────────────────── build time ───────────────────────────┐
+ user ROM ─►│ ROM verify ─► 6502 recompiler ─► generated C (build/generated/)   │
+            │                 ▲                                                  │
+            │    per-bank decls / hints (recomp/<game>/bank*.cfg, symbols/)      │
+            └───────────────────────────────────┬────────────────────────────────┘
+                                                ▼
+ ┌──────────────────────────────── runtime ─────────────────────────────────────┐
+ │ Launcher UI (game select, ROM picker, controls, mods, hotkeys)               │
+ │   └─► Title module (MM1…MM6): generated code + hand-written hooks            │
+ │         └─► Shared NES framework                                             │
+ │               CPU state glue · interpreter fallback · mappers (UxROM/MMC1/   │
+ │               MMC3) · PPU renderer · APU audio · input · saves/states ·      │
+ │               diagnostics/replay · (later) widescreen, co-op, netplay        │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key components
+- **Recompiler (6502 → C).** Translates known code blocks per PRG bank. Bank
+  switching makes control flow bank-relative, so declarations are keyed by
+  `(bank, address)`. Indirect jumps (`JMP ($xxxx)`, jump tables via `RTS`
+  tricks) need hand-written hints.
+- **Interpreter fallback.** Runs anything not statically translated; counts
+  are logged so coverage can be driven toward 100% native.
+- **PPU.** Start with a scanline-accurate (LLE-style) renderer as the
+  correctness reference; consider a cached high-level (HLE) compositor later
+  for performance and widescreen, selectable at build time as MMX does.
+- **APU.** 2A03 pulse/triangle/noise/DMC. No expansion audio is needed for
+  the USA releases.
+- **Title modules.** One per game, each with its own `title.json`-style
+  metadata, bank configs, symbols and hooks. Games share as much as possible;
+  MM3–MM6 share an engine lineage, so hooks may be reusable across them.
+- **Launcher.** Single executable; pick a game, then configure ROM, controls,
+  mods and hotkeys. Reopen in-game via a hotkey.
+
+### Open questions
+- **Framework source:** build a new NES framework, or adapt/port an existing
+  one (e.g. the structure of `snesrecomp`) to 6502/NES? Evaluate reuse of
+  `recomp-ui` for the launcher.
+- **One binary or six?** A single executable with six title modules versus
+  per-game executables behind a shared launcher.
+- **Disassembly sources:** identify community disassemblies for MM1–MM6 to
+  supply symbol names (the role `dizProjects` plays for MMX).
+- **Licensing:** decide the license for original code (MMX Recomp uses
+  PolyForm Noncommercial 1.0.0 with a `PERMISSIONS.md`).
+
+---
+
+## 4. Proposed repository layout
+
+| Path | Purpose |
+|------|---------|
+| `DESIGN.md` | This document. |
+| `README.md` | Player-facing overview (written once something is playable). |
+| `src/` | Runtime C: CPU state glue, NMI/IRQ orchestration, hand-written bodies. |
+| `games/mm1/` … `games/mm6/` | Per-title metadata, bank configs (`bank*.cfg`), symbols and hooks. |
+| `framework/` | Shared NES recompiler + runtime (likely a pinned submodule later). |
+| `launcher/` | Launcher UI (or a pinned shared UI submodule). |
+| `tools/` | Build, ROM-verify, packaging and diagnostic scripts. |
+| `tests/` | ROM-backed tests (run only with user-supplied ROMs). |
+| `docs/` | Per-feature and per-game documentation. |
+| `third_party/` | Vendored dependencies with their own licenses. |
+| `build/` | Build output, including `build/generated/`. **Never committed.** |
+
+### Not checked in (external / local-only)
+These live in the working directory for reference but are excluded via
+`.gitignore`:
+
+| Path | Why |
+|------|-----|
+| `base roms/` | Copyrighted ROMs — never committed or redistributed. |
+| `MegaManXSNESRecomp/` | Reference project (its own repository). |
+| `coop-anything/` | Reference project for co-op research (its own repository). |
+| `build/`, `*.nes`, save files, logs | Generated or ROM-derived. |
+
+---
+
+## 5. Roadmap
+
+1. **Bootstrap** — repo, `.gitignore`, this design doc, ROM verification tool.
+2. **Framework** — 6502 recompiler, interpreter fallback, UxROM mapper, PPU,
+   APU, input. Target: *Mega Man* (MM1) boots to the title screen.
+3. **MM1 parity** — fully completable, native-code coverage tracked.
+4. **MMC1 → MM2**, then **MMC3 → MM3–MM6**, reaching parity for each.
+5. **Launcher** — unified game select, controls, settings, hotkeys.
+6. **Quality of life** — saves/states, rewind, diagnostics/replay, flicker fix.
+7. **Enhancements** — widescreen, co-op, netplay, cross-game mods.
+
+---
+
+## 6. Conventions
+
+- **No ROM data in Git.** Generated C and anything extracted from a ROM stays
+  in the build directory.
+- **Accuracy before features.** Every enhancement is a toggleable mod and must
+  not change behavior when disabled.
+- **Reproducible bugs.** Aim for MMX-style diagnostics: logs, input replays and
+  state checkpoints that a developer can replay against the same build and ROM.
+- **Credit sources.** Disassemblies, art and code from others are credited in
+  `docs/` and keep their own licenses.
+
+---
+
+## References
+- [MegaManXSNESRecomp](https://github.com/mstan/MegaManXSNESRecomp) — direction
+  and structure for this project (static recompilation, launcher, mods, netplay).
+- [snesrecomp](https://github.com/mstan/snesrecomp) — the shared framework MMX
+  Recomp builds on; model for a shared NES framework.
+- [coop-anything](https://github.com/cranebeaker/coop-anything) — research and
+  playbook for adding co-op to single-player games.
