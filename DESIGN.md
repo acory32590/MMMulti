@@ -66,9 +66,14 @@ should be confirmed against No-Intro / NesCartDB before they are locked in.
 | Mega Man   | `Mega Man (USA).nes`         | 2 (UxROM) | 128 KiB | RAM     | `5314ad0c406161195b6bb100ee11304bab8af121bba85992be896d5cb26b109e` |
 | Mega Man 2 | `Mega Man 2 (USA).nes`       | 1 (MMC1)  | 256 KiB | RAM     | `1e588d435e75d80c5c0b578b4fa8d196f2cf4346c11c9a7b7e435d768828ad01` |
 | Mega Man 3 | `Mega Man 3 (USA).nes`       | 4 (MMC3)  | 256 KiB | 128 KiB | `5b85c1ff632c6ac34742ac87b9c8ddee9a13827caf1212ecfa1d11f1f9dece50` |
-| Mega Man 4 | `Mega Man 4 (USA) (Rev 1).nes` | 4 (MMC3)| 512 KiB | RAM     | `ed8bc89c9cd44bf566666451779d7db2da3d9c211ff2a4824372c172b554e05b` |
+| Mega Man 4 | `Mega Man 4 (USA).nes`       | 4 (MMC3)  | 512 KiB | RAM     | `a1fda74d03a9dd0c168b1ecae66803d78723cf7ccd85a482dedf017b97e660e8` |
 | Mega Man 5 | `Mega Man 5 (USA).nes`       | 4 (MMC3)  | 256 KiB | 256 KiB | `4ddb728c3a007f1aa7184b60a1355cfd376cae46edc007fd48e6bcf41207cdb7` |
 | Mega Man 6 | `Mega Man 6 (USA).nes`       | 4 (MMC3)  | 512 KiB | RAM     | `2037babe50fed7a13b6f6559914cb81497245c9477592e6f8da183df09a3609a` |
+
+Mega Man 4 is the original USA release, not Rev 1: the upstream MM4 port and
+the other ports' MM4-based features (slide, charge shot) accept only this
+revision. All six dumps match their upstream ports (headerless CRC32 checked
+2026-12-15; see `plans/2026-12-15-upstream-survey.md`).
 
 SHA-1 (headerless), for bug reports:
 
@@ -77,7 +82,7 @@ SHA-1 (headerless), for bug reports:
 | Mega Man   | `6047e52929dfe8ed4708d325766ccb8d3d583c7d` |
 | Mega Man 2 | `2ec08f9341003ded125458df8697ca5ef09d2209` |
 | Mega Man 3 | `6780b3fcc547c013ee45afac6bb30c6fc6d8b46e` |
-| Mega Man 4 | `c70db279964e0f835427ca0a406d54a45ae7783a` |
+| Mega Man 4 | `673a888c468abe33fb0b3f063c6837dd21d5d32b` |
 | Mega Man 5 | `36842491bb513c80beb9f2fb2aa30edaa1121ca4` |
 | Mega Man 6 | `26d33987cff21c651fe3d638f4a739c33a18c240` |
 

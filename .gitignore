@@ -19,3 +19,7 @@
 
 # Logs
 *.log
+
+# Upstream ports and disassemblies cloned for the survey (their own repos)
+/ports/
+/disasm/
