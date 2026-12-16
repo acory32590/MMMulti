@@ -145,8 +145,8 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   ca65/ld65 `-Ln` label file into the `symbols.sym` format that `game.toml`
   reads through `symbol_file`. Community disassemblies exist for every game:
 
-  | Game | ca65 disassembly (works with the converter) | Other disassembly |
-  |------|---------------------------------------------|-------------------|
+  | Game | Primary: plasticsmoke, ca65, MIT | Fallback: refreshing-lemonade, no license |
+  |------|----------------------------------|-------------------------------------------|
   | MM1 | [plasticsmoke/megaman1-disassembly-ca65](https://github.com/plasticsmoke/megaman1-disassembly-ca65) | — |
   | MM2 | [plasticsmoke/megaman2-disassembly-ca65](https://github.com/plasticsmoke/megaman2-disassembly-ca65) | — |
   | MM3 | [plasticsmoke/megaman3-disassembly-ca65](https://github.com/plasticsmoke/megaman3-disassembly-ca65) | [refreshing-lemonade/megaman3-disassembly](https://github.com/refreshing-lemonade/megaman3-disassembly) (source of the MM3 port's `symbols.sym`) |
@@ -154,10 +154,19 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   | MM5 | [plasticsmoke/megaman5-disassembly-ca65](https://github.com/plasticsmoke/megaman5-disassembly-ca65) | [refreshing-lemonade/megaman5-disassembly](https://github.com/refreshing-lemonade/megaman5-disassembly) |
   | MM6 | — | [refreshing-lemonade/megaman6-disassembly](https://github.com/refreshing-lemonade/megaman6-disassembly) |
 
-  None of these repositories has a license file. Before committing symbol
-  files derived from one, ask its author for permission and credit it in
-  `docs/`. Also confirm that each disassembly matches the ROM revision in
-  section 2.
+  - **plasticsmoke** disassemblies are MIT-licensed. They are the primary
+    source and are credited in `docs/`, keeping their MIT notice.
+  - **refreshing-lemonade** disassemblies have no license. They are a
+    fallback source, credited in `docs/`. Permission to use them has been
+    requested from the author; record the answer here when it arrives. MM6
+    has only this source.
+  - **Generate `symbols.sym` ourselves first.** For each game, build the
+    primary ca65 disassembly with `ld65 -Ln` and convert the label file with
+    nesrecomp's `build_symbols_from_lbl.py`. Use the fallback only where the
+    primary source has no coverage, and do not copy `symbols.sym` files from
+    other ports.
+  - Confirm that each disassembly matches the ROM revision in section 2
+    before generating symbols from it.
 - **Licensing:** decided. MMMulti's own code is under the PolyForm
   Noncommercial License 1.0.0 (`LICENSE`), with additional permissions in
   `PERMISSIONS.md`. Upstream code such as nesrecomp keeps its own license.
