@@ -106,7 +106,10 @@ them needs the developer's approval.
    - **player indicators:** whether upstream already draws any per-player
      marker, how extra sprites are drawn alongside the game's own (sprite
      slots, the 8-sprites-per-scanline limit and the "No sprite flicker"
-     option), and how palettes are chosen, so P1–P4 labels can be added;
+     option), and how palettes are chosen, so P1–P4 labels can be added.
+     Co-op will require "No sprite flicker" to be on, so also check how
+     upstream ties mods together (co-op already turns on Proto Man as a
+     dependency) and whether the flicker option can be forced on and locked;
    - **netplay:** how recomp-net and rollback are wired in, and the seat
      limit;
    - **save states and logging:** which parts are nesrecomp and which are

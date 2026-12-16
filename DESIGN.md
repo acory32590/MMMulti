@@ -36,8 +36,8 @@ ever committed to or distributed from this repository.**
 | Planned | Feature | What it adds |
 |:-------:|---------|--------------|
 | &#9744; | **Save states** | The priority: save and load state at any point. Rewind and remembering passwords (MM2–MM6) are optional extras. |
-| &#9744; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. |
-| &#9744; | **Local co-op** | Up to four players with independent health/weapons. Proof of concept with two players first, then expand to four. Research via `coop-anything/`. |
+| &#9744; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. Required by co-op, so it is built before co-op. |
+| &#9744; | **Local co-op** | Up to four players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P4" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Proof of concept with two players first, then expand to four. Research via `coop-anything/`. |
 | &#9744; | **Netplay** | Up to four-player online co-op with save states, modelled on MMX Recomp's netplay. Two players first, then expand to four, following local co-op. |
 | &#9744; | **Cross-game mods** | E.g. Mega Buster charge / slide in MM1–MM3, weapons imported between games. |
 
@@ -139,7 +139,9 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   is the model for features and UI interaction (launcher, mods, co-op,
   netplay, diagnostics).
 - **One binary:** the goal is a single executable containing all six title
-  modules.
+  modules, linked against one shared nesrecomp, with per-game code taken
+  from the upstream Mega Man ports (approach A in
+  `plans/2026-12-15-upstream-survey.md`).
 - **Disassembly sources:** nesrecomp has the tooling but no Mega Man
   disassemblies of its own. `tools/build_symbols_from_lbl.py` converts a
   ca65/ld65 `-Ln` label file into the `symbols.sym` format that `game.toml`
@@ -212,7 +214,7 @@ These live in the working directory for reference but are excluded via
 4. **MMC1 → MM2**, then **MMC3 → MM3–MM6**, reaching parity for each.
 5. **Launcher** — unified game select, controls, settings, hotkeys.
 6. **Quality of life** — save states (rewind and passwords optional),
-   diagnostics/replay, flicker fix.
+   diagnostics/replay, flicker fix (required before co-op).
 7. **Enhancements** — local co-op (2 then 4 players), netplay (2 then 4
    players), cross-game mods.
 
