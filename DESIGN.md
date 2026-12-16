@@ -212,6 +212,18 @@ plan doc in `plans/`, written and agreed before implementation begins.
   - **Open questions** — with the developer's answers recorded inline.
   - **Deploy** — release and packaging steps, if needed.
   - **Testing** — how the work is verified, including which games and ROMs.
+- **Other sections to consider:**
+  - **Status** — Draft, Approved, In progress, Done or Abandoned.
+  - **Non-goals / scope** — what the work deliberately leaves out.
+  - **Affected games** — which of MM1–MM6 the work touches, and what was
+    verified on each. The games share engine code, so a change for one can
+    break another.
+  - **Accuracy check** — for mods, confirmation that the game behaves exactly
+    like the original when the mod is off.
+  - **Logging** — new log output the feature adds, so user reports stay useful.
+  - **Risks and rollback** — what could go wrong and how to back the change out.
+  - **Outcome** — filled in afterwards: what shipped, what changed from the
+    plan, and links to the PRs.
 
 ---
 
