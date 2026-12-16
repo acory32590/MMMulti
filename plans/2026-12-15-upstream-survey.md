@@ -103,6 +103,10 @@ them needs the developer's approval.
    - **co-op:** where the player count is fixed at 2 (player arrays, HUD,
      camera, room transitions, death/respawn, and the rule that P2 gets
      whichever character P1 did not pick);
+   - **player indicators:** whether upstream already draws any per-player
+     marker, how extra sprites are drawn alongside the game's own (sprite
+     slots, the 8-sprites-per-scanline limit and the "No sprite flicker"
+     option), and how palettes are chosen, so P1–P4 labels can be added;
    - **netplay:** how recomp-net and rollback are wired in, and the seat
      limit;
    - **save states and logging:** which parts are nesrecomp and which are
@@ -118,8 +122,8 @@ them needs the developer's approval.
    (see Open questions 3) and records the reply.
 10. **Integration details.** Approach A is chosen. Write up what it takes
     with evidence: which nesrecomp version to pin, how per-game code is
-    brought in from the ports, and what the 4-player roster (Open
-    questions 2) needs. Then update DESIGN.md's roadmap.
+    brought in from the ports, and what the 4-player roster and P1–P4
+    indicators (Open questions 2) need. Then update DESIGN.md's roadmap.
 
 ## Open questions
 
@@ -133,7 +137,10 @@ them needs the developer's approval.
    *Developer answer:* **A.** Six title modules on one shared nesrecomp.
 2. **Who is player 3 and 4?** Upstream uses Mega Man and Proto Man. Options
    include palette-swapped Mega Man, Bass, or Roll, per game.
-   *Developer answer:* Players 2 through 4 each choose Mega Man or Proto Man.
+   *Developer answer:* Every player, 1 through 4, chooses Mega Man or Proto
+   Man. Each player shows an indicator so players can tell who is who: a
+   "P1"–"P4" label above the character's head with an arrow pointing down at
+   them, drawn in the style of NES Mega Man pixel art.
 3. **Do we contact mstan before building anything?**
    *Developer answer:* The developer messages mstan to ask permission.
    **MMMulti is not released publicly until permission is granted.** Record
