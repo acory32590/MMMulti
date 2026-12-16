@@ -319,7 +319,9 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
 5. **Logging scope.** Upstream logs startup by default and the full session
    only when a developer option is on. Should MMMulti's default-on logging
    cover the whole session (larger files, more useful reports)?
-   *Developer answer:* —
+   *Developer answer:* The whole play session. MMMulti turns on upstream's
+   full-session diagnostics by default; the launcher toggle still turns
+   logging off.
 
 ## Affected games
 

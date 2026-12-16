@@ -133,7 +133,9 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   MM3–MM6 share an engine lineage, so hooks may be reusable across them.
 - **Launcher.** Single executable; pick a game, then configure ROM, controls,
   mods, hotkeys and logging. Reopen in-game via a hotkey.
-- **Logging.** On by default, with a launcher toggle to disable it. Each log
+- **Logging.** On by default for the **whole play session**, not just startup
+  (upstream logs only startup unless a developer option is on), with a
+  launcher toggle to disable it. Each log
   records the build version, game and ROM hash, settings and enabled mods, so
   a user's log is enough to start investigating their report.
 
