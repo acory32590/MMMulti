@@ -18,7 +18,8 @@ one MMMulti binary with 4-player co-op.
    `build_symbols_from_lbl.py`.
 4. **Survey upstream code.** Record how co-op, netplay, save states, logging and
    display scaling work, and where they assume two players.
-5. **Recommend an integration approach** for one binary (see Open questions).
+5. **Detail the integration approach** for one binary: approach A, six title
+   modules on one shared nesrecomp (see Open questions).
 
 ## Non-goals
 
@@ -64,7 +65,7 @@ them needs the developer's approval.
 
 | Tool | Needed for | Status |
 |------|------------|--------|
-| Visual Studio Build Tools (MSVC, C/C++) | Building ports (Windows/MSVC is nesrecomp's primary platform) | missing |
+| Visual Studio Build Tools (MSVC, C/C++) | Building ports; MSVC is the chosen compiler and nesrecomp's primary platform | missing |
 | CMake (+ Ninja, optional) | Building ports | missing |
 | Python 3 | nesrecomp tools, including `build_symbols_from_lbl.py` | missing (only the Microsoft Store placeholder) |
 | cc65 (`ca65`, `ld65`) | Assembling the plasticsmoke disassemblies | missing |
@@ -100,8 +101,8 @@ them needs the developer's approval.
    label-collision count the converter reports.
 6. **Code survey.** For MM2, plus a quick comparison with one MMC3 port (MM5):
    - **co-op:** where the player count is fixed at 2 (player arrays, HUD,
-     camera, room transitions, death/respawn, Proto Man as the only second
-     character);
+     camera, room transitions, death/respawn, and the rule that P2 gets
+     whichever character P1 did not pick);
    - **netplay:** how recomp-net and rollback are wired in, and the seat
      limit;
    - **save states and logging:** which parts are nesrecomp and which are
@@ -113,12 +114,12 @@ them needs the developer's approval.
    Man co-op could reuse.
 8. **Pins.** Diff nesrecomp `3bf283f` against `5f75fee` and list anything a
    one-binary build would have to reconcile.
-9. **Upstream contact.** Draft a short message to mstan describing MMMulti
-   (one binary, 4-player co-op) and asking whether they would welcome
-   upstream contributions or are already planning either. The developer
-   decides whether and where to send it.
-10. **Recommendation.** Write up the integration approach (below) with
-    evidence, then update DESIGN.md's roadmap.
+9. **Upstream contact.** The developer messages mstan to ask permission
+   (see Open questions 3) and records the reply.
+10. **Integration details.** Approach A is chosen. Write up what it takes
+    with evidence: which nesrecomp version to pin, how per-game code is
+    brought in from the ports, and what the 4-player roster (Open
+    questions 2) needs. Then update DESIGN.md's roadmap.
 
 ## Open questions
 
@@ -129,15 +130,17 @@ them needs the developer's approval.
      and build MMMulti on top.
    - **C.** A full fork of all six ports.
 
-   *Developer answer:* —
+   *Developer answer:* **A.** Six title modules on one shared nesrecomp.
 2. **Who is player 3 and 4?** Upstream uses Mega Man and Proto Man. Options
    include palette-swapped Mega Man, Bass, or Roll, per game.
-   *Developer answer:* —
+   *Developer answer:* Players 2 through 4 each choose Mega Man or Proto Man.
 3. **Do we contact mstan before building anything?**
-   *Developer answer:* —
+   *Developer answer:* The developer messages mstan to ask permission.
+   **MMMulti is not released publicly until permission is granted.** Record
+   the reply here.
 4. **Which C compiler?** MSVC matches nesrecomp's primary platform; another
    compiler would be less tested.
-   *Developer answer:* —
+   *Developer answer:* Yes, MSVC.
 
 ## Affected games
 
@@ -152,7 +155,7 @@ reference. Anything not checked is written as **unknown**.
 
 ## Deploy
 
-None.
+None. No public release of MMMulti until mstan grants permission.
 
 ## Risks
 
