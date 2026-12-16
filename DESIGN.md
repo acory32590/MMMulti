@@ -132,16 +132,35 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   records the build version, game and ROM hash, settings and enabled mods, so
   a user's log is enough to start investigating their report.
 
-### Open questions
-- **Framework source:** build a new NES framework, or adapt/port an existing
-  one (e.g. the structure of `snesrecomp`) to 6502/NES? Evaluate reuse of
-  `recomp-ui` for the launcher.
-- **One binary or six?** A single executable with six title modules versus
-  per-game executables behind a shared launcher.
-- **Disassembly sources:** identify community disassemblies for MM1–MM6 to
-  supply symbol names (the role `dizProjects` plays for MMX).
-- **Licensing:** decide the license for original code (MMX Recomp uses
-  PolyForm Noncommercial 1.0.0 with a `PERMISSIONS.md`).
+### Decisions
+- **Framework source:** [nesrecomp](https://github.com/mstan/nesrecomp) for
+  recompilation and the NES runtime (6502→C, PPU, APU, mappers, save states,
+  rollback netplay). [MegaManXSNESRecomp](https://github.com/mstan/MegaManXSNESRecomp)
+  is the model for features and UI interaction (launcher, mods, co-op,
+  netplay, diagnostics).
+- **One binary:** the goal is a single executable containing all six title
+  modules.
+- **Disassembly sources:** nesrecomp has the tooling but no Mega Man
+  disassemblies of its own. `tools/build_symbols_from_lbl.py` converts a
+  ca65/ld65 `-Ln` label file into the `symbols.sym` format that `game.toml`
+  reads through `symbol_file`. Community disassemblies exist for every game:
+
+  | Game | ca65 disassembly (works with the converter) | Other disassembly |
+  |------|---------------------------------------------|-------------------|
+  | MM1 | [plasticsmoke/megaman1-disassembly-ca65](https://github.com/plasticsmoke/megaman1-disassembly-ca65) | — |
+  | MM2 | [plasticsmoke/megaman2-disassembly-ca65](https://github.com/plasticsmoke/megaman2-disassembly-ca65) | — |
+  | MM3 | [plasticsmoke/megaman3-disassembly-ca65](https://github.com/plasticsmoke/megaman3-disassembly-ca65) | [refreshing-lemonade/megaman3-disassembly](https://github.com/refreshing-lemonade/megaman3-disassembly) (source of the MM3 port's `symbols.sym`) |
+  | MM4 | [plasticsmoke/megaman4-disassembly-ca65](https://github.com/plasticsmoke/megaman4-disassembly-ca65) | [refreshing-lemonade/megaman4-disassembly](https://github.com/refreshing-lemonade/megaman4-disassembly) |
+  | MM5 | [plasticsmoke/megaman5-disassembly-ca65](https://github.com/plasticsmoke/megaman5-disassembly-ca65) | [refreshing-lemonade/megaman5-disassembly](https://github.com/refreshing-lemonade/megaman5-disassembly) |
+  | MM6 | — | [refreshing-lemonade/megaman6-disassembly](https://github.com/refreshing-lemonade/megaman6-disassembly) |
+
+  None of these repositories has a license file. Before committing symbol
+  files derived from one, ask its author for permission and credit it in
+  `docs/`. Also confirm that each disassembly matches the ROM revision in
+  section 2.
+- **Licensing:** decided. MMMulti's own code is under the PolyForm
+  Noncommercial License 1.0.0 (`LICENSE`), with additional permissions in
+  `PERMISSIONS.md`. Upstream code such as nesrecomp keeps its own license.
 
 ---
 
@@ -154,7 +173,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
 | `README.md` | Player-facing overview (written once something is playable). |
 | `src/` | Runtime C: CPU state glue, NMI/IRQ orchestration, hand-written bodies. |
 | `games/mm1/` … `games/mm6/` | Per-title metadata, bank configs (`bank*.cfg`), symbols and hooks. |
-| `framework/` | Shared NES recompiler + runtime (likely a pinned submodule later). |
+| `framework/` | Shared NES recompiler + runtime: nesrecomp (likely a pinned submodule later). |
 | `launcher/` | Launcher UI (or a pinned shared UI submodule). |
 | `tools/` | Build, ROM-verify, packaging and diagnostic scripts. |
 | `tests/` | ROM-backed tests (run only with user-supplied ROMs). |
@@ -230,7 +249,9 @@ plan doc in `plans/`, written and agreed before implementation begins.
 ## References
 - [MegaManXSNESRecomp](https://github.com/mstan/MegaManXSNESRecomp) — direction
   and structure for this project (static recompilation, launcher, mods, netplay).
+- [nesrecomp](https://github.com/mstan/nesrecomp) — the NES static
+  recompilation framework this project builds on.
 - [snesrecomp](https://github.com/mstan/snesrecomp) — the shared framework MMX
-  Recomp builds on; model for a shared NES framework.
+  Recomp builds on.
 - [coop-anything](https://github.com/cranebeaker/coop-anything) — research and
   playbook for adding co-op to single-player games.
