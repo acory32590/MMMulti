@@ -1,0 +1,6 @@
+# Copyrighted ROMs: never commit or redistribute
+/base roms/
+
+# External reference projects (each has its own repository)
+/MegaManXSNESRecomp/
+/coop-anything/
