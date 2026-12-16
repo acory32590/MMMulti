@@ -7,8 +7,8 @@ Play the six NES *Mega Man* games natively on PC from a single launcher, using
 static recompilation of the original 6502 code — no emulator core in the main
 loop. The long-term goal is to follow the path proven by
 [MegaManXSNESRecomp](https://github.com/mstan/MegaManXSNESRecomp): faithful
-native ports first, then quality-of-life features, widescreen, local co-op,
-netplay and cross-game mods.
+native ports first, then quality-of-life features, local co-op, netplay and
+cross-game mods.
 
 Players supply their own legally-dumped ROMs. **No ROM or ROM-derived data is
 ever committed to or distributed from this repository.**
@@ -28,18 +28,18 @@ ever committed to or distributed from this repository.**
 4. **Shared engine, thin titles.** NES hardware (CPU glue, PPU, APU, mappers,
    input) lives in one shared framework; each game supplies only its
    declarations, hooks and game-specific code.
+5. **Robust logging.** Logs are **on by default** so users can attach them to
+   bug reports for any recompilation problem (crash, desync, graphical or audio
+   glitch, interpreter fallback). Users can turn logging off in the launcher.
 
 ### Stretch goals (post-parity, opt-in via **Mods**)
 | Planned | Feature | What it adds |
 |:-------:|---------|--------------|
-| &#9744; | **Battery-style saves** | Remember passwords (MM2–MM6) and prefill them; optional save states and rewind. |
-| &#9744; | **Adaptive widescreen** | Expanded gameplay view at 16:9 / 21:9, where the level layout allows it. |
+| &#9744; | **Save states** | The priority: save and load state at any point. Rewind and remembering passwords (MM2–MM6) are optional extras. |
 | &#9744; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. |
-| &#9744; | **Enhanced audio** | Per-channel mixing, optional remixed/MSU-style music packs (user-supplied). |
-| &#9744; | **Local co-op** | Second player (e.g. Proto Man or a second Mega Man) with independent health/weapons. Research via `coop-anything/`. |
-| &#9744; | **Netplay** | Two-player online co-op with rollback, modelled on MMX Recomp's netplay. |
+| &#9744; | **Local co-op** | Up to four players with independent health/weapons. Proof of concept with two players first, then expand to four. Research via `coop-anything/`. |
+| &#9744; | **Netplay** | Up to four-player online co-op with save states, modelled on MMX Recomp's netplay. Two players first, then expand to four, following local co-op. |
 | &#9744; | **Cross-game mods** | E.g. Mega Buster charge / slide in MM1–MM3, weapons imported between games. |
-| &#9744; | **Boss Rush** | Robot Master gauntlets per game and across all six. |
 
 ### Non-goals
 - Shipping ROMs, extracted graphics, music or any copyrighted game data.
@@ -47,6 +47,10 @@ ever committed to or distributed from this repository.**
   (JP *Rockman* variants may be added later as separate targets, as MMX does
   with *Rockman X*).
 - A general-purpose NES emulator.
+- Widescreen. When the window is enlarged, the game keeps its original aspect
+  ratio and the sides are padded with black.
+- Enhanced or replacement audio (remixes, music packs).
+- Boss Rush modes.
 
 ---
 
@@ -102,7 +106,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
  │         └─► Shared NES framework                                             │
  │               CPU state glue · interpreter fallback · mappers (UxROM/MMC1/   │
  │               MMC3) · PPU renderer · APU audio · input · saves/states ·      │
- │               diagnostics/replay · (later) widescreen, co-op, netplay        │
+ │               logging/diagnostics/replay · (later) co-op, netplay            │
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -115,14 +119,18 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   are logged so coverage can be driven toward 100% native.
 - **PPU.** Start with a scanline-accurate (LLE-style) renderer as the
   correctness reference; consider a cached high-level (HLE) compositor later
-  for performance and widescreen, selectable at build time as MMX does.
+  for performance, selectable at build time as MMX does. Output is scaled to
+  the window at the original aspect ratio, with black bars on the sides.
 - **APU.** 2A03 pulse/triangle/noise/DMC. No expansion audio is needed for
   the USA releases.
 - **Title modules.** One per game, each with its own `title.json`-style
   metadata, bank configs, symbols and hooks. Games share as much as possible;
   MM3–MM6 share an engine lineage, so hooks may be reusable across them.
 - **Launcher.** Single executable; pick a game, then configure ROM, controls,
-  mods and hotkeys. Reopen in-game via a hotkey.
+  mods, hotkeys and logging. Reopen in-game via a hotkey.
+- **Logging.** On by default, with a launcher toggle to disable it. Each log
+  records the build version, game and ROM hash, settings and enabled mods, so
+  a user's log is enough to start investigating their report.
 
 ### Open questions
 - **Framework source:** build a new NES framework, or adapt/port an existing
@@ -142,6 +150,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
 | Path | Purpose |
 |------|---------|
 | `DESIGN.md` | This document. |
+| `plans/` | One plan doc per milestone feature, written before the work starts (see [Plan docs](#plan-docs)). |
 | `README.md` | Player-facing overview (written once something is playable). |
 | `src/` | Runtime C: CPU state glue, NMI/IRQ orchestration, hand-written bodies. |
 | `games/mm1/` … `games/mm6/` | Per-title metadata, bank configs (`bank*.cfg`), symbols and hooks. |
@@ -170,12 +179,14 @@ These live in the working directory for reference but are excluded via
 
 1. **Bootstrap** — repo, `.gitignore`, this design doc, ROM verification tool.
 2. **Framework** — 6502 recompiler, interpreter fallback, UxROM mapper, PPU,
-   APU, input. Target: *Mega Man* (MM1) boots to the title screen.
+   APU, input, logging. Target: *Mega Man* (MM1) boots to the title screen.
 3. **MM1 parity** — fully completable, native-code coverage tracked.
 4. **MMC1 → MM2**, then **MMC3 → MM3–MM6**, reaching parity for each.
 5. **Launcher** — unified game select, controls, settings, hotkeys.
-6. **Quality of life** — saves/states, rewind, diagnostics/replay, flicker fix.
-7. **Enhancements** — widescreen, co-op, netplay, cross-game mods.
+6. **Quality of life** — save states (rewind and passwords optional),
+   diagnostics/replay, flicker fix.
+7. **Enhancements** — local co-op (2 then 4 players), netplay (2 then 4
+   players), cross-game mods.
 
 ---
 
@@ -189,6 +200,17 @@ These live in the working directory for reference but are excluded via
   state checkpoints that a developer can replay against the same build and ROM.
 - **Credit sources.** Disassemblies, art and code from others are credited in
   `docs/` and keep their own licenses.
+
+### Plan docs
+Every build request that adds or enables a milestone feature starts with a
+plan doc in `plans/`, written and agreed before implementation begins.
+
+- **Filename:** `YYYY-MM-DD-<goal>.md`, e.g. `plans/2026-12-15-mm1-title-screen.md`.
+- **Required sections:**
+  - **Goals** — what the work delivers.
+  - **Open questions** — with the developer's answers recorded inline.
+  - **Deploy** — release and packaging steps, if any.
+  - **Testing** — how the work is verified, including which games and ROMs.
 
 ---
 
