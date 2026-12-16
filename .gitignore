@@ -4,6 +4,7 @@
 # External reference projects (each has its own repository)
 /MegaManXSNESRecomp/
 /coop-anything/
+/nesrecomp/
 
 # ROM files anywhere in the tree
 *.nes
