@@ -206,10 +206,11 @@ Every build request that adds or enables a milestone feature starts with a
 plan doc in `plans/`, written and agreed before implementation begins.
 
 - **Filename:** `YYYY-MM-DD-<goal>.md`, e.g. `plans/2026-12-15-mm1-title-screen.md`.
-- **Required sections:**
+- **Suggested sections:** a guideline, not a fixed template. Use the ones that
+  fit the work, and add or skip sections as needed.
   - **Goals** — what the work delivers.
   - **Open questions** — with the developer's answers recorded inline.
-  - **Deploy** — release and packaging steps, if any.
+  - **Deploy** — release and packaging steps, if needed.
   - **Testing** — how the work is verified, including which games and ROMs.
 
 ---
