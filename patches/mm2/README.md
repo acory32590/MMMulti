@@ -6,8 +6,10 @@ playtests from 2026-12-16 to 2026-12-19. They are MMMulti's own changes and are
 not sent upstream.
 
 **Base:** MegaMan2NESRecomp `dd29adc91e7f94b4a1b2680418614ce37c9c7264`
-(v1.0.2), with the nesrecomp submodule at `5f75fee`. The patch holds source
-changes only, no ROM data.
+(v1.0.2), with the nesrecomp submodule at `5f75fee`, as pinned in
+`upstream.toml`. The patch holds source changes only, no ROM data.
+`tools/check_pins.py` confirms the local clone is at the pin with exactly
+this patch applied.
 
 ## Apply
 
