@@ -1,6 +1,6 @@
 # 2026-12-21 — Disassemblies and symbols for MM1 and MM3–MM6
 
-**Status:** Draft (round 1).
+**Status:** Approved, 2026-12-21.
 
 Moved here from `plans/2026-12-15-upstream-survey.md`: task 4 (disassembly
 ROM identity for the other five games) and task 5's open gap (RAM symbols).
@@ -66,9 +66,10 @@ From DESIGN.md section 3, Disassembly sources:
    - B. Don't use it until its author grants permission (requested earlier;
      no answer recorded). MM6 then has no verified disassembly.
    *Recommendation:* A. The output stays local like all ROM-derived data, and
-   DESIGN.md already credits it. *Developer answer:* (pending)
+   DESIGN.md already credits it. *Developer answer (2026-12-21):* A. Use it
+   locally, with nothing from it committed.
 2. **Cloning.** May I clone the five disassembly repositories? *Developer
-   answer:* (pending)
+   answer (2026-12-21):* yes.
 3. **Where the importer lives.** MMMulti's `tools/` (its own code, under its
    license) or a patch to nesrecomp? *Recommendation:* MMMulti's `tools/`; it
    is Mega Man-specific.

@@ -1,6 +1,6 @@
 # 2026-12-21 — Build all six ports, then on one nesrecomp
 
-**Status:** Draft (round 1).
+**Status:** Approved, 2026-12-21.
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 8 (confirming one
 nesrecomp version). Plans 4 and 5 depend on its results.
@@ -59,8 +59,11 @@ nesrecomp version). Plans 4 and 5 depend on its results.
    boot, a short recorded session). Option B: A plus a short human session per
    game (first stage solo). *Recommendation:* A now; B is cheap to add later
    for any game that shows a difference.
+   *Developer answer (2026-12-21):* A, automated only for now. Finish the
+   end-to-end automated testing, record any issues found, and review them
+   afterwards.
 2. **Cloning.** Step 1 fetches the five ports' full history and their
-   submodules. May I clone them? *Developer answer:* (pending)
+   submodules. May I clone them? *Developer answer (2026-12-21):* yes.
 3. **If `5f75fee` breaks a game:** try a newer nesrecomp commit, or keep that
    game on its own version and record it for plan 5? *Recommendation:* record
    it and let plan 5 decide, since that choice shapes the one-program design.
