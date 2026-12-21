@@ -19,8 +19,8 @@ Write up, with evidence from plans 2–4, how MMMulti becomes one program:
    ROM check, mods and settings.
 4. **4-player co-op:** the roster (every player picks Mega Man or Proto Man),
    per-seat input and netplay settings, the object-slot budget, and the work
-   per game (from plan 4's comparison), including bringing co-op to MM1 and
-   MM3.
+   per game (from plan 4's comparison). Every port already has 2-player
+   co-op.
 5. **P1–P4 indicators** drawn in the compositor layer used by No sprite
    flicker, so they use no NES sprite slots and can't desync netplay.
 6. **MMMulti defaults that differ from upstream:** full-session logging on by
@@ -50,8 +50,8 @@ Write up, with evidence from plans 2–4, how MMMulti becomes one program:
 2. **Submodules or vendored copies** of the ports' game code? Submodules keep
    the upstream history and the pin-and-patch workflow; vendoring makes
    larger changes easier. To be weighed with plan 4's findings.
-3. **Order of the games** for 4-player co-op: MM2 first (most mature), then
-   MM4–MM6, then MM1 and MM3? To be confirmed with plan 4's estimates.
+3. **Order of the games** for 4-player co-op: MM2 first (most mature and
+   playtested), then the rest by plan 4's maturity ratings?
 
 ## Affected games
 
