@@ -1,0 +1,60 @@
+diff --git a/runner/cyc/cyc_host_extras.h b/runner/cyc/cyc_host_extras.h
+index 00ba6bf..041de49 100644
+--- a/runner/cyc/cyc_host_extras.h
++++ b/runner/cyc/cyc_host_extras.h
+@@ -151,6 +151,10 @@ typedef struct CycHostExtras {
+      * hook is omitted; an enabled unavailable hook is a startup error. This
+      * does not restrict ordinary guarded image/RAM mods. */
+     bool (*function_hook_supported)(void *ctx, const char *id);
++    /* MMMulti: optional veto of the window's Fast-forward shortcut, asked each
++     * frame it is held. NULL or true allows it; false ignores it that frame.
++     * Online play already ignores it. */
++    bool (*fast_forward_allowed)(void *ctx);
+ } CycHostExtras;
+ 
+ const CycHostExtras *cyc_host_extras(void);
+diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
+index fc8fb87..002ebb7 100644
+--- a/runner/cyc/cyc_sdl.c
++++ b/runner/cyc/cyc_sdl.c
+@@ -2208,6 +2208,9 @@ int cyc_sdl_main(const char *title_in, int scale)
+         CycInputState st;
+         read_frame(&in);
+         cyc_input_eval(&s_set.bind, &in, &st);
++        if (st.shortcut[CYC_SC_FAST_FORWARD] && s_extras && s_extras->fast_forward_allowed &&
++            !s_extras->fast_forward_allowed(s_extras->ctx))
++            st.shortcut[CYC_SC_FAST_FORWARD] = false;   /* MMMulti: the game vetoes it (co-op) */
+ #if NESRECOMP_DEBUG_TCP
+         for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)            /* TCP-held actions */
+             for (int b = 0; b < CYC_INPUT_BUTTONS; ++b)
+diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
+index c563c58..b0ba382 100644
+--- a/runner/src/mod_runtime.cpp
++++ b/runner/src/mod_runtime.cpp
+@@ -89,6 +89,7 @@ struct Feature {
+     bool default_enabled = false;
+     bool experimental = false;
+     bool camera_controls = false;
++    int order = 0; /* MMMulti: position within its group (1 first); 0 sorts after, by name */
+     std::vector<PluginRef> plugins;
+ };
+ 
+@@ -744,6 +745,10 @@ bool read_manifest(const fs::path& path, Package& out, std::string* error) {
+                 else if (key == "camera_controls") {
+                     parsed = parse_bool(value, bool_value);
+                     if (parsed) feature->camera_controls = bool_value;
++                }
++                else if (key == "order") {
++                    parsed = parse_int(value, int_value) && int_value >= 0 && int_value <= 1000;
++                    if (parsed) feature->order = (int)int_value;
+                 } else known = false;
+                 break;
+             case Section::Option:
+@@ -2810,6 +2815,7 @@ int provider_feature_get(void*, int index,
+     out->enabled = feature_enabled(state(), package, feature) &&
+         feature_resources_valid(state(), package, feature, false, nullptr);
+     out->camera_controls = feature.camera_controls ? 1 : 0;
++    out->order = feature.order;
+     out->channel = feature.experimental ? RECOMP_MOD_CHANNEL_EXPERIMENTAL : RECOMP_MOD_CHANNEL_STABLE;
+     out->option_count = (int)std::count_if(
+         package.options.begin(), package.options.end(),

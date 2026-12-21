@@ -1,0 +1,499 @@
+diff --git a/docs/BACKPORTS.md b/docs/BACKPORTS.md
+index 8b896e3..5ef6e02 100644
+--- a/docs/BACKPORTS.md
++++ b/docs/BACKPORTS.md
+@@ -2,7 +2,7 @@
+ 
+ Two opt-in mods for the Mega Man 2 (USA) cycle-backend port, in one package
+ (`mega-man-2-usa.backport.mm4`, features `slide` and `charge`, both off by
+-default, both Experimental). Mega Man 4's mechanics, sprites and sounds come
++default). Mega Man 4's mechanics, sprites and sounds come
+ from the **player's own Mega Man 4 (USA) ROM**; nothing from it is in this
+ repository, in a release, or in a cache on disk.
+ 
+diff --git a/docs/SPRITE_FLICKER.md b/docs/SPRITE_FLICKER.md
+index 95c14e6..6f73cc2 100644
+--- a/docs/SPRITE_FLICKER.md
++++ b/docs/SPRITE_FLICKER.md
+@@ -72,7 +72,7 @@ use a catalog with the default-on features switched off (state.toml) or pass `--
+   others. Their tile allocator keeps its CHR tiles off every part of the page (including the host-drawn ones), so with
+   a backport on, the tile it picks can differ from a run without this feature when it would otherwise have
+   collided with a part the page had cut: that is the one case where the guest's CHR RAM can differ with the feature
+-  on or off (the backports are experimental and off by default).
++  on or off (the backports are off by default).
+ 
+ ## Validation (2026-11-06, beads-2dw.30.12)
+ 
+diff --git a/game.toml b/game.toml
+index 38f310e..053d1ac 100644
+--- a/game.toml
++++ b/game.toml
+@@ -523,6 +523,12 @@ addr = 0x8F39
+ length = 8
+ crc32 = 0x857DC60B
+ 
++[[mod_function_hook]]
++id = "mm2.coop.fast-nametable" # MMMulti: upload a room's nametable at once, without the 32-frame freeze
++addr = 0x907D
++length = 8
++crc32 = 0x93F0AED1
++
+ [[mod_function_hook]]
+ id = "mm2.coop.boss-ai-begin" # project a living combat target for the shared boss AI
+ addr = 0xC5A9
+diff --git a/mods/coop_plugin.c b/mods/coop_plugin.c
+index 096d4e0..2d3fe8e 100644
+--- a/mods/coop_plugin.c
++++ b/mods/coop_plugin.c
+@@ -16,6 +16,12 @@ static void activate(void) {
+     nes_mod_option_value(PACKAGE,"coop","player-one",p1,sizeof p1);
+     nes_mod_option_value(PACKAGE,"coop","wait-both",wait,sizeof wait);
+     nes_mod_option_value(PACKAGE,"coop","separate-etanks",tanks,sizeof tanks);
++    char respawn[16]="true";
++    nes_mod_option_value(PACKAGE,"coop","checkpoint-respawn",respawn,sizeof respawn);
++    mm2_coop_set_checkpoint_respawn(!strcmp(respawn,"true"));
++    char no_ff[16]="true";
++    nes_mod_option_value(PACKAGE,"coop","disable-fast-forward",no_ff,sizeof no_ff);
++    mm2_coop_set_fast_forward_disabled(!strcmp(no_ff,"true"));
+     int mode=!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0;
+     mm2_coop_configure(1,mode!=0,!strcmp(p1,"protoman"),mode,!strcmp(wait,"true"),!strcmp(tanks,"true"));
+ }
+diff --git a/mods/preloaded/packages/mega-man-2-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.backport.mm4/1.0.0/manifest.toml
+index 1ab5a01..f1d8f29 100644
+--- a/mods/preloaded/packages/mega-man-2-usa.backport.mm4/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-2-usa.backport.mm4/1.0.0/manifest.toml
+@@ -1,7 +1,7 @@
+ format_version = 1
+ id = "mega-man-2-usa.backport.mm4"
+ version = "1.0.0"
+-name = "Mega Man 4 Backports (Experimental)"
++name = "Mega Man 4 Backports"
+ author = "NESRecomp"
+ description = "Mega Man 4's slide and charged Mega Buster in Mega Man 2. Needs your own Mega Man 4 (USA) ROM; nothing from it is included here. Stock play is unchanged while the features are off."
+ license = "MIT"
+@@ -17,8 +17,8 @@ id = "slide"
+ name = "Slide (from Mega Man 4)"
+ description = "Press Down + A on the ground to slide, with Mega Man 4's speed, length, low hitbox and dust. You stay low under a ceiling until it clears."
+ group = "Gameplay"
++order = 3
+ default_enabled = false
+-experimental = true
+ 
+ [[plugin]]
+ feature = "slide"
+@@ -40,8 +40,8 @@ id = "charge"
+ name = "Charged Mega Buster (from Mega Man 4)"
+ description = "Hold B with the Mega Buster to charge: Mega Man flashes, then fires Mega Man 4's half and full charge shots, with their sounds and damage."
+ group = "Gameplay"
++order = 2
+ default_enabled = false
+-experimental = true
+ 
+ [[plugin]]
+ feature = "charge"
+diff --git a/mods/preloaded/packages/mega-man-2-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.character.protoman/1.0.0/manifest.toml
+index 737c464..c3d1c51 100644
+--- a/mods/preloaded/packages/mega-man-2-usa.character.protoman/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-2-usa.character.protoman/1.0.0/manifest.toml
+@@ -17,8 +17,8 @@ id = "protoman"
+ name = "Proto Man"
+ description = "A Proto Man reskin by default, with an optional combined character mode. MM2 weapons, items and progression remain available."
+ group = "Gameplay"
++order = 4
+ default_enabled = false
+-experimental = true
+ 
+ [[plugin]]
+ feature = "protoman"
+diff --git a/mods/preloaded/packages/mega-man-2-usa.coop.learner/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.coop.learner/1.0.0/manifest.toml
+index 8f1dc61..c12404c 100644
+--- a/mods/preloaded/packages/mega-man-2-usa.coop.learner/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-2-usa.coop.learner/1.0.0/manifest.toml
+@@ -17,6 +17,7 @@ id = "learner"
+ name = "Player 2 Learner Mode"
+ description = "Player two cannot lose health. Fatal hazards and being left behind bring them safely back beside player one without stopping play. Both players can open their own weapon menu. Player one leads the camera and doors; player one's death restarts the team."
+ group = "Gameplay"
++order = 6
+ default_enabled = false
+ requires = ["mega-man-2-usa.coop/coop"]
+ 
+diff --git a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
+index dda44f4..056ede9 100644
+--- a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
+@@ -17,6 +17,7 @@ id = "coop"
+ name = "Co-op"
+ description = "Cooperative play for two simultaneous players. Wily 5 teleporters wait for both active players to enter the same pod; the on-screen hint names the character to join. Hold Select for 1.5 seconds to leave and press again to return safely. Assign each controller or keyboard in Controls."
+ group = "Gameplay"
++order = 1
+ default_enabled = false
+ requires = ["mega-man-2-usa.character.protoman/protoman"]
+ migrate_from_option = "mega-man-2-usa.character.protoman/protoman/two-player"
+@@ -52,6 +53,14 @@ description = "Shutters stay closed until both players reach them. At vertical e
+ type = "boolean"
+ default = false
+ 
++[[option]]
++feature = "coop"
++id = "checkpoint-respawn"
++label = "Respawn at checkpoints"
++description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
++type = "boolean"
++default = true
++
+ [[option]]
+ feature = "coop"
+ id = "player-one"
+@@ -88,3 +97,11 @@ label = "Separate E-tanks"
+ description = "Each player collects and uses their own E-tanks, up to four each. Turn off to share one stock of four tanks."
+ type = "boolean"
+ default = true
++
++[[option]]
++feature = "coop"
++id = "disable-fast-forward"
++label = "Disable fast forward"
++description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
++type = "boolean"
++default = true
+diff --git a/mods/preloaded/packages/mega-man-2-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.enhancement.slowdown/1.0.0/manifest.toml
+index 7925336..a202f85 100644
+--- a/mods/preloaded/packages/mega-man-2-usa.enhancement.slowdown/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-2-usa.enhancement.slowdown/1.0.0/manifest.toml
+@@ -17,6 +17,7 @@ id = "slowdown"
+ name = "Reduce Slowdown"
+ description = "Remove the slowdown (lag) of busy scenes by giving the game extra CPU time before each frame's NMI, with the sound chip paused meanwhile. Turn off for the original NES timing. Local play only."
+ group = "Gameplay"
++order = 7
+ default_enabled = true
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-2-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.enhancement.weapons/1.0.0/manifest.toml
+index 26ab62e..0beca79 100644
+--- a/mods/preloaded/packages/mega-man-2-usa.enhancement.weapons/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-2-usa.enhancement.weapons/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "0fcfc04d"
+ id = "weapons"
+ name = "Quick weapon switching"
+ group = "Gameplay"
++order = 5
+ default_enabled = true
+ 
+ [[plugin]]
+diff --git a/src/mm2_bp_slide.c b/src/mm2_bp_slide.c
+index fc7855f..fd649f4 100644
+--- a/src/mm2_bp_slide.c
++++ b/src/mm2_bp_slide.c
+@@ -101,6 +101,10 @@ typedef struct {
+ } Slide;
+ static Slide s_players[2];
+ #define S (s_players[mm2_coop_seat()])
++/* MMMulti: the real held buttons of a slide frame, put back once the game's handler is done. MM2 takes the next
++ * frame's "previous buttons" from $23, so leaving B masked there made a B held through the slide look newly
++ * pressed when it ended: a regular shot fired while the charge carried on. Frame-local: never in a save state. */
++static uint8_t s_raw_held[2], s_raw_pending[2];
+ void mm2_slide_select_context(void) { overrides(S.active != 0); }
+ static int s_on;
+ static uint64_t s_stat[16];
+@@ -343,6 +347,8 @@ static int slide_pre(void) {
+     }
+     uint8_t held = RAM(Z_joy_held), fresh = RAM(Z_joy_new);
+     uint8_t dirbit = S.dir ? BTN_RIGHT : BTN_LEFT, opp = S.dir ? BTN_LEFT : BTN_RIGHT;
++    int seat = mm2_coop_seat() & 1;
++    s_raw_held[seat] = held;
+     /* A: with Down held it is nothing; without, it jumps out when the head is clear */
+     if (fresh & BTN_A) {
+         if (!(held & BTN_DOWN) && jump_free()) { end_slide(ST_END_JUMP, 0); return 0; }
+@@ -362,6 +368,7 @@ static int slide_pre(void) {
+     fresh |= dirbit;
+     POKE(Z_joy_held, held);
+     POKE(Z_joy_new, fresh);
++    s_raw_pending[seat] = 1;
+     POKE(Z_status, 5);
+     POKE(Z_hit_type, 0);
+     S.x_before = RAM(A_obj_x);
+@@ -393,11 +400,14 @@ static void slide_post(void) {
+ /* ---- hook sites ---- */
+ 
+ int mm2_slide_dispatch(void) {   /* _run_megaman: status dispatch */
++    s_raw_pending[mm2_coop_seat() & 1] = 0;   /* a loop without the after-run site: never restore a stale byte */
+     slide_post();                /* a loop whose after-run site did not run (boss intros, Wily 5) */
+     return slide_pre();
+ }
+ 
+ int mm2_slide_after_run(void) {  /* main loop: after _run_megaman */
++    int seat = mm2_coop_seat() & 1;
++    if (s_raw_pending[seat]) { POKE(Z_joy_held, s_raw_held[seat]); s_raw_pending[seat] = 0; }
+     slide_post();
+     return 0;
+ }
+@@ -522,6 +532,7 @@ void mm2_slide_configure(int enabled) {
+ }
+ 
+ void mm2_slide_reset(void) {
++    s_raw_pending[0] = s_raw_pending[1] = 0;
+     memset(s_players, 0, sizeof s_players);
+     memset(s_stat, 0, sizeof s_stat);
+     overrides(0);
+diff --git a/src/mm2_coop.c b/src/mm2_coop.c
+index dbe65ac..402defb 100644
+--- a/src/mm2_coop.c
++++ b/src/mm2_coop.c
+@@ -55,6 +55,8 @@ static int s_view,s_independent;
+ static int s_roster;
+ static int s_wait_both;
+ static int s_separate_etanks=1;
++static int s_checkpoint_respawn=1; /* MMMulti: dead players rejoin when a survivor reaches a checkpoint */
++static int s_no_fast_forward=1;    /* MMMulti: neither player can fast-forward during co-op */
+ static int s_learner, s_learner_health;
+ static uint16_t s_addr[MAX_PERSONAL];
+ static int s_count;
+@@ -184,6 +186,11 @@ int mm2_coop_independent(void) {return s_independent;}
+ int mm2_coop_roster(void) {return s_roster;}
+ int mm2_coop_wait_both(void) {return s_wait_both && !mm2_coop_learner();}
+ int mm2_coop_separate_etanks(void) {return s_separate_etanks;}
++int mm2_coop_checkpoint_respawn(void) {return s_checkpoint_respawn;}
++void mm2_coop_set_checkpoint_respawn(int on) {if(!mm2_net_locked())s_checkpoint_respawn=on!=0;}
++int mm2_coop_fast_forward_disabled(void) {return s_no_fast_forward;}
++void mm2_coop_set_fast_forward_disabled(int on) {s_no_fast_forward=on!=0;}
++static bool fast_forward_allowed(void *ctx) {(void)ctx;return !(s_on && s_no_fast_forward);}
+ int mm2_coop_simulation_width(void) {return s_independent?256:mm2_net_simulation_width(cyc_video_width());}
+ void mm2_coop_configure(int enabled,int independent,int roster,int view,int wait_both,int separate_etanks) {
+     if(mm2_net_locked())return;
+@@ -247,7 +254,15 @@ static void limit_shared_player(int seat) {
+     if(x<other-span)x=other-span;if(x>other+span)x=other+span;
+     if(x!=before){POKE(A_obj_screen,(uint8_t)(x>>8));POKE(A_obj_x,(uint8_t)x);POKE(A_obj_xfrac,0);}
+     int y=RAM(A_obj_y)+(int8_t)RAM(Z_out_of_screen)*256,visible=y;
+-    if(visible<16)visible=16;if(visible>224)visible=224;
++    /* MM2 rooms are one screen tall, so a body past either edge is leaving
++     * the room; the native checks in the player gravity code decide how:
++     * $04A0 >= $E8 is a downward exit or a pit death (private_pit), and
++     * $04A0 < $04 while climbing ($2C = 9 or 10) is an upward exit. A jump
++     * may rise past the top as in the original ($F9 goes negative and the
++     * native checks ignore it); MMMulti only holds a climber below the top
++     * where the section table has no upward exit, and never the bottom. */
++    int status=RAM(Z_status);
++    if(visible<16 && (status==9 || status==10) && !section_exit(1,RAM(A_obj_screen)))visible=16;
+     if(visible!=y) {
+         POKE(A_obj_y,(uint8_t)visible);POKE(A_obj_yfrac,0);POKE(Z_out_of_screen,0);
+         POKE(A_yspd,0);POKE(A_yspd_frac,0);
+@@ -1027,6 +1042,34 @@ static int transition_begin(uint16_t addr) {
+     }
+     r.s=sp;cyc_mod_set_regs(&r);return 1;
+ }
++/* MMMulti: render_full_nametable ($907D) uploads a room two columns per
++ * frame while the game is drawing, so every room change holds the picture
++ * still for 32 frames before (and again after) its scroll. Decode the same
++ * 64-byte screen of stage map into the nametable at once instead. The
++ * native routine saves and restores $1A and leaves only $08/$09 advanced. */
++static int fast_nametable(uint16_t addr) {
++    (void)addr;
++    if(!s_on || !C.initialized || cyc_mod_isolated() || !(RAM(0xF7)&0x80))return 0;
++    if(!mm2_world_ready() && !mm2_world_init())return 0;
++    CycModRegs r;cyc_mod_regs(&r);
++    /* Only the room transitions ($8EDD and $8F39, which end at $907D);
++     * stage entry and the Wily teleporter rooms keep the native upload. */
++    unsigned ret=(RAM((uint16_t)(0x100|(uint8_t)(r.s+1)))|(RAM((uint16_t)(0x100|(uint8_t)(r.s+2)))<<8))+1u;
++    if(ret<0x8EDD || ret>=0x907D)return 0;
++    int screen=r.a,stage=RAM(Z_stage);
++    uint8_t page[1024]={0};
++    for(int x=0;x<32;x++)for(int y=0;y<30;y++) {
++        uint8_t tile,pal;
++        if(!mm2_world_tile(stage,screen*256+x*8,y*8,&tile,&pal))return 0;
++        page[y*32+x]=tile;
++        int at=960+(y/4)*8+x/4,shift=((y/2)&1)*4+((x/2)&1)*2;
++        page[at]=(uint8_t)((page[at]&~(3<<shift))|(pal<<shift));
++    }
++    if(!cyc_mod_ciram_upload((size_t)(screen&1)*1024,page,sizeof page)){C.failures++;return 0;}
++    unsigned ptr=((unsigned)(0x85+(screen>>2))<<8)+(unsigned)((screen&3)<<6)+64;
++    POKE(0x08,(uint8_t)ptr);POKE(0x09,(uint8_t)(ptr>>8));
++    return 1;
++}
+ static int stage_clear(uint16_t addr) {
+     if(!s_on || !C.initialized || cyc_mod_isolated())return 0;
+     /* Air Shooter storms stop moving before Air Man's death animation.
+@@ -1484,7 +1527,7 @@ void mm2_coop_tick(void) {
+     }
+     if(checkpoint>C.checkpoint) {
+         C.checkpoint=(uint8_t)checkpoint;
+-        for(int seat=0;seat<2;seat++)if(C.players[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
++        if(s_checkpoint_respawn)for(int seat=0;seat<2;seat++)if(C.players[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
+     }
+     /* A room handoff uses the leader's exact entry position even on a ladder
+      * or in midair. Only death recovery and explicit Select rejoin need a
+@@ -1528,6 +1571,14 @@ static bool option(void *ctx,const char *name,const char *value) {
+         if(strcmp(value,"on") && strcmp(value,"off"))return false;
+         s_separate_etanks=!strcmp(value,"on");return true;
+     }
++    if(!strcmp(name,"--coop-checkpoint-respawn")) {
++        if(strcmp(value,"on") && strcmp(value,"off"))return false;
++        s_checkpoint_respawn=!strcmp(value,"on");return true;
++    }
++    if(!strcmp(name,"--coop-no-fast-forward")) {
++        if(strcmp(value,"on") && strcmp(value,"off"))return false;
++        s_no_fast_forward=!strcmp(value,"on");return true;
++    }
+     if(!strcmp(name,"--coop-wait-both")) {
+         if(strcmp(value,"on") && strcmp(value,"off"))return false;
+         s_wait_both=!strcmp(value,"on");return true;
+@@ -1555,6 +1606,7 @@ static bool option(void *ctx,const char *name,const char *value) {
+     nes_mod_set_function_hook_enabled("mm2.coop.stage-clear",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.scroll-start",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.scroll-end",s_on);
++    nes_mod_set_function_hook_enabled("mm2.coop.fast-nametable",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.boss-ai-begin",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.boss-ai-end",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.metal-shot-input",s_on);
+@@ -1644,6 +1696,7 @@ void mm2_coop_register(void) {
+        !nes_mod_register_function_entry_plugin("mm2.coop.stage-clear",0xC1F0,stage_clear) ||
+        !nes_mod_register_function_entry_plugin("mm2.coop.scroll-start",0x8EDD,transition_begin) ||
+        !nes_mod_register_function_entry_plugin("mm2.coop.scroll-end",0x8F39,transition_begin) ||
++       !nes_mod_register_function_entry_plugin("mm2.coop.fast-nametable",0x907D,fast_nametable) ||
+        !nes_mod_register_function_entry_plugin("mm2.coop.boss-ai-begin",0xC5A9,boss_ai_begin) ||
+        !nes_mod_register_function_entry_plugin("mm2.coop.boss-ai-end",0xC5BA,boss_ai_end) ||
+        !nes_mod_register_function_entry_plugin("mm2.coop.metal-shot-input",0x8B38,metal_shot_input)) {
+@@ -1662,6 +1715,7 @@ void mm2_coop_register(void) {
+     nes_mod_set_function_hook_enabled("mm2.coop.stage-clear",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.scroll-start",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.scroll-end",s_on);
++    nes_mod_set_function_hook_enabled("mm2.coop.fast-nametable",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.boss-ai-begin",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.boss-ai-end",s_on);
+     nes_mod_set_function_hook_enabled("mm2.coop.metal-shot-input",s_on);
+@@ -1674,6 +1728,9 @@ const CycHostExtras *mm2_coop_extras(void) {
+         {"--coop-p1",true,"megaman|protoman: player one's character"},
+         {"--coop-wait-both",true,"on|off: wait for both players at room transitions (default off)"},
+         {"--coop-separate-etanks",true,"on|off: per-player E-tanks (default on)"},
++        {"--coop-checkpoint-respawn",true,"on|off: dead players rejoin at the next checkpoint (default on)"},
++        {"--coop-no-fast-forward",true,"on|off: ignore Fast-forward for both players during co-op (default on)"},
+         {"--coop-test-poke",true,"QA FRAME:PLAYER:ADDR_HEX:BYTE_HEX: set one personal RAM field"}};
+-    static const CycHostExtras e={.power_on=power,.frame_begin=frame_begin,.state_loaded=state_loaded,.input=input,.option=option,.options=opts,.option_count=6};return &e;
++    static const CycHostExtras e={.power_on=power,.frame_begin=frame_begin,.state_loaded=state_loaded,.input=input,.option=option,.options=opts,.option_count=8,
++        .fast_forward_allowed=fast_forward_allowed};return &e;
+ }
+diff --git a/src/mm2_coop.h b/src/mm2_coop.h
+index 9354a64..2c16dce 100644
+--- a/src/mm2_coop.h
++++ b/src/mm2_coop.h
+@@ -39,6 +39,10 @@ int mm2_coop_simulation_width(void);
+ int mm2_coop_roster(void);
+ int mm2_coop_wait_both(void);
+ int mm2_coop_separate_etanks(void);
++int mm2_coop_checkpoint_respawn(void);
++void mm2_coop_set_checkpoint_respawn(int on);
++int mm2_coop_fast_forward_disabled(void);
++void mm2_coop_set_fast_forward_disabled(int on);
+ void mm2_coop_configure(int enabled,int independent,int roster,int view,int wait_both,int separate_etanks);
+ void mm2_coop_view_register(void);
+ void mm2_coop_view_reset(void);
+diff --git a/src/mm2_host.c b/src/mm2_host.c
+index 51877af..d5f2ee1 100644
+--- a/src/mm2_host.c
++++ b/src/mm2_host.c
+@@ -70,6 +70,12 @@ static void m_tcp_setup(void *ctx) { (void)ctx; EACH(if (s_part[i]->tcp_setup) s
+ static void m_audio_mix(void *ctx, int16_t *s, size_t n) { (void)ctx; EACH(if (s_part[i]->audio_mix) s_part[i]->audio_mix(s_part[i]->ctx, s, n)) }
+ static void m_input(void *ctx, uint8_t b[2]) { (void)ctx; EACH(if (s_part[i]->input) s_part[i]->input(s_part[i]->ctx, b)) }
+ static void m_event(void *ctx, const void *e, int p) { (void)ctx; EACH(if (s_part[i]->event) s_part[i]->event(s_part[i]->ctx, e, p)) }
++/* MMMulti: any fragment may veto fast-forward */
++static bool m_fast_forward_allowed(void *ctx) {
++    (void)ctx;
++    EACH(if (s_part[i]->fast_forward_allowed && !s_part[i]->fast_forward_allowed(s_part[i]->ctx)) return false)
++    return true;
++}
+ 
+ static bool m_option(void *ctx, const char *name, const char *value) {
+     (void)ctx;mm2_net_note_option(name);
+@@ -128,6 +134,7 @@ static void init(void) {
+     s_merged.audio_mix = m_audio_mix;
+     s_merged.input = m_input;
+     s_merged.event = m_event;
++    s_merged.fast_forward_allowed = m_fast_forward_allowed;
+     s_merged.options = s_options;
+     s_merged.option_count = s_option_count;
+     s_merged.option = m_option;
+diff --git a/src/mm2_net.c b/src/mm2_net.c
+index ec144fe..5493575 100644
+--- a/src/mm2_net.c
++++ b/src/mm2_net.c
+@@ -20,7 +20,7 @@ int mm2_net_locked(void){return s_sealed&&!s_applying;}
+ int mm2_net_sealed(void){return s_sealed;}
+ int mm2_net_simulation_width(int local){return s_sealed?s_width:local;}
+ void mm2_net_note_option(const char *name) {
+-    if(!strcmp(name,"--coop")||!strcmp(name,"--coop-view")||!strcmp(name,"--coop-p1")||!strcmp(name,"--coop-wait-both")||!strcmp(name,"--coop-separate-etanks"))s_cli|=1u;
++    if(!strcmp(name,"--coop")||!strcmp(name,"--coop-view")||!strcmp(name,"--coop-p1")||!strcmp(name,"--coop-wait-both")||!strcmp(name,"--coop-separate-etanks")||!strcmp(name,"--coop-checkpoint-respawn"))s_cli|=1u;
+     if(!strcmp(name,"--protoman")||!strcmp(name,"--proto-mode"))s_cli|=2u;
+     if(!strcmp(name,"--slide")||!strcmp(name,"--charge"))s_cli|=4u;
+     if(!strcmp(name,"--weapon-cycle"))s_cli|=8u;
+@@ -38,7 +38,7 @@ void mm2_net_note_option(const char *name) {
+ #endif
+ typedef struct {
+     int coop,independent,roster,proto,shield,damage,recoil,shots;
+-    int slide,charge,weapons,wide,spawns,flicker,hud,lines,wait_both,separate_etanks,learner;
++    int slide,charge,weapons,wide,spawns,flicker,hud,lines,wait_both,separate_etanks,learner,respawn;
+ } Settings;
+ static Settings s_offer,s_offline;
+ static int s_saved;
+@@ -51,7 +51,7 @@ static int option_is(const char *p,const char *f,const char *key,const char *wan
+ static Settings current(void) {
+     uint8_t proto[5];mm2_proto_settings(proto);
+     Settings c={mm2_coop_enabled(),mm2_coop_independent(),mm2_coop_roster(),proto[0],proto[1],proto[2],proto[3],proto[4],
+-        g_bp.slide,g_bp.charge,mm2_weapons_enabled(),g_mm2_enabled,g_mm2_spawns,g_mm2_flicker_free,g_mm2_hud_edges,(int)mm2_slowdown_lines(),mm2_coop_wait_both(),mm2_coop_separate_etanks(),mm2_coop_learner()};
++        g_bp.slide,g_bp.charge,mm2_weapons_enabled(),g_mm2_enabled,g_mm2_spawns,g_mm2_flicker_free,g_mm2_hud_edges,(int)mm2_slowdown_lines(),mm2_coop_wait_both(),mm2_coop_separate_etanks(),mm2_coop_learner(),mm2_coop_checkpoint_respawn()};
+     return c;
+ }
+ static Settings offer(void) {
+@@ -66,6 +66,7 @@ static Settings offer(void) {
+         c.roster=option_is(COOP,"coop","player-one","protoman","megaman");
+         c.wait_both=option_is(COOP,"coop","wait-both","true","false");
+         c.separate_etanks=option_is(COOP,"coop","separate-etanks","true","true");
++        c.respawn=option_is(COOP,"coop","checkpoint-respawn","true","true");
+         c.learner=selected("mega-man-2-usa.coop.learner","learner");
+         if(c.learner)c.wait_both=0;
+     }
+@@ -94,8 +95,8 @@ static int sources(Settings c) {
+     return 1;
+ }
+ static int describe(Settings c,char *out,int cap) {
+-    return snprintf(out,cap,"4:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.shield,c.damage,c.recoil,c.shots,
+-        c.slide,c.charge,c.weapons,c.wide,c.spawns,c.flicker,c.hud,c.lines,c.wait_both,c.separate_etanks,c.learner);
++    return snprintf(out,cap,"5:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.shield,c.damage,c.recoil,c.shots,
++        c.slide,c.charge,c.weapons,c.wide,c.spawns,c.flicker,c.hud,c.lines,c.wait_both,c.separate_etanks,c.learner,c.respawn);
+ }
+ static int settings_get(char *out,int cap){return describe(current(),out,cap);}
+ static int settings_offer(char *out,int cap){s_offer=offer();return describe(s_offer,out,cap);}
+@@ -115,16 +116,17 @@ static void apply(Settings c) {
+     if(c.independent&&!view)view=nes_netplay_local_slot()==1?3:2;
+     if(!c.independent)view=0;
+     mm2_coop_configure(c.coop,c.independent,c.roster,view,c.wait_both,c.separate_etanks);
++    mm2_coop_set_checkpoint_respawn(c.respawn);
+     mm2_coop_set_learner(c.learner,mm2_coop_learner_health());
+     s_applying=0;
+ }
+ static int settings_apply(const char *value) {
+     Settings c;int version=0,n=0;
+     if(s_cli&64){fprintf(stderr,"[netplay] scheduled QA mutations require local play\n");return 0;}
+-    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.shield,&c.damage,&c.recoil,&c.shots,
+-        &c.slide,&c.charge,&c.weapons,&c.wide,&c.spawns,&c.flicker,&c.hud,&c.lines,&c.wait_both,&c.separate_etanks,&c.learner,&n)!=20||value[n]||version!=4)return 0;
++    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.shield,&c.damage,&c.recoil,&c.shots,
++        &c.slide,&c.charge,&c.weapons,&c.wide,&c.spawns,&c.flicker,&c.hud,&c.lines,&c.wait_both,&c.separate_etanks,&c.learner,&c.respawn,&n)!=21||value[n]||version!=5)return 0;
+     if(c.learner<0||c.learner>1||(c.learner && (!c.coop || c.wait_both))||c.coop<0||c.coop>1||c.independent<0||c.independent>1||c.roster<0||c.roster>1||c.proto<0||c.proto>1||c.shield<0||c.shield>1||
+-       c.wait_both<0||c.wait_both>1||c.separate_etanks<0||c.separate_etanks>1||c.damage!=1+c.shield||c.recoil!=1||c.shots!=3-c.shield||c.slide<0||c.slide>1||c.charge<0||c.charge>1||c.weapons<0||c.weapons>1||
++       c.wait_both<0||c.wait_both>1||c.separate_etanks<0||c.separate_etanks>1||c.respawn<0||c.respawn>1||c.damage!=1+c.shield||c.recoil!=1||c.shots!=3-c.shield||c.slide<0||c.slide>1||c.charge<0||c.charge>1||c.weapons<0||c.weapons>1||
+        c.wide<0||c.wide>1||(c.spawns!=MM2_SPAWN_CLASSIC&&c.spawns!=MM2_SPAWN_WIDENED)||c.flicker<0||c.flicker>1||c.hud<0||c.hud>1||c.lines<0||c.lines>262||
+        (c.coop&&!c.proto)||(c.independent&&c.coop&&s_width!=256)||!sources(c))return 0;
+     /* Co-op is what makes the game two-player: the engine's seat point seats
+diff --git a/src/mm2_ws.c b/src/mm2_ws.c
+index cd33f4b..1f05bff 100644
+--- a/src/mm2_ws.c
++++ b/src/mm2_ws.c
+@@ -404,7 +404,9 @@ static int render_frame(uint32_t *out, int W, int H, int native_x0, const uint32
+     s_nx0_valid = 1;
+     s_nx0_w = W;
+     int vl = cam - nx0;
+-    if(!vertical && !menu && mm2_coop_enabled() && !mm2_coop_view_mode()) {
++    /* MMMulti: a screen transition owns the camera. Centering on the players
++     * here made horizontal transitions lag behind the scroll and then jump. */
++    if(!vertical && !menu && !f->scroll_direction && mm2_coop_enabled() && !mm2_coop_view_mode()) {
+         vl=mm2_coop_shared_left(vl,W,run_left,run_right);nx0=cam-vl;
+     }
+     s_c.cam = cam;

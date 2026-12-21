@@ -1,0 +1,2 @@
+# Patches must keep LF endings for git apply
+*.patch text eol=lf

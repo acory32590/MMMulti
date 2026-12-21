@@ -1,0 +1,73 @@
+# Exact upstream commits MMMulti builds from.
+#
+# Move a pin only on purpose, in its own commit:
+#   1. check out the new commit and re-apply our patches (patches/);
+#   2. rebuild, and replay a saved session from diagnostics_backup;
+#   3. update the pin here and regenerate any patch made against it.
+# tools/check_pins.py checks the local clones against this file.
+#
+# `path` is where the clone lives in this workspace (gitignored).
+# `submodules` are the commits the repo itself pins; they are listed so a
+# change is noticed, and are moved only by moving the repo's own pin.
+# `patch` names our changes against this commit, if any.
+# `submodule_patches` name our changes inside a submodule, against the
+# submodule commit pinned above.
+
+[ports.mm1]
+repo = "https://github.com/mstan/MegaMan1NESRecomp"
+commit = "5fabffc085960b4e892a7932e11cf5b87df82a3f"
+version = "v0.3.0"
+path = "ports/MegaMan1NESRecomp"
+submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+
+[ports.mm2]
+repo = "https://github.com/mstan/MegaMan2NESRecomp"
+commit = "dd29adc91e7f94b4a1b2680418614ce37c9c7264"
+version = "v1.0.2"
+path = "ports/MegaMan2NESRecomp"
+submodules = { nesrecomp = "5f75feebe70be032e3f6f6a9c5824dbf70c65560", recomp-ui = "cd56e05b7fc41c590b3fc583800bcbc881ae7f74" }
+patch = "patches/mm2/mmmulti-coop-fixes.patch"
+submodule_patches = { nesrecomp = "patches/mm2/nesrecomp.patch", recomp-ui = "patches/mm2/recomp-ui.patch" }
+
+[ports.mm3]
+repo = "https://github.com/mstan/Megaman3NESRecomp"
+commit = "249b9963cfb53ff79d1061ce9a1dca356b42514c"
+version = "v0.2.1 preview"
+path = "ports/Megaman3NESRecomp"
+submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+
+[ports.mm4]
+repo = "https://github.com/mstan/MegaMan4NESRecomp"
+commit = "6f048a6627bce7a6aff40c560af3d6cae9019c40"
+version = "v0.3.0"
+path = "ports/MegaMan4NESRecomp"
+submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+
+[ports.mm5]
+repo = "https://github.com/mstan/MegaMan5NESRecomp"
+commit = "8ae23be308320e1db84b489289e4e7fc46d556c6"
+version = "v0.3.0"
+path = "ports/MegaMan5NESRecomp"
+submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+
+[ports.mm6]
+repo = "https://github.com/mstan/MegaMan6NESRecomp"
+commit = "439c8e1fbf3db11607a5908e362347e1ed0c5e68"
+version = "v0.3.0"
+path = "ports/MegaMan6NESRecomp"
+submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+
+[tools.nesrecomp]
+repo = "https://github.com/mstan/nesrecomp"
+commit = "5f75feebe70be032e3f6f6a9c5824dbf70c65560"
+path = "nesrecomp"
+
+[tools.mm2-disassembly]
+repo = "https://github.com/plasticsmoke/megaman2-disassembly-ca65"
+commit = "da9b91ae1793db0c736f92d96554eb724882326d"
+path = "disasm/megaman2-disassembly-ca65"
+
+[tools.cc65]
+repo = "https://github.com/cc65/cc65"
+commit = "02647328e9d19ca765c3b209f619b0320335f2f0"
+path = "disasm/cc65"

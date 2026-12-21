@@ -19,3 +19,10 @@
 
 # Logs
 *.log
+
+# Upstream ports and disassemblies cloned for the survey (their own repos)
+/ports/
+/disasm/
+
+# Local playtest screenshots and bug notes
+/bugs/
