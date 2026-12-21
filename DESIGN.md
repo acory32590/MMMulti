@@ -1,7 +1,10 @@
 # Mega Man Legacy Recompiled (working title: MMMulti)
 
-> **Status:** Design / pre-development. Nothing in this document is built yet.
-> It sets direction, scope and conventions for the repository.
+> **Status:** Design / pre-development. MMMulti's own code is not written yet.
+> The upstream MM2 port has been built here and played start to finish in
+> 2-player co-op, with MMMulti's fixes kept as local patches (see
+> [Changing upstream code](#changing-upstream-code)). This document sets
+> direction, scope and conventions for the repository.
 
 Play the six NES *Mega Man* games natively on PC from a single launcher, using
 static recompilation of the original 6502 code — no emulator core in the main
@@ -37,7 +40,7 @@ ever committed to or distributed from this repository.**
 |:-------:|---------|--------------|
 | &#9744; | **Save states** | The priority: save and load state at any point. Rewind and remembering passwords (MM2–MM6) are optional extras. |
 | &#9744; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. Required by co-op, so it is built before co-op. |
-| &#9744; | **Local co-op** | Up to four players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P4" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Proof of concept with two players first, then expand to four. Research via `coop-anything/`. |
+| &#9744; | **Local co-op** | Up to four players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P4" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Proof of concept with two players first, then expand to four. Research via `coop-anything/`. Two-player co-op is proven in MM2 through the upstream port; see [Co-op rules](#co-op-rules). |
 | &#9744; | **Netplay** | Up to four-player online co-op with save states, modelled on MMX Recomp's netplay. Two players first, then expand to four, following local co-op. |
 | &#9744; | **Cross-game mods** | E.g. Mega Buster charge / slide in MM1–MM3, weapons imported between games. |
 
@@ -48,7 +51,10 @@ ever committed to or distributed from this repository.**
   with *Rockman X*).
 - A general-purpose NES emulator.
 - Widescreen. When the window is enlarged, the game keeps its original aspect
-  ratio and the sides are padded with black.
+  ratio and the sides are padded with black. The upstream ports include an
+  optional widescreen mod that is on by default; MMMulti will turn it off by
+  default. All playtests so far ran with it off, and transitions also worked
+  with it on.
 - Enhanced or replacement audio (remixes, music packs).
 - Boss Rush modes.
 
@@ -179,6 +185,52 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
 - **Licensing:** decided. MMMulti's own code is under the PolyForm
   Noncommercial License 1.0.0 (`LICENSE`), with additional permissions in
   `PERMISSIONS.md`. Upstream code such as nesrecomp keeps its own license.
+- **Release terms:** decided 2026-12-21. nesrecomp and all six ports are
+  PolyForm Noncommercial 1.0.0 with an additional-permissions statement,
+  which together allow a free derivative. No separate permission from the
+  upstream author is needed. A release must:
+  - stay free: no payment to download, use or play, no paid early access and
+    no paid content;
+  - ship each upstream `LICENSE` and `PERMISSIONS.md` alongside MMMulti's own.
+
+### Changing upstream code
+MMMulti changes upstream code only through local patches against pinned
+commits, so its builds stay reproducible while upstream moves.
+
+- **Pins:** `upstream.toml` records the exact commit of every upstream repo
+  MMMulti builds from (the six ports, their nesrecomp and recomp-ui
+  submodules, nesrecomp, the disassemblies and cc65). A pin moves only on
+  purpose, in its own commit: re-apply the patches, rebuild, replay a saved
+  session, then update the pin and regenerate the patches.
+- **Patches:** `patches/<game>/` holds MMMulti's changes as `git diff`
+  output, one patch per repo or submodule, with a README listing each fix and
+  how it was tested. The fixes are MMMulti's own and are not sent upstream.
+- **Check:** `tools/check_pins.py` confirms every local clone is at its pin
+  with exactly its patches applied. It changes nothing.
+- **Replay backups:** a recorded play session can be copied into a numbered
+  `build/diagnostics_backup/<n>/` folder beside the port's build and
+  replayed against later builds, to show a fix changes play only where it
+  should. Replays contain ROM data, so they stay local and are never
+  committed.
+
+### Co-op rules
+Decided during the MM2 playtests (2026-12-16 to 2026-12-21). The other games
+follow the same rules unless a game needs otherwise.
+
+- **Room transitions:** when one player triggers a room transition, the
+  other players disappear, are moved onto that player, and copy their
+  movement (scrolling, climbing or falling) until the new room is reached.
+  The camera follows the game's own scroll during the transition.
+- **Respawn at checkpoints:** a defeated player rejoins at full health when
+  a surviving player reaches the next checkpoint. It is an option, on by
+  default; with it off, defeated players stay out until every player is
+  defeated or the stage ends.
+- **Disable fast forward:** while co-op is on, no player can fast-forward,
+  so one player can't speed up the game for everyone. It is an option, on by
+  default. Solo play keeps fast-forward; online play never allows it.
+- **Screen edges:** players may jump above the top of the screen, as in the
+  original, and a player who falls into a pit dies, even while a partner is
+  alive.
 
 ---
 
@@ -188,6 +240,8 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
 |------|---------|
 | `DESIGN.md` | This document. |
 | `plans/` | One plan doc per milestone feature, written before the work starts (see [Plan docs](#plan-docs)). |
+| `upstream.toml` | Exact upstream commits MMMulti builds from (see [Changing upstream code](#changing-upstream-code)). |
+| `patches/` | MMMulti's changes to upstream code, one folder per game. |
 | `README.md` | Player-facing overview (written once something is playable). |
 | `src/` | Runtime C: CPU state glue, NMI/IRQ orchestration, hand-written bodies. |
 | `games/mm1/` … `games/mm6/` | Per-title metadata, bank configs (`bank*.cfg`), symbols and hooks. |
@@ -208,11 +262,29 @@ These live in the working directory for reference but are excluded via
 | `base roms/` | Copyrighted ROMs — never committed or redistributed. |
 | `MegaManXSNESRecomp/` | Reference project (its own repository). |
 | `coop-anything/` | Reference project for co-op research (its own repository). |
-| `build/`, `*.nes`, save files, logs | Generated or ROM-derived. |
+| `nesrecomp/`, `ports/`, `disasm/` | Upstream clones at the commits in `upstream.toml` (their own repositories). |
+| `bugs/` | Local playtest screenshots and bug notes. |
+| `build/`, `*.nes`, save files, logs, replay backups | Generated or ROM-derived. |
 
 ---
 
 ## 5. Roadmap
+
+The roadmap below predates the decision to build on the upstream ports
+(approach A). It is rewritten by the integration plan
+(`plans/2026-12-21-integration-design.md`). The plans that lead there:
+
+1. `plans/2026-12-15-upstream-survey.md`: survey and MM2 build. *Done.*
+2. `plans/2026-12-21-port-builds.md`: build the other five ports, then all six
+   on one nesrecomp.
+3. `plans/2026-12-21-disassemblies-and-symbols.md`: verified disassemblies
+   and symbols for MM1 and MM3–MM6.
+4. `plans/2026-12-21-coop-and-launcher-survey.md`: co-op code in all six
+   games, and the launcher.
+5. `plans/2026-12-21-integration-design.md`: how the six games become one
+   program with 4-player co-op; then this roadmap.
+
+Original roadmap:
 
 1. **Bootstrap** — repo, `.gitignore`, this design doc, ROM verification tool.
 2. **Framework** — 6502 recompiler, interpreter fallback, UxROM mapper, PPU,
