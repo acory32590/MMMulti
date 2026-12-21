@@ -1,8 +1,16 @@
 # 2026-12-15 — Upstream survey and MM2 build spike
 
-**Status:** In progress. Tasks 1, 2, 3, 5, 7 and 8 are done; tasks 4 and 6
-are done in part; task 9 is dropped; task 10 is next. See
-[Findings](#findings).
+**Status:** Done, 2026-12-21. Tasks 1, 2, 3, 5 and 7 are done; task 9 is
+dropped. The unfinished work moved to four new plans:
+
+| Unfinished work here | Moved to |
+|----------------------|----------|
+| Task 8: confirm one nesrecomp version by rebuilding the five ports | `plans/2026-12-21-port-builds.md` |
+| Task 4: disassemblies for MM1 and MM3–MM6; task 5's RAM-symbol gap | `plans/2026-12-21-disassemblies-and-symbols.md` |
+| Task 6: MM5 comparison and launcher, widened to all six games | `plans/2026-12-21-coop-and-launcher-survey.md` |
+| Task 10: integration details and the DESIGN.md roadmap | `plans/2026-12-21-integration-design.md` |
+
+See [Findings](#findings).
 
 Covers phases 0–2 of the coop-anything workflow (triage, research, workspace)
 and gathers what phase 4 (choose) needs: how six separate upstream ports become
@@ -187,7 +195,7 @@ need an equivalent for the Mega Man disassemblies.
 
 The generated `symbols.sym` stays in `disasm/` for now and is not committed.
 
-### Task 6: code survey (MM2 done; MM5 comparison and launcher not yet)
+### Task 6: code survey (MM2 done; the rest moved to `plans/2026-12-21-coop-and-launcher-survey.md`)
 
 - **Co-op is hard-wired for two players in the game code**, not in nesrecomp.
   In MM2's `src/mm2_coop*.c` and `src/mm2_net.c`: 67 `[2]` arrays, 34
@@ -268,7 +276,7 @@ and advertising.
 
 ### Task 10: integration details
 
-Not started. Inputs gathered above: one nesrecomp pin, 4-seat build
+Moved to `plans/2026-12-21-integration-design.md`; not started here. Inputs gathered above: one nesrecomp pin, 4-seat build
 settings, the per-game co-op code that needs 4-player rework, the RAM-symbol
 importer, the logging default, and the compositor layer for P1–P4 labels.
 
@@ -289,12 +297,14 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
    in `game.toml` or its ROM verification code and compare it with the table
    above. Do the same for each plasticsmoke and refreshing-lemonade
    disassembly (build output or documented hashes). Also read each port's
-   `LICENSE` and `PERMISSIONS.md`. *Done for ports and licenses; only the
-   MM2 disassembly checked.*
+   `LICENSE` and `PERMISSIONS.md`. *Done for ports and licenses, and for the
+   MM2 disassembly. The other disassemblies moved to
+   `plans/2026-12-21-disassemblies-and-symbols.md`.*
 5. **Symbol pipeline.** Assemble plasticsmoke's MM2 disassembly with
    `ld65 -Ln`, confirm it rebuilds a ROM byte-identical to our dump, convert
    the label file with `build_symbols_from_lbl.py`, and record the
-   label-collision count the converter reports. *Done.*
+   label-collision count the converter reports. *Done. The RAM-symbol gap
+   (see Findings) moved to `plans/2026-12-21-disassemblies-and-symbols.md`.*
 6. **Code survey.** For MM2, plus a quick comparison with one MMC3 port (MM5):
    - **co-op:** where the player count is fixed at 2 (player arrays, HUD,
      camera, room transitions, death/respawn, and the rule that P2 gets
@@ -313,12 +323,16 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
    - **launcher:** how recomp-ui is used, and what the game-specific parts
      are.
 
-   *MM2 done except the launcher; MM5 comparison not done.*
+   *MM2 done except the launcher. The MM5 comparison, widened to all six
+   games, and the launcher moved to
+   `plans/2026-12-21-coop-and-launcher-survey.md`.*
 7. **SMB 4-player study.** Read SuperMarioBrosNESRecomp's simultaneous co-op
    and netplay docs and code. Note what is generic nesrecomp code that Mega
    Man co-op could reuse. *Done (docs; code not read).*
 8. **Pins.** Diff nesrecomp `3bf283f` against `5f75fee` and list anything a
-   one-binary build would have to reconcile. *Done.*
+   one-binary build would have to reconcile. *Done. Rebuilding the five
+   ports against `5f75fee` to confirm moved to
+   `plans/2026-12-21-port-builds.md`.*
 9. **Upstream contact.** ~~The developer messages mstan to ask permission
    (see Open questions 3) and records the reply.~~ *Dropped: the licenses
    already cover a free release (see Findings).*
@@ -326,6 +340,7 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
     with evidence: which nesrecomp version to pin, how per-game code is
     brought in from the ports, and what the 4-player roster and P1–P4
     indicators (Open questions 2) need. Then update DESIGN.md's roadmap.
+    *Moved to `plans/2026-12-21-integration-design.md`.*
 
 ## Open questions
 
@@ -405,6 +420,5 @@ Update, 2026-12-21: human playtests are done. MM2 has been played start to
 finish in co-op and a stage cleared solo, and every bug found is fixed in a
 local patch (`patches/mm2/`, pinned in `upstream.toml`).
 
-Remaining: the other five disassemblies (task 4), the MM5 and launcher survey
-(task 6), and task 10 (integration write-up and roadmap update). Task 9 is
-dropped.
+Closed, 2026-12-21: the remaining work moved to four plans (see Status).
+Task 9 is dropped.
