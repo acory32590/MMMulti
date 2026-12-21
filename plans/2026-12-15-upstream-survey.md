@@ -1,7 +1,7 @@
 # 2026-12-15 — Upstream survey and MM2 build spike
 
 **Status:** In progress. Tasks 1, 2, 3, 5, 7 and 8 are done; tasks 4 and 6
-are done in part; task 9 waits on the developer; task 10 is next. See
+are done in part; task 9 is dropped; task 10 is next. See
 [Findings](#findings).
 
 Covers phases 0–2 of the coop-anything workflow (triage, research, workspace)
@@ -255,7 +255,16 @@ rebuilt against it to confirm.
 
 ### Task 9: upstream contact
 
-Waiting on the developer (see Open questions 3).
+*Dropped, 2026-12-21.* The ports' own licenses already allow MMMulti as long
+as it stays free (see Open questions 3), so no separate permission is needed.
+All six are PolyForm Noncommercial 1.0.0 with the same additional-permissions
+statement. A release must include each license and that statement, as the
+statement requires.
+
+The MM4, MM5 and MM6 repositories carry MM2's statement word for word: it
+names MegaMan2NESRecomp, not the game in that repository. Noncommercial use
+is allowed by PolyForm Noncommercial alone; the statement adds only donations
+and advertising.
 
 ### Task 10: integration details
 
@@ -310,8 +319,9 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
    Man co-op could reuse. *Done (docs; code not read).*
 8. **Pins.** Diff nesrecomp `3bf283f` against `5f75fee` and list anything a
    one-binary build would have to reconcile. *Done.*
-9. **Upstream contact.** The developer messages mstan to ask permission
-   (see Open questions 3) and records the reply.
+9. **Upstream contact.** ~~The developer messages mstan to ask permission
+   (see Open questions 3) and records the reply.~~ *Dropped: the licenses
+   already cover a free release (see Findings).*
 10. **Integration details.** Approach A is chosen. Write up what it takes
     with evidence: which nesrecomp version to pin, how per-game code is
     brought in from the ports, and what the 4-player roster and P1–P4
@@ -337,6 +347,9 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
    *Developer answer:* The developer messages mstan to ask permission.
    **MMMulti is not released publicly until permission is granted.** Record
    the reply here.
+   *Update, 2026-12-21:* No longer needed. The licenses allow a free,
+   noncommercial release, and MMMulti is free (DESIGN.md section 3, Licensing). Task 9
+   is dropped.
 4. **Which C compiler?** MSVC matches nesrecomp's primary platform; another
    compiler would be less tested.
    *Developer answer:* Yes, MSVC.
@@ -360,7 +373,8 @@ reference. Anything not checked is written as **unknown**.
 
 ## Deploy
 
-None. No public release of MMMulti until mstan grants permission.
+None for this plan. A release must stay free of charge and ship each
+upstream license and additional-permissions statement.
 
 ## Risks
 
@@ -392,4 +406,5 @@ finish in co-op and a stage cleared solo, and every bug found is fixed in a
 local patch (`patches/mm2/`, pinned in `upstream.toml`).
 
 Remaining: the other five disassemblies (task 4), the MM5 and launcher survey
-(task 6), task 9, and task 10 (integration write-up and roadmap update).
+(task 6), and task 10 (integration write-up and roadmap update). Task 9 is
+dropped.
