@@ -28,6 +28,12 @@ Write up, with evidence from plans 2–4, how MMMulti becomes one program:
    the co-op rules in DESIGN.md (transitions, respawn, fast forward) in every
    game.
 7. **Update DESIGN.md's roadmap** into a sequence of implementation plans.
+8. **Build settings** (from plan 2's issues, agreed 2026-12-21):
+   - developer builds set `-DNESRECOMP_DEBUG_TCP=ON` explicitly, because
+     `5f75fee`'s `AUTO` turns the TCP debug server off in windowed Release
+     builds and the test scripts need it;
+   - games are compiled one at a time, not in parallel, to avoid the MSVC
+     out-of-memory internal compiler error seen in plan 2.
 
 ## Non-goals
 
@@ -45,8 +51,9 @@ Write up, with evidence from plans 2–4, how MMMulti becomes one program:
 ## Open questions
 
 1. **If one nesrecomp version doesn't work for all six** (plan 2): pin a
-   different version, or allow one per game inside one program? To be
-   answered once plan 2 reports.
+   different version, or allow one per game inside one program?
+   *Answered by plan 2:* `5f75fee` works for all six, so this question is
+   closed.
 2. **Submodules or vendored copies** of the ports' game code? Submodules keep
    the upstream history and the pin-and-patch workflow; vendoring makes
    larger changes easier. To be weighed with plan 4's findings.
