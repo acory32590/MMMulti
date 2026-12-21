@@ -10,6 +10,8 @@
 # `submodules` are the commits the repo itself pins; they are listed so a
 # change is noticed, and are moved only by moving the repo's own pin.
 # `patch` names our changes against this commit, if any.
+# `submodule_patches` name our changes inside a submodule, against the
+# submodule commit pinned above.
 
 [ports.mm1]
 repo = "https://github.com/mstan/MegaMan1NESRecomp"
@@ -25,6 +27,7 @@ version = "v1.0.2"
 path = "ports/MegaMan2NESRecomp"
 submodules = { nesrecomp = "5f75feebe70be032e3f6f6a9c5824dbf70c65560", recomp-ui = "cd56e05b7fc41c590b3fc583800bcbc881ae7f74" }
 patch = "patches/mm2/mmmulti-coop-fixes.patch"
+submodule_patches = { nesrecomp = "patches/mm2/nesrecomp.patch", recomp-ui = "patches/mm2/recomp-ui.patch" }
 
 [ports.mm3]
 repo = "https://github.com/mstan/Megaman3NESRecomp"

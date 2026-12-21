@@ -1,27 +1,39 @@
 # MM2 co-op fixes
 
-`mmmulti-coop-fixes.patch` holds MMMulti's changes to
+These patches hold MMMulti's changes to
 [MegaMan2NESRecomp](https://github.com/mstan/MegaMan2NESRecomp), found in
-playtests from 2026-12-16 to 2026-12-19. They are MMMulti's own changes and are
+playtests from 2026-12-16 to 2026-12-21. They are MMMulti's own changes and are
 not sent upstream.
 
-**Base:** MegaMan2NESRecomp `dd29adc91e7f94b4a1b2680418614ce37c9c7264`
-(v1.0.2), with the nesrecomp submodule at `5f75fee`, as pinned in
-`upstream.toml`. The patch holds source changes only, no ROM data.
-`tools/check_pins.py` confirms the local clone is at the pin with exactly
-this patch applied.
+| Patch | Applies to | Base commit |
+|-------|------------|-------------|
+| `mmmulti-coop-fixes.patch` | the port | `dd29adc91e7f94b4a1b2680418614ce37c9c7264` (v1.0.2) |
+| `nesrecomp.patch` | the port's `nesrecomp` submodule | `5f75feebe70be032e3f6f6a9c5824dbf70c65560` |
+| `recomp-ui.patch` | the port's `recomp-ui` submodule | `cd56e05b7fc41c590b3fc583800bcbc881ae7f74` |
+
+The base commits are pinned in `upstream.toml`. The patches hold source
+changes only, no ROM data. `tools/check_pins.py` confirms that the port and
+both submodules are at their pins with exactly these patches applied.
 
 ## Apply
 
-From a clean clone of the port at the base commit:
+From a clean clone of the port at the base commit, with submodules checked
+out:
 
 ```
 git apply <path-to-MMMulti>/patches/mm2/mmmulti-coop-fixes.patch
+git -C nesrecomp apply <path-to-MMMulti>/patches/mm2/nesrecomp.patch
+git -C recomp-ui apply <path-to-MMMulti>/patches/mm2/recomp-ui.patch
 ```
 
-Then build as usual (see the plan doc's task 2). To refresh the patch after
-more changes, run `git diff dd29adc91e -- .` in the port and save the output
-here.
+Then build as usual (see the plan doc's task 2). To refresh the patches after
+more changes, save the output of `git diff --ignore-submodules=all` in the
+port, and of `git diff` in each submodule, here.
+
+The submodule patches add two small engine features: an `order` field for
+mod features, and a way for the game to block fast-forward. A build with these
+patches reads manifests that an unpatched build rejects, since an unpatched
+build does not know the `order` field.
 
 ## What it changes
 
@@ -33,19 +45,29 @@ here.
 | **Respawn at checkpoints option:** a dead player rejoins when a survivor reaches a checkpoint (on by default). With it off, they stay out until both players are defeated or the stage ends. | `src/mm2_coop.c`, `src/mm2_coop.h`, `src/mm2_net.c` (netplay settings version 4 → 5), `mods/coop_plugin.c`, the co-op `manifest.toml`; command-line option `--coop-checkpoint-respawn on\|off` | 3 |
 | **Smooth transitions:** during a room transition the picture follows the game's scroll, not the players. It used to slow halfway, then jump. | `src/mm2_ws.c` | 3 |
 | **No jump ceiling:** jumps can go above the top of the screen, as in the original. A 16-pixel ceiling stopped them while both players were alive (Metal Man's large gap). | `limit_shared_player` | 3 (Metal Man) |
+| **Slide keeps a held charge:** holding B through a slide no longer fires a regular shot when the slide ends. The slide hid B from the game for the frame, and MM2 then took the next frame's "previous buttons" from that edited byte, so B looked newly pressed. The real buttons are now put back after each slide frame. | `src/mm2_bp_slide.c` | 4 (solo) |
+| **Disable fast forward option:** in co-op, neither player can fast-forward (on by default). Solo play is unaffected; online play already blocked it. | `src/mm2_coop.c`, `src/mm2_coop.h`, `src/mm2_host.c`, `mods/coop_plugin.c`, the co-op `manifest.toml`; `cyc_host_extras.h` and `cyc_sdl.c` in `nesrecomp.patch`; command-line option `--coop-no-fast-forward on\|off` | 4 |
+| **Gameplay menu order:** Co-op, Charged Mega Buster, Slide, Proto Man, Quick weapon switching, Player 2 Learner Mode, Reduce Slowdown. Features get an optional `order` number; features without one follow, sorted by name. | the seven Gameplay `manifest.toml` files; `mod_runtime.cpp` in `nesrecomp.patch`; `recomp_launcher.h` and `launcher_imgui.cpp` in `recomp-ui.patch` | 4 |
+| **No longer experimental:** Proto Man, Slide and Charged Mega Buster; the package is now "Mega Man 4 Backports". | their `manifest.toml` files, `docs/BACKPORTS.md`, `docs/SPRITE_FLICKER.md` | 4 |
 
 The transition fixes keep upstream's design: when one player changes rooms,
 the others move onto that player and copy their climbing or falling.
 
 ## Testing
 
-- **Retested by hand:** the transition fixes and the jump fix (Metal Man run,
-  2026-12-19).
+- **Retested by hand:** every fix.
+  - Metal Man co-op run, 2026-12-19: the transition fixes and the jump fix.
+  - Solo Metal Man clear, 2026-12-21: the respawn option is on the co-op menu,
+    and transitions work with widescreen on.
+  - Wood Man co-op run, 2026-12-21: respawn on and off, a pit death with a
+    living partner, fast-forward blocked in co-op and working solo, the new
+    Gameplay order and labels, and the slide keeping a held charge. Rewind and
+    the save-state browser also work in co-op.
 - **Checked with replays** of the recorded playtests: each fix changes play
-  only at the moments it targets.
-- **Not yet tested:**
-  - the respawn option in the in-game menu;
-  - with respawn off, both players being defeated;
-  - moving left into a room;
-  - transitions with widescreen on;
-  - falling in a pit while the partner is alive.
+  only at the moments it targets. For the slide fix, all 12 recorded segments
+  with a slide change at their first slide frame and the other 26 match
+  exactly. The stray regular shot is gone, and the charged shots are the same.
+- **Not possible in MM2:** moving left into a room. When MM2 checks a
+  leftward exit during a horizontal scroll, the mask is `$00`
+  (`check_screen_transition` in the disassembly's bank $0E), so it never
+  happens.

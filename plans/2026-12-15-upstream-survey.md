@@ -1,6 +1,6 @@
 # 2026-12-15 — Upstream survey and MM2 build spike
 
-**Status:** In progress. Tasks 1, 2, 4, 5, 7 and 8 are done; tasks 3 and 6
+**Status:** In progress. Tasks 1, 2, 3, 5, 7 and 8 are done; tasks 4 and 6
 are done in part; task 9 waits on the developer; task 10 is next. See
 [Findings](#findings).
 
@@ -27,6 +27,9 @@ one MMMulti binary with 4-player co-op.
 
 - Writing MMMulti runtime code or a launcher.
 - Changing any upstream repository (forks and upstream PRs come later).
+  Playtest fixes to MM2 are kept as local patches in `patches/mm2/`, against
+  the commits pinned in `upstream.toml`; they are MMMulti's own and are not
+  sent upstream.
 - Building all six ports. Only MM2 is built; the other five are checked by
   reading their code and configuration.
 
@@ -93,8 +96,8 @@ then `cmake --build build`.
 
 Run with the port's own headless QA routes (`tools/qa_route.py`), which play a
 scripted input schedule natively and again interpreter-only, and compare every
-frame. This follows coop-anything's "test with bots" rule. **A human play
-session has not been done yet.**
+frame. This follows coop-anything's "test with bots" rule. Human play
+sessions followed; see [Task 3: human playtests](#task-3-human-playtests).
 
 | Run | Frames | Native code | Result |
 |-----|--------|-------------|--------|
@@ -121,6 +124,28 @@ session has not been done yet.**
   logging on by default, so this default must change.
 - Logs contain local paths and the PC's hardware list (the README warns users
   to review them before sharing).
+
+### Task 3: human playtests
+
+Five sessions, 2026-12-16 to 2026-12-21, by the developer and a second
+player, with two real controllers:
+
+| Session | What was played | Result |
+|---------|-----------------|--------|
+| 1–2 (before 12-19) | co-op, early stages and Wood Man | found pit, aspect-ratio, room-transition and ladder bugs |
+| 3 (12-19) | co-op, all of MM2 start to finish, widescreen off | finished; found the respawn, transition and jump-ceiling bugs |
+| 4 (12-21) | solo, Metal Man start to finish | cleared; F7 save-state browser and F8 rewind work; fullscreen black bars right with widescreen off; transitions fine with widescreen on; found the slide-charge bug |
+| 5 (12-21) | co-op, Wood Man | F7 and F8 work in co-op; respawn on and off both correct; a pit death with a living partner is correct; fast-forward blocked in co-op and working solo; new Gameplay menu order right; slide keeps a held charge |
+
+Every bug found is fixed. The fixes, and the replay checks run on each, are
+listed in `patches/mm2/README.md`. Proto Man, Slide and Charged Mega Buster
+are no longer marked experimental, after the full playthrough. Moving left
+into a room cannot happen in MM2 (its leftward exit mask is `$00`), so it was
+not tested.
+
+Replays of these sessions are kept locally in numbered
+`build/diagnostics_backup/` folders. They contain ROM data and are never
+committed.
 
 ### Task 4: ROM identity and licenses
 
@@ -250,8 +275,7 @@ importer, the logging default, and the compositor layer for P1–P4 labels.
    - save-state and rewind behavior;
    - whether widescreen can be fully turned off, with black bars on the sides.
 
-   *Automated checks done; a human play session (stage clear, two real
-   controllers, rewind, a resized window) remains.*
+   *Done: automated checks, and five human playtests (see Findings).*
 4. **ROM identity.** For each of the six ports, find the expected hash or CRC
    in `game.toml` or its ROM verification code and compare it with the table
    above. Do the same for each plasticsmoke and refreshing-lemonade
@@ -363,5 +387,9 @@ Partial, 2026-12-15:
   code; that rework, plus P1–P4 indicators in the compositor, is the core
   new work.
 
-Remaining: a human play session, the MM5 and launcher survey, task 9, and
-task 10 (integration write-up and roadmap update).
+Update, 2026-12-21: human playtests are done. MM2 has been played start to
+finish in co-op and a stage cleared solo, and every bug found is fixed in a
+local patch (`patches/mm2/`, pinned in `upstream.toml`).
+
+Remaining: the other five disassemblies (task 4), the MM5 and launcher survey
+(task 6), task 9, and task 10 (integration write-up and roadmap update).

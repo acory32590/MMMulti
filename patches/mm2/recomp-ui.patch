@@ -1,0 +1,30 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index 5765f32..cde406a 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -14788,6 +14788,10 @@ static bool mod_feature_less(const ModFeatureListItem& lhs,
+     if (lhs_advanced!=rhs_advanced) return !lhs_advanced;
+     const int group = std::strcmp(lhs.feature.group, rhs.feature.group);
+     if (group != 0) return group < 0;
++    /* MMMulti: a manifest order puts features in a chosen sequence; unordered ones follow by name */
++    const int lhs_order = lhs.feature.order > 0 ? lhs.feature.order : 1000000;
++    const int rhs_order = rhs.feature.order > 0 ? rhs.feature.order : 1000000;
++    if (lhs_order != rhs_order) return lhs_order < rhs_order;
+     const bool lhs_debug=std::strcmp(lhs.feature.id,"debug-server")==0;
+     const bool rhs_debug=std::strcmp(rhs.feature.id,"debug-server")==0;
+     if (lhs_debug!=rhs_debug) return !lhs_debug;
+diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
+index 5a7222d..7315463 100644
+--- a/src/recomp_launcher.h
++++ b/src/recomp_launcher.h
+@@ -1073,6 +1073,10 @@ typedef struct RecompLauncherCModFeature {
+      * declaration and anything it saw a feature do. Appended for ABI
+      * stability; zero leaves the row alone. */
+     int  forces_vsync_off;
++    /* MMMulti: the manifest's order within the feature's group (1 first).
++     * Zero sorts after every ordered feature, by name. Appended for ABI
++     * stability. */
++    int  order;
+ } RecompLauncherCModFeature;
+ 
+ typedef struct RecompLauncherCModOption {
