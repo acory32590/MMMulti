@@ -27,10 +27,14 @@ so findings can be checked by running the games, and can overlap plan 3.
 4. **Per-game details plan 5 needs:** netplay settings, save-state
    extensions, mod dependencies (co-op requiring Proto Man and No sprite
    flicker), and the object-slot budget for four players.
+5. **Which MM2 fixes apply to which game.** Fill the table in
+   [MM2 fixes in the other games](#mm2-fixes-in-the-other-games), so plan 5
+   can turn each "needs the fix" cell into a per-game patch.
 
 ## Non-goals
 
-- Writing co-op code or porting the MM2 fixes (plan 5 and later).
+- Writing co-op code or porting the MM2 fixes (plan 5 and later). This plan
+  only finds which fixes each game needs.
 - Human co-op playtests of MM1 and MM3–MM6. A short automated co-op run per game is
   in scope if plan 2 leaves the games built.
 
@@ -44,6 +48,40 @@ so findings can be checked by running the games, and can overlap plan 3.
    from plan 3's symbols where ready.
 4. Read the recomp-ui integration in each port: game info, mod providers,
    menu items, title-specific pages.
+5. For each MM2 fix (`patches/mm2/README.md`), check each game: read its
+   co-op code for the same situation, and where a game has a co-op QA route
+   or test for it, run it with plan 2's builds. Mark each cell in the table
+   below.
+
+## MM2 fixes in the other games
+
+Each cell is one of:
+
+- **needs the fix:** the game has the same problem (cite the code or a run);
+- **handled:** the game's co-op already does it (cite the code, test or doc);
+- **not possible:** the situation can't happen in that game (cite why);
+- **unknown:** not checked yet. All cells start here.
+
+Gameplay fixes live in each port's own co-op code, so each one is rewritten
+for that game. The engine and launcher fixes are in nesrecomp and recomp-ui:
+all six games now share nesrecomp `5f75fee` (plan 2), so `patches/mm2/nesrecomp.patch`
+should apply as-is; recomp-ui differs (the five pin `a7b9571`, MM2 `cd56e05`),
+so the recomp-ui half waits for goal 3. Those rows still need each game's co-op
+code and manifests to use them.
+
+| MM2 fix | What to check in each game | MM1 | MM3 | MM4 | MM5 | MM6 |
+|---------|----------------------------|-----|-----|-----|-----|-----|
+| **Pit death** | A player who falls into a pit dies instead of being held at the bottom edge. | unknown | unknown | unknown | unknown | unknown |
+| **Ladder exits** | Climbing a ladder into the room above works; a climber is held below the top only where there is no exit. | unknown | unknown | unknown | unknown | unknown |
+| **Instant room loading** | Whether room transitions freeze while the next room is drawn, in co-op. | unknown | unknown | unknown | unknown | unknown |
+| **Respawn at checkpoints option** | Whether a dead player rejoins at a checkpoint, and whether it can be turned off. | unknown | unknown | unknown | unknown | unknown |
+| **Smooth transitions** | During a room transition the picture follows the game's scroll, not the players. | unknown | unknown | unknown | unknown | unknown |
+| **No jump ceiling** | Jumps can go above the top of the screen with both players alive. | unknown | unknown | unknown | unknown | unknown |
+| **Leftward transitions** | Not possible in MM2; check whether each game has leftward room exits, and how its co-op handles them. | unknown | unknown | unknown | unknown | unknown |
+| **Slide keeps a held charge** | Holding B through a slide doesn't fire a regular shot when the slide ends (games with slide and charge, native or backported). | unknown | unknown | unknown | unknown | unknown |
+| **Disable fast forward option** | Fast forward blocked in local co-op by default. Engine part in `nesrecomp.patch`; each game's co-op code must veto it. | unknown | unknown | unknown | unknown | unknown |
+| **Gameplay menu order** | The co-op-related features first, in an agreed order. Needs the recomp-ui part (goal 3) and each game's manifests. | unknown | unknown | unknown | unknown | unknown |
+| **No longer experimental** | Which features each game still marks experimental, for the developer to decide. | unknown | unknown | unknown | unknown | unknown |
 
 ## Open questions
 
