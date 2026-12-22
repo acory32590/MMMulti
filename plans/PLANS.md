@@ -32,6 +32,33 @@ in play. Details are in `patches/mm1/README.md`.
   beat the boss, start the next stage. The partner should arrive normally and
   be able to move.
 
+### MM5 co-op fixes to retest by hand
+
+Fixes from the two MM5 co-op playtests (PR #17), verified on replays of their
+recordings and by the checks. Testing them by hand is on hold: these bugs are
+in MM5's own co-op and shared-view code, not the seed file, and more may turn
+up in later playtests, so retest them all together then. Details are in
+`patches/mm5/README.md`.
+
+- **Boss intro.** Pick any stage: the boss's whole body draws correctly
+  during the intro (no scrambled lower half).
+- **Music after a co-op death.** Let one player die while the other lives,
+  once from damage and once in a pit: the music keeps playing. If both die,
+  the music stops and restarts with the checkpoint, as before.
+- **Shared view edges.** In shared view, walk the players apart to both
+  screen edges, on several screens of a stage: no black strip, and the
+  terrain at the sides continues the middle (the same platforms and spikes
+  as when you walk there). Both players drawn in full.
+- **After climbing between screens.** In Star Man's stage, climb out of the
+  shaft and keep going: the drawn terrain matches where you can stand, the
+  spikes are visible, and no enemy stands in mid-air. Also try single player
+  in widescreen.
+- **Not yet looked at.** In the second playtest's replay, about 50 frames
+  still show small terrain differences at the sides of the shared view (from
+  about frame 1,300), and the boss room at the end differs widely; the boss
+  room is probably the climbing bug carried forward. The session's log also
+  ends at frame 8,700 with no exit line: check whether the game crashed.
+
 ### MM1 test failures from plan 2
 
 MM1's own test scripts had 11 checks that didn't pass. They fail the same way

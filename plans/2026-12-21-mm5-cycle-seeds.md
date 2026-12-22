@@ -97,8 +97,8 @@ Done 2026-12-21, on checks only (open question 2, option A).
 - **Seed list:** 5,408 addresses, merged from the `miss.txt` files of plan 2's
   MM5 check run. It lives in the port as `cyc_seeds_usa.txt`, local and out of
   git; `tools/cycle_seeds.py --game mm5 --exe BUILD` makes or extends it.
-- **Patch:** `patches/mm5/mmmulti-cycle-seeds.patch` (5 lines of
-  `CMakeLists.txt`), pinned in `upstream.toml`; `check_pins` passes. It uses
+- **Patch:** 5 lines of `CMakeLists.txt`, now part of `patches/mm5/mmmulti.patch`
+  (which also holds the MM5 co-op fixes), pinned in `upstream.toml`; `check_pins` passes. It uses
   the seed file only when it exists, so a build without one is unchanged.
   The generated code grows from 8 MB to 24 MB; each build still takes under
   a minute.
