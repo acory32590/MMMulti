@@ -10,16 +10,13 @@ it when a plan's status changes or a new item appears.
 |---|---|---|
 | 1 | [Upstream survey and MM2 build](2026-12-15-upstream-survey.md) | Done |
 | 2 | [Build all six ports, then on one nesrecomp](2026-12-21-port-builds.md) | Done: nesrecomp `5f75fee` works for all six |
-| 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Draft; open questions below. Next up |
-| 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Approved |
+| 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
+| 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Approved. Next up |
 | 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft |
 | 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
 
 ## Open action items
 
-- **Plan 2b open questions.** (1) Commit the MM5 seed file, as upstream does,
-  or only a script that regenerates it? (2) Collect from the checks only, or
-  also from a hand play-through? Answers needed before plan 2b starts.
 - **Compare recomp-ui versions.** Deferred from plan 2 to plan 4.
 
 ## To revisit later
@@ -56,3 +53,11 @@ section "MM1 tests to confirm".
 | 9 | `protoman/continuation` | Needs a special test build; not run | Only if needed |
 | 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 4 |
 | 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 4 or 5 |
+
+### MM5 seed coverage beyond the checks (plan 2b)
+
+MM5's seed list comes from its 21 checks, which run 100% compiled, but they
+don't visit every stage. To compile the rest, record a full play-through by
+hand and replay it with `--miss-log`, then rerun `tools/cycle_seeds.py`
+(plan 2b, open question 2, option B). Only matters if MM5 shows slowdown in
+stages the checks miss.

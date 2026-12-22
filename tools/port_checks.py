@@ -16,6 +16,8 @@ DIR/results.json:
   Each script asserts its own result; exit 0 is a pass.
 - every port: a `boot` check that plays a fixed boot input and records a
   hash of every frame.
+Route and boot checks also write miss.txt, the ROM addresses that ran in the
+interpreter (the host's --miss-log); tools/cycle_seeds.py merges them.
 
 `compare` reports, for each check both runs have, whether the results match
 and the first frame whose hash differs (every *.hash file in the check's
@@ -192,9 +194,10 @@ def run_check(check, exe, rom, out):
                 result['error'] = (r.stdout + r.stderr)[-800:]
         else:  # boot
             (folder / 'input.txt').write_text('\n'.join(BOOT) + '\n')
+            (folder / 'miss.txt').unlink(missing_ok=True)  # --miss-log merges into an existing file
             cmd = [str(exe), str(rom), '--frames', str(BOOT_FRAMES), '--input', str(folder / 'input.txt'), '--no-save',
                    '--hash-out', str(folder / 'native.hash'), '--screenshot', str(folder / 's.png'),
-                   '--shot-every', '400']
+                   '--shot-every', '400', '--miss-log', str(folder / 'miss.txt')]
             r = subprocess.run(cmd, capture_output=True, text=True, env=env(), timeout=TIMEOUT)
             (folder / 'native.log').write_text(r.stdout + r.stderr, encoding='utf-8')
             result['exit'] = r.returncode
