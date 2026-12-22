@@ -17,9 +17,6 @@ it when a plan's status changes or a new item appears.
 
 ## Open action items
 
-- **Plan 2b open questions.** (1) Commit the MM5 seed file, as upstream does,
-  or only a script that regenerates it? (2) Collect from the checks only, or
-  also from a hand play-through? Answers needed before plan 2b starts.
 - **Compare recomp-ui versions.** Deferred from plan 2 to plan 4.
 
 ## To revisit later
