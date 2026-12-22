@@ -12,13 +12,11 @@ it when a plan's status changes or a new item appears.
 | 2 | [Build all six ports, then on one nesrecomp](2026-12-21-port-builds.md) | Done: nesrecomp `5f75fee` works for all six |
 | 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
 | 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Done: all six rebuild our ROMs; symbols and RAM names for MM1–MM5, labels only for MM6 |
-| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Approved 2026-12-22. Next up |
-| 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
+| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Done: 3 fixes needed in every game (checkpoint-respawn option, fast forward, menu order); maturity rated below; one recomp-ui for all six |
+| 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; next up (plans 2, 3 and 4 done) |
 
 ## Open action items
 
-- **Compare recomp-ui versions.** Deferred from plan 2; now plan 4, goal 3
-  (MM2's `cd56e05` is 100 commits ahead of the five's `a7b9571`).
 - **Pillow not installed.** Needed only by MM1's
   `widescreen/validate_rendering` (item 11 below); left for plan 5
   (decided 2026-12-22).
@@ -41,12 +39,17 @@ Approach step 2): a test counts when it checks what co-op does.
 
 | Game | Rating | Fixes needed | Evidence |
 |------|--------|--------------|----------|
-| MM1 | not rated yet | | |
-| MM2 | not rated yet | | |
-| MM3 | not rated yet | | |
-| MM4 | not rated yet | | |
-| MM5 | not rated yet | | |
-| MM6 | not rated yet | | |
+| MM1 | **Partial** | 3, plus 1 unknown | The only behaviour tests: 25 co-op test files, 406 assertions; 33 pass, 5 fail (items 1–5 below, all judged test-side or online-only). Two playtest bugs, fixed. |
+| MM2 | **Partial** | 0 known; 1 unknown | Most human playtesting, all its known fixes in; 29 co-op routes, parity only (each describes its expected result in a comment). |
+| MM3 | **Thin** | 3, plus 2 unknown | 16 co-op routes, parity only (waiting, vertical exits, doors, survivor, views). No playtests. |
+| MM4 | **Thin** | 3, plus 2 unknown | 11 co-op routes, parity only (boss, lives, contact, charge, HUD, game over). No playtests. |
+| MM5 | **Partial** | 3, plus 1 unknown | 11 co-op routes, parity only; two playtests, four bugs fixed and waiting for the retest above. |
+| MM6 | **Thin** | 3, plus 3 unknown | 12 co-op routes, parity only (same areas as MM4). No playtests. |
+
+The 3 fixes are the same everywhere: a respawn-at-checkpoints option,
+disabling fast forward, and the gameplay menu order. Everything else MM2 and
+the playtests fixed is already handled or can't happen in the other games
+(plan 4, Outcome).
 
 ## To revisit later
 
@@ -101,14 +104,14 @@ section "MM1 tests to confirm".
 | 1 | `coop/boss_ai` | Test expects an older, still-buggy build; probably fine | Quick check by hand |
 | 2 | `coop/shared_camera` | Same | Quick check by hand |
 | 3 | `coop/wily_scroll` | Same | Quick check by hand |
-| 4 | `coop/controls` | Only the code trace differs; test probably outdated | Plan 4, or update the test |
-| 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 4 |
-| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Plan 4 or 5 |
+| 4 | `coop/controls` | Only the code trace differs; test outdated (plan 4: P2 walks, P1 unaffected) | Update the test if MM1's tests are kept |
+| 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 5, netplay (plan 4) |
+| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Plan 5, widescreen (plan 4) |
 | 7 | `widescreen/validate` | Widescreen not on by default; MMMulti plans it off anyway | Plan 5 |
 | 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Plan 5 |
 | 9 | `protoman/continuation` | Needs a special test build; not run | Only if needed |
-| 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 4 |
-| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 4 or 5 |
+| 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 5, netplay (plan 4) |
+| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 5 |
 
 ### MM5 seed coverage beyond the checks (plan 2b)
 
