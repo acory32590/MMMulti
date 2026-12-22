@@ -15,8 +15,6 @@ it when a plan's status changes or a new item appears.
 | 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft |
 | 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
 
-Plan 2b's file and plan 2's results are in PR #12 until it is merged.
-
 ## Open action items
 
 - **Plan 2b open questions.** (1) Commit the MM5 seed file, as upstream does,
