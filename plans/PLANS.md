@@ -12,12 +12,13 @@ it when a plan's status changes or a new item appears.
 | 2 | [Build all six ports, then on one nesrecomp](2026-12-21-port-builds.md) | Done: nesrecomp `5f75fee` works for all six |
 | 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
 | 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Done: all six rebuild our ROMs; symbols and RAM names for MM1–MM5, labels only for MM6 |
-| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft |
+| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft, round 2 (2026-12-22): open questions 3–5 to answer |
 | 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
 
 ## Open action items
 
-- **Compare recomp-ui versions.** Deferred from plan 2 to plan 4.
+- **Compare recomp-ui versions.** Deferred from plan 2; now plan 4, goal 3
+  (MM2's `cd56e05` is 100 commits ahead of the five's `a7b9571`).
 
 ## To revisit later
 
