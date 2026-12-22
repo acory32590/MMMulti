@@ -20,13 +20,20 @@ it when a plan's status changes or a new item appears.
 - **Plan 2b open questions.** (1) Commit the MM5 seed file, as upstream does,
   or only a script that regenerates it? (2) Collect from the checks only, or
   also from a hand play-through? Answers needed before plan 2b starts.
-- **Retest the MM1 co-op fixes by hand (PR #13).** Pick up health while
-  holding a charge (co-op and solo): the shot fires only on release. Let the
-  partner die in a boss fight, beat the boss, start the next stage: the
-  partner arrives and can move.
 - **Compare recomp-ui versions.** Deferred from plan 2 to plan 4.
 
 ## To revisit later
+
+### MM1 co-op fixes to retest by hand (PR #13)
+
+Both fixes were verified on replays of the playtest recordings; confirm them
+in play. Details are in `patches/mm1/README.md`.
+
+- **Charge through a heal.** Pick up health while holding a charge, in co-op
+  and solo. The shot should fire only when B is released.
+- **Partner after a boss clear.** Let the partner die during a boss fight,
+  beat the boss, start the next stage. The partner should arrive normally and
+  be able to move.
 
 ### MM1 test failures from plan 2
 
