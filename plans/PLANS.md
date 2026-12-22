@@ -11,7 +11,7 @@ it when a plan's status changes or a new item appears.
 | 1 | [Upstream survey and MM2 build](2026-12-15-upstream-survey.md) | Done |
 | 2 | [Build all six ports, then on one nesrecomp](2026-12-21-port-builds.md) | Done: nesrecomp `5f75fee` works for all six |
 | 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
-| 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Approved. Next up |
+| 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Approved; updated 2026-12-22 (MM6 needs xkas-plus, built from source). Next up |
 | 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft |
 | 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
 
