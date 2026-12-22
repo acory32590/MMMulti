@@ -32,6 +32,21 @@ in play. Details are in `patches/mm1/README.md`.
   beat the boss, start the next stage. The partner should arrive normally and
   be able to move.
 
+### MM5 co-op fixes to retest by hand
+
+Three fixes from the first MM5 co-op playtest, verified on replays of its
+recording and by the checks; confirm them in play. Details are in
+`patches/mm5/README.md`.
+
+- **Boss intro.** Pick any stage: the boss's whole body draws correctly
+  during the intro (no scrambled lower half).
+- **Music after a co-op death.** Let one player die while the other lives,
+  once from damage and once in a pit: the music keeps playing. If both die,
+  the music stops and restarts with the checkpoint, as before.
+- **Shared view edges.** In shared view, walk the players apart to both
+  screen edges: no black strip or broken terrain, and both players drawn in
+  full.
+
 ### MM1 test failures from plan 2
 
 MM1's own test scripts had 11 checks that didn't pass. They fail the same way
