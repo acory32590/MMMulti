@@ -12,13 +12,41 @@ it when a plan's status changes or a new item appears.
 | 2 | [Build all six ports, then on one nesrecomp](2026-12-21-port-builds.md) | Done: nesrecomp `5f75fee` works for all six |
 | 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
 | 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Done: all six rebuild our ROMs; symbols and RAM names for MM1–MM5, labels only for MM6 |
-| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft, round 2 (2026-12-22): open questions 3–5 to answer |
+| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Approved 2026-12-22. Next up |
 | 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
 
 ## Open action items
 
 - **Compare recomp-ui versions.** Deferred from plan 2; now plan 4, goal 3
   (MM2's `cd56e05` is 100 commits ahead of the five's `a7b9571`).
+- **Pillow not installed.** Needed only by MM1's
+  `widescreen/validate_rendering` (item 11 below); left for plan 5
+  (decided 2026-12-22).
+
+## Co-op maturity rating
+
+How plan 4 rates each game's co-op, so plan 5 can size the rework per game.
+Each rating cites its evidence (tests and their results, docs, playtests,
+code), and comes with the number of fixes the game needs: the rows marked
+"needs the fix" in plan 4's two fix tables.
+
+| Rating | Meaning |
+|--------|---------|
+| **Solid** | Tests cover room transitions, death and respawn, and the HUD, and they pass; no known co-op bugs open. |
+| **Partial** | Some of those are covered, or known co-op bugs are open. |
+| **Thin** | Little test coverage of co-op. |
+
+Passing parity checks alone don't count as coverage of behaviour (plan 4,
+Approach step 2): a test counts when it checks what co-op does.
+
+| Game | Rating | Fixes needed | Evidence |
+|------|--------|--------------|----------|
+| MM1 | not rated yet | | |
+| MM2 | not rated yet | | |
+| MM3 | not rated yet | | |
+| MM4 | not rated yet | | |
+| MM5 | not rated yet | | |
+| MM6 | not rated yet | | |
 
 ## To revisit later
 

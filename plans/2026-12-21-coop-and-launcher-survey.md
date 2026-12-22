@@ -1,7 +1,7 @@
 # 2026-12-21 — Co-op and launcher survey, all six games
 
-**Status:** Draft (round 2, 2026-12-22): updated after plans 2, 2b and 3
-finished; see "Review, 2026-12-22".
+**Status:** Approved, 2026-12-22 (round 2: updated after plans 2, 2b and 3
+finished; see "Review, 2026-12-22").
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 6 (MM5 comparison
 and launcher), widened from one MMC3 game to all six: each game's co-op code
@@ -31,7 +31,8 @@ is separate work, so plan 5 needs all of them.
      respawn, fast forward, screen edges), so the MM2 fixes can be ported.
 2. **Maturity of each co-op.** Rate each game's co-op from its tests and
    docs (what is covered, what is bypassed or missing), so plan 5 knows how
-   much rework each game needs.
+   much rework each game needs. Use the scale in `plans/PLANS.md`, "Co-op
+   maturity rating", and record each game's rating there too.
 3. **Launcher.** How the ports use recomp-ui, which parts are game-specific
    (game info, mod pages, menus), and what one launcher for six games needs.
    This includes the open action item from plan 2, **compare recomp-ui
@@ -152,15 +153,18 @@ came from is marked **fixed**.
    frames, in the port's existing route format) and run it with the
    developer builds? Routes are inputs only, not ROM data, but they'd live
    in `build/` and not be committed. *Recommendation:* yes, only for cells
-   reading leaves unclear, and only local.
+   reading leaves unclear, and only local. *Developer answer (2026-12-22):*
+   yes.
 4. **Pillow for MM1 item 11.** `widescreen/validate_rendering` needs Pillow,
    which isn't installed. *Recommendation:* don't install it now. DESIGN.md
    plans widescreen off by default, so leave item 11 to plan 5.
+   *Developer answer (2026-12-22):* agreed; don't install it for now.
 5. **Maturity scale for goal 2.** *Recommendation:* three levels per game,
    each with its evidence: **solid** (tests cover transitions, death and
    respawn, and the HUD, and pass), **partial** (some covered, or known
    bugs), **thin** (little coverage). Plus a count of rows marked "needs the
-   fix" in both tables.
+   fix" in both tables. *Developer answer (2026-12-22):* yes; the scale is
+   kept in `plans/PLANS.md` under "Co-op maturity rating".
 
 ## Affected games
 
