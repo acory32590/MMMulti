@@ -1,0 +1,65 @@
+diff --git a/mm1_charge.c b/mm1_charge.c
+index e91d4a9..8b3b144 100644
+--- a/mm1_charge.c
++++ b/mm1_charge.c
+@@ -21,7 +21,7 @@ enum {HALF=1,FULL=2,HALF_AT=32,FULL_AT=92,LOOP_AT=100};
+ typedef struct {uint8_t kind,age,animation,frame,tick,right;} Shot;
+ typedef struct {
+     char magic[4];uint8_t on,counter,flashing,last_counter,pending,keep_slot,keep_y,keep;
+-    Shot shot[3];uint32_t full_hits,override_offset;uint8_t override_old,override_value,overriding,pad;
++    Shot shot[3];uint32_t full_hits,override_offset;uint8_t override_old,override_value,overriding,refill_gap;
+     uint64_t half,full,passes,canceled;
+ } Charge;
+ static Charge charges[2];
+@@ -65,7 +65,7 @@ static void flash(void) {
+     palette(colors);C.flashing=1;
+ }
+ void mm1_charge_cancel(void) {
+-    if(C.counter)C.canceled++;C.counter=C.pending=C.last_counter=0;
++    if(C.counter)C.canceled++;C.counter=C.pending=C.last_counter=C.refill_gap=0;
+     normal_palette();cyc_mm4_audio_stop(0x22);cyc_mm4_audio_stop(0x27);
+ }
+ void mm1_charge_weapon_changed(void) {
+@@ -116,6 +116,9 @@ void mm1_charge_dispatch(void) {
+     /* Ordinary recoil preserves the charge without advancing it. */
+     if((R(0x420)&15)==3){steer();return;}
+     int held=(R(0x14)&2)!=0,fresh=(R(0x18)&2)!=0;
++    /* MMMulti: on the first frame after an energy refill MM1 shows no buttons
++       held for one frame. Keep the charge through it instead of firing. */
++    if(C.refill_gap){C.refill_gap=0;if(!held){steer();return;}}
+     if(C.counter&&held) {
+         if(++C.counter>=LOOP_AT)C.counter=FULL_AT;flash();
+         if(C.counter==0x32&&C.last_counter!=0x32)cyc_mm4_audio_play(0x22);
+@@ -198,6 +201,7 @@ static void frame_end(void *ctx) {
+     (void)ctx;cyc_mm4_audio_frame_end();
+     for(int seat=0;seat<(mm1_coop_available()?2:1);seat++) {
+         Charge *n=&charges[seat];
++        if(enabled&&n->counter&&mm1_coop_read(seat,0xAD))n->refill_gap=1;
+         for(int i=16;i<32;i++)if(R(0x600+i)==248||!(R(0x420+i)&128))n->full_hits&=~(1u<<i);
+         if(report)fprintf(report,"{\"frame\":%llu,\"seat\":%d,\"counter\":%u,\"flash\":%u,\"hurt\":%u,\"half\":%llu,\"full\":%llu,\"passes\":%llu,\"kinds\":[%u,%u,%u]}\n",
+             (unsigned long long)cyc_ring_frame,seat,n->counter,n->flashing,(mm1_coop_read(seat,0x420)&15)==3,
+@@ -212,7 +216,7 @@ static int get(uint8_t *out,int cap) {
+     memcpy(out,charges,sizeof charges);return sizeof charges;
+ }
+ static int valid_record(Charge n) {
+-    if(memcmp(n.magic,"MC03",4)||n.on!=enabled||n.counter>=LOOP_AT||n.pending>=LOOP_AT||n.flashing>1||n.overriding>1||n.keep>1)return 0;
++    if(memcmp(n.magic,"MC03",4)||n.on!=enabled||n.counter>=LOOP_AT||n.pending>=LOOP_AT||n.flashing>1||n.overriding>1||n.keep>1||n.refill_gap>1)return 0;
+     if(n.overriding&&(n.override_offset<7u*0x4000u||n.override_offset>=8u*0x4000u))return 0;
+     if(n.keep&&(n.keep_slot<2||n.keep_slot>4))return 0;
+     for(int i=0;i<3;i++)if(n.shot[i].kind>FULL||n.shot[i].animation>2||n.shot[i].right>1||
+diff --git a/mm1_coop.c b/mm1_coop.c
+index 6fa528b..63adb84 100644
+--- a/mm1_coop.c
++++ b/mm1_coop.c
+@@ -268,6 +268,11 @@ static void initialize(void) {
+     if(retain)C.retries++;else C.checkpoint=0;
+     int x=R(0x460)*256+R(0x480),left=R(0x1B)*256+R(0x1A);x-=24;if(x<left+16)x=left+16;
+     personal(&C.players[1],0x460,x>>8);personal(&C.players[1],0x480,x);personal(&C.players[1],0x4A0,0);
++    /* MMMulti: the partner is cloned from P1's actor. After a boss clear MM1
++       can leave P1's animation timer ($6A0) above zero; the native draw counts
++       it down for P1, but the partner's isolated draws never do, so the clone
++       stayed frozen in its arrival pose. Start the partner's timer at zero. */
++    personal(&C.players[1],0x6A0,0);
+     for(int slot=2;slot<16;slot++)personal(&C.players[1],0x600+slot,248);
+     C.initialized=1;C.art_valid=0;C.stage=R(0x31);C.building.mask=0;if(!C.intro_picture)C.shown.mask=0;C.pair_ready=0;C.intro_picture=0;
+     C.build_owner=C.shown_owner=0;C.building_guest_owner=C.shown_guest_owner=1;
