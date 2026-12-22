@@ -50,7 +50,7 @@ commit = "8ae23be308320e1db84b489289e4e7fc46d556c6"
 version = "v0.3.0"
 path = "ports/MegaMan5NESRecomp"
 submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
-patch = "patches/mm5/mmmulti-cycle-seeds.patch"
+patch = "patches/mm5/mmmulti.patch"
 
 [ports.mm6]
 repo = "https://github.com/mstan/MegaMan6NESRecomp"

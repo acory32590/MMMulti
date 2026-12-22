@@ -1,18 +1,34 @@
-# MM5 cycle seeds
+# MM5 changes
 
-This patch lets [MegaMan5NESRecomp](https://github.com/mstan/MegaMan5NESRecomp)
-use a cycle seed file made on this PC, so MM5 runs fully compiled like the
-other five ports. It is MMMulti's own change and is not sent upstream. Plan:
-`plans/2026-12-21-mm5-cycle-seeds.md`.
+This patch holds MMMulti's changes to
+[MegaMan5NESRecomp](https://github.com/mstan/MegaMan5NESRecomp): a locally
+made cycle seed file, so MM5 runs fully compiled like the other five ports
+(plan `plans/2026-12-21-mm5-cycle-seeds.md`), and fixes from the first MM5
+co-op playtest (2026-12-21). They are MMMulti's own changes and are not sent
+upstream.
 
 | Patch | Applies to | Base commit |
 |-------|------------|-------------|
-| `mmmulti-cycle-seeds.patch` | the port | `8ae23be308320e1db84b489289e4e7fc46d556c6` (v0.3.0) |
+| `mmmulti.patch` | the port | `8ae23be308320e1db84b489289e4e7fc46d556c6` (v0.3.0) |
 
-The base commit is pinned in `upstream.toml`. `tools/check_pins.py` confirms
-that the port is at its pin with exactly this patch applied.
+The base commit is pinned in `upstream.toml`. The patch holds source changes
+only, no ROM data. `tools/check_pins.py` confirms that the port is at its pin
+with exactly this patch applied.
 
-## What it changes
+## Apply
+
+From a clean clone of the port at the base commit, with submodules checked
+out:
+
+```
+git apply <path-to-MMMulti>/patches/mm5/mmmulti.patch
+```
+
+Then make the seed file (below) and build as usual. To refresh the patch
+after more changes, save the output of `git diff --ignore-submodules=all` in
+the port here.
+
+## Cycle seeds
 
 nesrecomp compiles ahead of time the code it finds by following the ROM. Code
 reached only through jump tables runs in the interpreter instead, which is
@@ -21,19 +37,10 @@ The other five ports ship one; MM5 has none.
 
 The patch makes MM5's `CMakeLists.txt` pass `cyc_seeds_usa.txt` from the port
 folder as the build's `SEED_FILE` (as MM4 does) **only when the file
-exists**. Without it, MM5 builds exactly as upstream does.
+exists**. Without it, MM5 builds as upstream does, with less compiled.
 
 The seed list itself is not committed: it lists ROM addresses, so MMMulti
-treats it as ROM-derived. `tools/cycle_seeds.py` makes it on this PC.
-
-## Apply and make the seed file
-
-From a clean clone of the port at the base commit, with submodules checked
-out:
-
-```
-git apply <path-to-MMMulti>/patches/mm5/mmmulti-cycle-seeds.patch
-```
+treats it as ROM-derived. `tools/cycle_seeds.py` makes it on this PC:
 
 1. Build the developer build as usual (no seed file yet).
 2. From the MMMulti folder, run every MM5 check with that build and merge the
@@ -46,22 +53,66 @@ git apply <path-to-MMMulti>/patches/mm5/mmmulti-cycle-seeds.patch
 4. Repeat steps 2–3 until the script reports `0 new`. On 2026-12-21 one pass
    was enough.
 
-To refresh the patch after more changes, save the output of
-`git diff --ignore-submodules=all` in the port here.
+Results (2026-12-21): the list holds 5,408 addresses. Every MM5 check runs
+100.0% compiled (before 81.2–85.3%), with the same results and frame hashes
+on MM5's own nesrecomp and on the shared one (`5f75fee`). In the playtest,
+99.9% of 12,760 frames of play ran compiled. The checks don't visit every
+stage; code that only runs elsewhere still uses the interpreter (plan 2b,
+open question 2, option B).
 
-## Results (2026-12-21)
+## Co-op fixes
 
-The seed list from plan 2's check runs holds 5,408 addresses. With it:
+Found in the first MM5 co-op playtest (two players, widescreen off,
+no-flicker on). Addresses and names are from plasticsmoke's MM5 disassembly
+(`megaman5-disassembly-ca65`). Replaying the playtest on builds with and
+without the seed file matched the recording on every frame: none of these
+come from the seeds.
 
-- Every MM5 check runs 100.0% compiled (before: 81.2–85.3%); interpreted ROM
-  cycles per check drop from 12–52 million to 0.
-- All 21 checks pass, with the same results and frame hashes as before, on
-  MM5's own nesrecomp and on the shared one (`5f75fee`).
-- A second pass with the seeded build found no new addresses.
-- The checks took 299 s instead of 321 s in all. Each check also includes an
-  interpreter-only run, which seeds don't speed up, and play is capped at
-  60 fps, so the gain is CPU headroom, not a visible change.
+| Fix | Where | Cause |
+|-----|-------|-------|
+| **Boss intro sprites draw correctly:** Star Man's lower half was scrambled during his intro. | `mm5_wide.c`, `mm5_coop.c` | With no-flicker (and in co-op), the mods redraw each actor from a scratch run of the per-actor renderer (`$DFC3`) and capture its tiles with the CHR banks it leaves. The native pass `entity_render_all` (`$DF5E`) marks R2/R4/R5 unclaimed (`$FF`) and ends (`$DFB8`) by giving an unclaimed R5 the bank after R4; the scratch run never reaches that tail, so R5 tiles were read from bank `$FF`. Both captures now apply that tail. |
+| **Music keeps playing when one player dies and the other survives.** | `mm5_coop.c`, `game.toml` | Both player deaths queue sound op `$F0` (stop everything) before the death sound: damage (`$1C:8332`) and pits (`$E025`). Alone, the stage restart restarts the music; in co-op the survivor played on in silence. A new hook on `queue_sound_param` (`$EC5B`, id `mm5.coop.death-music`) drops that op, recognised by its return address (`$8336` with bank `$1C` mapped, or `$E03B`), only while the other player is alive. The death sound still plays, and a full wipe still stops the music before the retry. The hook also runs inside the partner's private update, so the partner's death is covered. |
+| **No black strip or broken terrain in the shared co-op view:** a box around P1's area, visible as Proto Man pulled the camera. | `mm5_wide.c`, `mm5_view.c`, `mm5_world.c` | The shared view centres between the players and places the console's 256-pixel picture (which follows P1) inside terrain rebuilt from the level map. Two causes. (1) MM5 hides its leftmost 8 columns (PPUMASK) while it draws the next scroll column there; placed mid-screen, that column showed as a black strip with half-drawn tiles. It is now rebuilt from the level map like the margins, and the sprite clip for those columns applies only at the real left edge, so sprites (Proto Man included) are no longer cut there. (2) The rebuild placed the level map by comparing the picture's scroll with the camera over 512 pixels, as if the scroll's nametable bit followed the page. MM5 scrolls inside one 256-pixel nametable (it keeps that bit 0), so on every odd page the rebuilt sides came from one screen to the left: the wrong terrain, or black outside the room. The comparison is now modulo 256 (also in the terrain audit, which had the same mistake). |
+| **The level stays right after climbing between screens:** later in Star Man's stage, spikes went unseen and enemies stood on nothing. | `mm5_coop.c` | When a player heads for a room exit, co-op re-centres the camera (`scene_camera`) and rebuilds MM5's scroll position `$24`/`$25` as an unsigned column. In vertical rooms MM5 leaves `$25` = `$FF` (−1), so `$24` came out 7 screens ahead; MM5's climb then drew that screen's rows (screen 20) into the visible nametable while the game, its collision and its enemies were on screen 13. Until the next room change, the picture showed the wrong room. Co-op now leaves `$24`/`$25` alone when the camera doesn't move, and reads `$25` as signed when it does. This one changes game state, so the recording diverges at the climb (frame 7425); the replay of that segment then shows the right room. |
 
-The checks don't visit every stage. Code that only runs elsewhere still uses
-the interpreter until a run that reaches it is added (plan 2b, open
-question 2, option B).
+The co-op state layout is unchanged, so existing save states still load. The
+new hook changes the game's mod identity, so recordings and online sessions
+are per build, as usual.
+
+## Testing (2026-12-21)
+
+Two playtests (two players, shared view, widescreen off, no-flicker on).
+
+- **First playtest:** the boss intro and the shared-view strip were compared
+  picture by picture before and after: the intro now matches the console's
+  own picture exactly (0 pixels differ), and the strip is gone with Proto Man
+  fully drawn. Both recorded deaths (Mega Man at frame 6193, Proto Man at
+  8685) now keep the music: near-silent 50 ms windows after the death fell
+  from 40% to 15% and from 23% to 0%; audio before the death is identical.
+- **Second playtest (Star Man):** with the scroll fixed, MM5's terrain audit
+  (the level-map decoder against the console's picture) passes on odd pages,
+  where it failed on every frame before, and the rebuilt sides now continue
+  the console's picture instead of showing another screen. From the climb at
+  frame 7425, the console showed screen 20 while the game was on screen 13:
+  the audit failed on every frame (about 29,000 pixels each) until the end of
+  the session. With the fix, the replay of that segment shows screen 13 and
+  the audit passes on every frame after the climb. Picture fixes don't change
+  game state, so every other segment still matches the recording frame for
+  frame.
+- **MM5 checks:** 21 of 21 pass. Against plan 2b's run, 17 are unchanged and
+  4 differ from the first co-op death with a living partner, as intended:
+  `coop-checkpoint` and `coop-combat` (contact deaths), `coop-pit` (a pit
+  death) and `coop-boss` (the first death of a full wipe). Native and
+  interpreter still match in all four.
+- `check_pins` passes; the patch applies to a clean checkout of the base
+  commit.
+
+Single player with the normal view draws only the console's picture, so the
+shared-view fixes don't touch it; single player in widescreen uses the same
+side rebuild and gets the scroll fix. The column fix is co-op only.
+
+Replay hashes cover the console's state, not what the compositor draws or
+the partner's personal state, so retest by hand: a boss intro, a co-op death
+with the partner surviving (damage and pit), the shared view with the
+players apart at the left and right edges, and Star Man's stage past the
+climb out of the shaft.
