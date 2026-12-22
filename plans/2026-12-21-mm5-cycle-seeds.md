@@ -1,6 +1,6 @@
 # 2026-12-21 — MM5 cycle seed file
 
-**Status:** Draft, 2026-12-21.
+**Status:** Done, 2026-12-21.
 
 Comes from `plans/2026-12-21-port-builds.md`, issue 4.
 
@@ -25,6 +25,8 @@ interpreter frame for frame, so this costs speed, not correctness.
    frame hashes as before.
 3. **Keep it pinned:** the change is a patch in `patches/mm5/`, listed in
    `upstream.toml` and checked by `tools/check_pins.py`, like MM2's.
+4. **Commit no seed list.** The list stays local and gitignored; what is
+   committed is a script that regenerates it (open question 1).
 
 ## Non-goals
 
@@ -35,12 +37,15 @@ interpreter frame for frame, so this costs speed, not correctness.
 
 1. **Collect.** Run MM5's developer build through every check with the
    host's `--miss-log FILE` option, which writes the ROM addresses that ran
-   in the interpreter, merging across runs. Add `tools/port_checks.py`
-   support for passing it through. Also play-through routes if the checks
-   don't reach every stage (see open question 2).
-2. **Seed.** Save the merged list as `cyc_seeds_usa.txt` in the MM5 port and
-   set `cycle_seed_file = "cyc_seeds_usa.txt"` under `[game]` in its
-   `game.toml` (the setting `prepare_project.py` reads).
+   in the interpreter, merging across runs. MM5's route checks already do
+   this (`qa_route.py` writes `miss.txt` per route); `tools/port_checks.py`
+   adds it to its boot check. A new `tools/cycle_seeds.py` runs the checks
+   and merges every `miss.txt` into one list. Checks only for now (open
+   question 2).
+2. **Seed.** The script writes the merged list to `cyc_seeds_usa.txt` in the
+   MM5 port, where it stays local. The patch makes MM5's `CMakeLists.txt`
+   pass it as `SEED_FILE` (as MM4 does) only when the file exists, so a
+   build without it still works, just with less compiled.
 3. **Rebuild and check.** Rebuild MM5's player, developer and
    shared-version (`5f75fee`) builds, rerun every check, and compare with
    plan 2's results using `port_checks.py compare`. Native coverage should
@@ -51,6 +56,8 @@ interpreter frame for frame, so this costs speed, not correctness.
 
 ## Open questions
 
+Both answered 2026-12-21.
+
 1. **Can the seed file be committed?** It lists ROM addresses (for example
    `4k:36:87F1 1`), not ROM bytes; upstream ports commit theirs. But DESIGN.md
    says no ROM-derived data is ever committed. Option A: commit it in the
@@ -58,10 +65,12 @@ interpreter frame for frame, so this costs speed, not correctness.
    regenerates it from the checks), and keep the list local.
    *Recommendation:* A, since it holds no game content and matches upstream
    practice; B if you'd rather keep the rule strict.
+   *Answer:* B, script only; the list stays local.
 2. **Which runs to collect from?** MM5's 21 checks may not reach every stage,
    so some code would still run in the interpreter. Option A: checks only.
    Option B: also record a full play-through by hand and replay it with
    `--miss-log`. *Recommendation:* A first; look at what's left, then decide.
+   *Answer:* A, checks first.
 
 ## Affected games
 
@@ -83,4 +92,29 @@ MM5 only.
 
 ## Outcome
 
-(Filled in afterwards.)
+Done 2026-12-21, on checks only (open question 2, option A).
+
+- **Seed list:** 5,408 addresses, merged from the `miss.txt` files of plan 2's
+  MM5 check run. It lives in the port as `cyc_seeds_usa.txt`, local and out of
+  git; `tools/cycle_seeds.py --game mm5 --exe BUILD` makes or extends it.
+- **Patch:** `patches/mm5/mmmulti-cycle-seeds.patch` (5 lines of
+  `CMakeLists.txt`), pinned in `upstream.toml`; `check_pins` passes. It uses
+  the seed file only when it exists, so a build without one is unchanged.
+  The generated code grows from 8 MB to 24 MB; each build still takes under
+  a minute.
+- **Coverage:** every check runs 100.0% compiled (before 81.2–85.3%);
+  interpreted ROM cycles per check fall from 12–52 million to 0.
+- **Behavior:** `port_checks.py compare` against plan 2: 21 compared, 0
+  differ, on the developer build with MM5's own nesrecomp and on the shared
+  `5f75fee` build. All 21 checks pass on both.
+- **Iterating:** a second pass with the seeded build added no addresses, so
+  one pass was enough.
+- **Speed:** the 21 checks took 299 s instead of 321 s. Each check includes
+  an interpreter-only run that seeds don't affect, and play runs at 60 fps,
+  so the gain is CPU headroom.
+- **Tooling:** `port_checks.py`'s boot check now writes `miss.txt` too.
+
+**Left open:** the checks don't visit every stage, so code that runs only in
+the stages they miss still uses the interpreter. Option B of open question 2
+(a hand play-through replayed with `--miss-log`) would cover it; listed in
+`plans/PLANS.md` under "To revisit later".

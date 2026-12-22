@@ -1,0 +1,16 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index cf8f02b..6bf2055 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -25,6 +25,11 @@ endif()
+ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/rom_profile.py" "${NESRECOMP_ROM}")
+ include("${NESRECOMP_ROOT}/runner/cyc/project.cmake")
+ set(mm5_compiler_args)
++# MMMulti: compile the code listed in a local seed file when one exists.
++# MMMulti's tools/cycle_seeds.py makes it; it is not committed.
++if(EXISTS "${CMAKE_SOURCE_DIR}/cyc_seeds_usa.txt")
++    list(APPEND mm5_compiler_args SEED_FILE "${CMAKE_SOURCE_DIR}/cyc_seeds_usa.txt")
++endif()
+ if(NESRECOMP_HOST_COMPILER)
+     list(APPEND mm5_compiler_args RECOMPILER "${NESRECOMP_HOST_COMPILER}")
+ endif()

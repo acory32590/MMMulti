@@ -26,3 +26,6 @@
 
 # Local playtest screenshots and bug notes
 /bugs/
+
+# Python bytecode
+__pycache__/
