@@ -1,7 +1,7 @@
 # 2026-12-21 — Disassemblies and symbols for MM1 and MM3–MM6
 
-**Status:** Approved, 2026-12-21. Updated 2026-12-22 after a review of the
-sources (see "Review, 2026-12-22").
+**Status:** Done, 2026-12-22. (Approved 2026-12-21; updated 2026-12-22 after
+a review of the sources, see "Review, 2026-12-22".)
 
 Moved here from `plans/2026-12-15-upstream-survey.md`: task 4 (disassembly
 ROM identity for the other five games) and task 5's open gap (RAM symbols).
@@ -150,4 +150,103 @@ MM1 and MM3–MM6 for disassemblies and symbols; all six for the RAM importer.
 
 ## Outcome
 
-(Filled in afterwards.)
+Done 2026-12-22. Two commands rebuild everything; all output is ROM-derived
+and stays in each disassembly's `build/` folder under `disasm/`:
+
+    python tools/build_disasm.py all        # assemble, compare, symbols.sym
+    python tools/import_ram_symbols.py all  # add RAM names to symbols.sym
+
+### Goal 1: every disassembly matches our ROM
+
+| Game | Source (pinned in `upstream.toml`) | PRG | CHR |
+|------|------------------------------------|-----|-----|
+| MM1 | plasticsmoke ca65 `2771fb3` | identical (128 KB) | CHR-RAM |
+| MM2 | plasticsmoke ca65 `da9b91a` | identical (256 KB) | CHR-RAM |
+| MM3 | plasticsmoke ca65 `58ca1c3` | identical (256 KB) | from our dump (128 KB) |
+| MM4 | plasticsmoke ca65 `a63bb6e` | identical (512 KB), original USA release | CHR-RAM |
+| MM5 | plasticsmoke ca65 `7fd6512` | identical (256 KB) | from our dump (256 KB) |
+| MM6 | refreshing-lemonade xkas `f0763c4` | identical (512 KB) | CHR-RAM |
+
+Only the 16-byte header differs. MM3's and MM5's sources include their CHR
+as a binary file cut from the ROM (their Makefiles do `tail -c`), so the
+script cuts it from our dump: only their PRG is checked against source. No
+fallback was needed.
+
+**xkas-plus** (`c98f366`, public domain) built with Visual Studio 2022 and
+no source change: forcing `windows.h` and `shlobj.h` first (`/FI`) avoids
+nall undefining `interface` too early. The command is in
+`tools/build_disasm.py`; `patches/xkas-plus/` was not needed. The MM6 source
+is in older xkas syntax (`;` comments, which xkas-plus reads as statement
+separators), so the script assembles a copy with `;` comments rewritten as
+`//`. The output is byte-identical, which confirms the rewrite.
+
+### Goal 2: symbols.sym for every game
+
+From nesrecomp's `build_symbols_from_lbl.py` (MM6 through a small
+xkas-to-NL step in `tools/build_disasm.py`):
+
+| Game | Labels | Unique symbols | Collisions |
+|------|--------|----------------|------------|
+| MM1 | 2,089 | 1,966 | 120 |
+| MM2 | 3,582 | 3,115 | 259 |
+| MM3 | 3,911 | 3,534 | 305 |
+| MM4 | 2,961 | 2,778 | 182 |
+| MM5 | 4,030 | 3,640 | 351 |
+| MM6 | 2,685 | 2,374 | 276 |
+
+MM2's numbers match plan 1 exactly. Collisions are the same address in
+different banks; nesrecomp keys symbols on the address only, so the longest
+name wins. **MM6's labels are all auto-generated** (`code_298009`,
+`loc_52013`) except NMI, IRQ and RESET: they mark where code starts but name
+nothing.
+
+### Goal 3: RAM names
+
+`tools/import_ram_symbols.py` reads each disassembly's equates and adds the
+RAM ones ($0000–$07FF) in a generated block, like nesrecomp's
+`ingest_smbdis.py`. Rerunning gives the same file.
+
+| Game | RAM addresses named | From the importer | Already labels (`:=`) |
+|------|---------------------|-------------------|-----------------------|
+| MM1 | 91 | 91 | 0 |
+| MM2 | 218 | 214 | 4 |
+| MM3 | 113 | 110 | 3 |
+| MM4 | 112 | 0 | 112 |
+| MM5 | 146 | 0 | 146 |
+| MM6 | 0 | 0 | 0 |
+
+- MM4 and MM5 declare RAM with `:=`, which ca65 exports as labels, so their
+  names already came through the label file.
+- Constants that look like small addresses (`BTN_A = $80`, `STAGE_NEEDLE =
+  $00`, entity ids) are told apart by use and left out: 9 (MM1), 211 (MM2),
+  129 (MM3), 12 (MM4), 10 (MM5). A sample of each kind was checked by hand.
+- The label converter tags anything below $8000 as RAM, including MM5's 441
+  auto-generated names (`L00B0`, `L1004`); the importer removes those.
+- **MM6 names no RAM:** its `vars.asm` holds only the 32 hardware registers.
+
+### Goal 4: comparison with the ports
+
+- **MM3's `symbols.sym`** (179 ROM addresses, from refreshing-lemonade):
+  176 have a label in ours. 165 share the name and 1 differs only because
+  the address is used in two banks. 10 are named differently: 6 are
+  `main_unknown_...` or generic in the port and specific in ours
+  (`main_giant_metall`, `main_block_breaker`); 4 disagree, notably around
+  the task scheduler (`$FEAA`, `$FF16`, `$FF21`: the port's
+  `scheduler_yield`/`scheduler_resume` against ours `slot_offset`/
+  `task_yield`), which plan 5 should check in the code if it uses them.
+  The other 3 (`$C121`, `$8CD3` Bubukan, `$8E14` Bomb
+  Flier) are entry points in the middle of another instruction ("overlapped
+  entry" in the disassembly), where ca65 can't put a label. The game's own
+  pointer table confirms the port's `$8CD3`. **For plan 5:** keep the port's
+  file for those entries; ours names far more.
+- **Other ports** name RAM by raw address (`R(0xF9)`), not by name. MM2 is the
+  exception: its 19 named addresses (`A_obj_x = 0x0460`, ...) all match ours
+  in meaning (`ent_x_px`). Share of each port's raw RAM addresses that our
+  symbols name: MM1 59/102, MM2 37/41, MM3 54/111, MM4 55/128, MM5 71/137,
+  MM6 0/100. Many of the rest are elements inside named arrays (entity
+  slots) rather than unnamed variables. Where both name a variable, the
+  names agree (for example MM5's `$F9` scroll screen, `$26` stage bank,
+  `$348`/`$330` player X).
+
+**Trust for plan 5:** for MM1–MM5, use our generated `symbols.sym`; for MM6,
+the port's own source, since the disassembly carries no names.

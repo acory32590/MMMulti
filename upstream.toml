@@ -73,3 +73,37 @@ path = "disasm/megaman2-disassembly-ca65"
 repo = "https://github.com/cc65/cc65"
 commit = "02647328e9d19ca765c3b209f619b0320335f2f0"
 path = "disasm/cc65"
+
+[tools.mm1-disassembly]
+repo = "https://github.com/plasticsmoke/megaman1-disassembly-ca65"
+commit = "2771fb3820d2f07d1832d736dab5a8a3a761a41b"
+path = "disasm/megaman1-disassembly-ca65"
+
+[tools.mm3-disassembly]
+repo = "https://github.com/plasticsmoke/megaman3-disassembly-ca65"
+commit = "58ca1c378a6517320c2b3b17801f522e9a537042"
+path = "disasm/megaman3-disassembly-ca65"
+
+[tools.mm4-disassembly]
+repo = "https://github.com/plasticsmoke/megaman4-disassembly-ca65"
+commit = "a63bb6e6a12085d26a305aa38a9f90a27a411f13"
+path = "disasm/megaman4-disassembly-ca65"
+
+[tools.mm5-disassembly]
+repo = "https://github.com/plasticsmoke/megaman5-disassembly-ca65"
+commit = "7fd6512fadb69fdf10ac36a55d2c53ea4248066f"
+path = "disasm/megaman5-disassembly-ca65"
+
+# No license; used locally only (plan 3, open question 1). Nothing from it is
+# committed or shipped.
+[tools.mm6-disassembly]
+repo = "https://github.com/refreshing-lemonade/megaman6-disassembly"
+commit = "f0763c46fad2bbcb45e4b8a2f759a10ee3c7c421"
+path = "disasm/megaman6-disassembly"
+
+# Public domain. Built with Visual Studio 2022 (see tools/build_disasm.py);
+# its bundled copy in the refreshing-lemonade repos is not used.
+[tools.xkas-plus]
+repo = "https://github.com/devinacker/xkas-plus"
+commit = "c98f36609867dc7c3208ff131983289765839815"
+path = "disasm/xkas-plus"
