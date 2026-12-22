@@ -19,6 +19,7 @@ commit = "5fabffc085960b4e892a7932e11cf5b87df82a3f"
 version = "v0.3.0"
 path = "ports/MegaMan1NESRecomp"
 submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+patch = "patches/mm1/mmmulti-coop-fixes.patch"
 
 [ports.mm2]
 repo = "https://github.com/mstan/MegaMan2NESRecomp"
