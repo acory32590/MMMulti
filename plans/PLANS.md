@@ -1,0 +1,51 @@
+# Plans
+
+The plans in the order we work on them, plus action items that come up along
+the way. Each plan's own file holds the detail; this page is the index. Update
+it when a plan's status changes or a new item appears.
+
+## Plans, in order
+
+| # | Plan | Status |
+|---|---|---|
+| 1 | [Upstream survey and MM2 build](2026-12-15-upstream-survey.md) | Done |
+| 2 | [Build all six ports, then on one nesrecomp](2026-12-21-port-builds.md) | Done: nesrecomp `5f75fee` works for all six |
+| 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Draft; open questions below. Next up |
+| 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Approved |
+| 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Draft |
+| 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; starts after plans 2, 3 and 4 |
+
+## Open action items
+
+- **Plan 2b open questions.** (1) Commit the MM5 seed file, as upstream does,
+  or only a script that regenerates it? (2) Collect from the checks only, or
+  also from a hand play-through? Answers needed before plan 2b starts.
+- **Retest the MM1 co-op fixes by hand (PR #13).** Pick up health while
+  holding a charge (co-op and solo): the shot fires only on release. Let the
+  partner die in a boss fight, beat the boss, start the next stage: the
+  partner arrives and can move.
+- **Compare recomp-ui versions.** Deferred from plan 2 to plan 4.
+
+## To revisit later
+
+### MM1 test failures from plan 2
+
+MM1's own test scripts had 11 checks that didn't pass. They fail the same way
+on MM1's pinned engine and on the shared one, so they come with the upstream
+port and don't block any plan. Fix one sooner if it gets in the way of
+playtesting. Full detail, with what to try in the game for each, is in plan 2's
+section "MM1 tests to confirm".
+
+| Item | Test | Short version | Likely home |
+|---|---|---|---|
+| 1 | `coop/boss_ai` | Test expects an older, still-buggy build; probably fine | Quick check by hand |
+| 2 | `coop/shared_camera` | Same | Quick check by hand |
+| 3 | `coop/wily_scroll` | Same | Quick check by hand |
+| 4 | `coop/controls` | Only the code trace differs; test probably outdated | Plan 4, or update the test |
+| 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 4 |
+| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Plan 4 or 5 |
+| 7 | `widescreen/validate` | Widescreen not on by default; MMMulti plans it off anyway | Plan 5 |
+| 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Plan 5 |
+| 9 | `protoman/continuation` | Needs a special test build; not run | Only if needed |
+| 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 4 |
+| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 4 or 5 |
