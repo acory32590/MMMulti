@@ -72,7 +72,8 @@ come from the seeds.
 |-----|-------|-------|
 | **Boss intro sprites draw correctly:** Star Man's lower half was scrambled during his intro. | `mm5_wide.c`, `mm5_coop.c` | With no-flicker (and in co-op), the mods redraw each actor from a scratch run of the per-actor renderer (`$DFC3`) and capture its tiles with the CHR banks it leaves. The native pass `entity_render_all` (`$DF5E`) marks R2/R4/R5 unclaimed (`$FF`) and ends (`$DFB8`) by giving an unclaimed R5 the bank after R4; the scratch run never reaches that tail, so R5 tiles were read from bank `$FF`. Both captures now apply that tail. |
 | **Music keeps playing when one player dies and the other survives.** | `mm5_coop.c`, `game.toml` | Both player deaths queue sound op `$F0` (stop everything) before the death sound: damage (`$1C:8332`) and pits (`$E025`). Alone, the stage restart restarts the music; in co-op the survivor played on in silence. A new hook on `queue_sound_param` (`$EC5B`, id `mm5.coop.death-music`) drops that op, recognised by its return address (`$8336` with bank `$1C` mapped, or `$E03B`), only while the other player is alive. The death sound still plays, and a full wipe still stops the music before the retry. The hook also runs inside the partner's private update, so the partner's death is covered. |
-| **No black strip or broken terrain in the shared co-op view:** a box around P1's area, visible as Proto Man pulled the camera. | `mm5_wide.c`, `mm5_view.c` | The shared view centres between the players and places the console's 256-pixel picture (which follows P1) inside terrain rebuilt from the level map. MM5 hides its leftmost 8 columns (PPUMASK) while it draws the next scroll column there; placed mid-screen, that column showed as a black strip with half-drawn tiles. It is now rebuilt from the level map like the margins. The sprite clip for those columns now applies only at the real left edge of the picture, so sprites (Proto Man included) are no longer cut in that strip. |
+| **No black strip or broken terrain in the shared co-op view:** a box around P1's area, visible as Proto Man pulled the camera. | `mm5_wide.c`, `mm5_view.c`, `mm5_world.c` | The shared view centres between the players and places the console's 256-pixel picture (which follows P1) inside terrain rebuilt from the level map. Two causes. (1) MM5 hides its leftmost 8 columns (PPUMASK) while it draws the next scroll column there; placed mid-screen, that column showed as a black strip with half-drawn tiles. It is now rebuilt from the level map like the margins, and the sprite clip for those columns applies only at the real left edge, so sprites (Proto Man included) are no longer cut there. (2) The rebuild placed the level map by comparing the picture's scroll with the camera over 512 pixels, as if the scroll's nametable bit followed the page. MM5 scrolls inside one 256-pixel nametable (it keeps that bit 0), so on every odd page the rebuilt sides came from one screen to the left: the wrong terrain, or black outside the room. The comparison is now modulo 256 (also in the terrain audit, which had the same mistake). |
+| **The level stays right after climbing between screens:** later in Star Man's stage, spikes went unseen and enemies stood on nothing. | `mm5_coop.c` | When a player heads for a room exit, co-op re-centres the camera (`scene_camera`) and rebuilds MM5's scroll position `$24`/`$25` as an unsigned column. In vertical rooms MM5 leaves `$25` = `$FF` (−1), so `$24` came out 7 screens ahead; MM5's climb then drew that screen's rows (screen 20) into the visible nametable while the game, its collision and its enemies were on screen 13. Until the next room change, the picture showed the wrong room. Co-op now leaves `$24`/`$25` alone when the camera doesn't move, and reads `$25` as signed when it does. This one changes game state, so the recording diverges at the climb (frame 7425); the replay of that segment then shows the right room. |
 
 The co-op state layout is unchanged, so existing save states still load. The
 new hook changes the game's mod identity, so recordings and online sessions
@@ -80,14 +81,24 @@ are per build, as usual.
 
 ## Testing (2026-12-21)
 
-- **Playtest replays:** the boss intro and the shared-view seams were
-  compared picture by picture before and after: the intro now matches the
-  console's own picture exactly (0 pixels differ), and the strip is gone with
-  Proto Man fully drawn. Both recorded deaths (Mega Man at frame 6193, Proto
-  Man at 8685) now keep the music: near-silent 50 ms windows after the death
-  fell from 40% to 15% and from 23% to 0%; audio before the death is
-  identical. Picture fixes don't change game state, so those segments still
-  match the recording frame for frame.
+Two playtests (two players, shared view, widescreen off, no-flicker on).
+
+- **First playtest:** the boss intro and the shared-view strip were compared
+  picture by picture before and after: the intro now matches the console's
+  own picture exactly (0 pixels differ), and the strip is gone with Proto Man
+  fully drawn. Both recorded deaths (Mega Man at frame 6193, Proto Man at
+  8685) now keep the music: near-silent 50 ms windows after the death fell
+  from 40% to 15% and from 23% to 0%; audio before the death is identical.
+- **Second playtest (Star Man):** with the scroll fixed, MM5's terrain audit
+  (the level-map decoder against the console's picture) passes on odd pages,
+  where it failed on every frame before, and the rebuilt sides now continue
+  the console's picture instead of showing another screen. From the climb at
+  frame 7425, the console showed screen 20 while the game was on screen 13:
+  the audit failed on every frame (about 29,000 pixels each) until the end of
+  the session. With the fix, the replay of that segment shows screen 13 and
+  the audit passes on every frame after the climb. Picture fixes don't change
+  game state, so every other segment still matches the recording frame for
+  frame.
 - **MM5 checks:** 21 of 21 pass. Against plan 2b's run, 17 are unchanged and
   4 differ from the first co-op death with a living partner, as intended:
   `coop-checkpoint` and `coop-combat` (contact deaths), `coop-pit` (a pit
@@ -96,7 +107,12 @@ are per build, as usual.
 - `check_pins` passes; the patch applies to a clean checkout of the base
   commit.
 
+Single player with the normal view draws only the console's picture, so the
+shared-view fixes don't touch it; single player in widescreen uses the same
+side rebuild and gets the scroll fix. The column fix is co-op only.
+
 Replay hashes cover the console's state, not what the compositor draws or
 the partner's personal state, so retest by hand: a boss intro, a co-op death
-with the partner surviving (damage and pit), and the shared view with the
-players apart, at the left and right edges.
+with the partner surviving (damage and pit), the shared view with the
+players apart at the left and right edges, and Star Man's stage past the
+climb out of the shaft.

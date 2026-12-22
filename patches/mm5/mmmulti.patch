@@ -30,7 +30,7 @@ index 7a1d865..1ff94c7 100644
 +length = 8
 +crc32 = 0x51A64F23
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
-index c11edd0..15d20c6 100644
+index c11edd0..fbe4dfb 100644
 --- a/src/mm5_coop.c
 +++ b/src/mm5_coop.c
 @@ -283,6 +283,7 @@ static int hooks(int enable) {
@@ -64,7 +64,28 @@ index c11edd0..15d20c6 100644
  /* Match the cartridge's DEDF..DEF1 position history at its exact tail.
   * The private controller does not execute this shared main-loop code. */
  static int previous_point(uint16_t address) {
-@@ -1046,6 +1063,8 @@ void mm5_coop_build(void) {
+@@ -874,9 +891,18 @@ static int scene_camera(int page) {
+         ciram[base+y*32+x]=tile.tile;ciram[at]=(uint8_t)((ciram[at]&~(3<<shift))|(tile.palette<<shift));
+     }
+     if(!cyc_mod_ciram_upload(0,ciram,sizeof ciram)){C.failures++;return 0;}
+-    int old_page=R(0xF9),column=R(0x24)*32+R(0x25)+(page-old_page)*32-R(0xFC)/8;
++    int old_page=R(0xF9),shift=(page-old_page)*32-R(0xFC)/8;
++    /* MMMulti: $25 is a signed column step ($FF = -1 after a wrap, as
++     * vertical rooms leave it), and MM5's transitions step $24 as is. When
++     * the camera does not move, keep both: rebuilding them as an unsigned
++     * column put $24 seven screens ahead, so a climb drew another screen's
++     * rows over the room (wrong terrain, unseen spikes). */
++    if(shift) {
++        int column=R(0x24)*32+(int8_t)R(0x25)+shift;
++        P(0x24,column>>5);P(0x25,column&31);
++    }
+     P(0x2B,R(0x2B)+page-old_page);P(0xF9,page);P(0xFC,0);P(0x44,0);
+-    P(0x24,column>>5);P(0x25,column&31);P(0x19,0);P(0x1A,0);
++    P(0x19,0);P(0x1A,0);
+     int cursor=mm5_cart_prg(C.stage,0xAC00+page);P(0xAD,cursor);P(0xAE,cursor);
+     C.scene_page=(uint8_t)page;return 1;
+ }
+@@ -1046,6 +1072,8 @@ void mm5_coop_build(void) {
          if(end==256)break;
      }
      uint8_t banks[6];for(int i=0;i<6;i++)banks[i]=R(0xEA+i);
@@ -73,7 +94,7 @@ index c11edd0..15d20c6 100644
      int end=R(0x9F);if(!end)end=256;
      for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
          int top=R(0x200+offset)+1;if(top>=240)continue;
-@@ -1080,7 +1099,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -1080,7 +1108,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
      }
  }
  void mm5_coop_power(void) { memset(&C,0,sizeof C);memset(&H,0,sizeof H);C.pending_pause=255;s_scope=s_personal_bhv=0;addresses();mm5_hud_reset();mm5_menu_reset();mm5_pool_reset(); }
@@ -82,7 +103,7 @@ index c11edd0..15d20c6 100644
  void mm5_coop_set(int enabled,int roster) {
      if(mm5_net_locked())return;
      if(!enabled)helper_end();
-@@ -1142,6 +1161,7 @@ void mm5_coop_register(void) {
+@@ -1142,6 +1170,7 @@ void mm5_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[13],0x80A3,menu_idle);
      nes_mod_register_function_entry_plugin(HOOKS[14],0xCA03,vehicle_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[15],0xDEF3,previous_point);
@@ -123,7 +144,7 @@ index 77ffb1d..c1dd350 100644
              if (s_claimed[at]) continue;
              s_claimed[at] = 1;
 diff --git a/src/mm5_wide.c b/src/mm5_wide.c
-index 0a479f2..4808655 100644
+index 0a479f2..d5ec7a9 100644
 --- a/src/mm5_wide.c
 +++ b/src/mm5_wide.c
 @@ -105,6 +105,10 @@ static int capture_actor(int slot,int owner,int extra) {
@@ -137,7 +158,22 @@ index 0a479f2..4808655 100644
      if(complete && !slot) {
          mm5_proto_body(&S.build.body);S.build.body.x+=(int16_t)(camera-S.build.camera);
      }
-@@ -217,7 +221,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -200,8 +204,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+     uint8_t valid_tiles[CYC_VIDEO_MAX_WIDTH/8+2];
+     int cache_x=-100000,cache_y=-1,tile_count=width/8+2;
+     for (int y=0;y<240;y++) {
+-        int delta=(cyc_render_line_scroll_x(y)-(camera&511)+256)&511;
+-        int actual=camera+delta-256,sy=cyc_render_line_scroll_y(y)%240;
++        /* MMMulti: MM5 scrolls inside one 256-pixel nametable (the scroll's
++         * nametable bit stays 0), so the page's parity says nothing; on odd
++         * pages the old 512-pixel test put the rebuilt margins a screen off.
++         * Compare the line's scroll with the camera modulo 256. */
++        int delta=(cyc_render_line_scroll_x(y)-camera)&255;if(delta>=128)delta-=256;
++        int actual=camera+delta,sy=cyc_render_line_scroll_y(y)%240;
+         int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
+         if (cache_x!=first_tile || cache_y!=sy/8) {
+             cache_x=first_tile;cache_y=sy/8;
+@@ -217,7 +225,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
          }
          for (int x=0;x<width;x++) {
              int nx=x-*origin,wx=actual+nx,value=0;
@@ -150,3 +186,19 @@ index 0a479f2..4808655 100644
              uint32_t color=0xFF000000u;
              int cell=wx/8-first_tile;
              if (wx>=S.frame.room_left && wx<S.frame.room_right && cell>=0 && cell<tile_count && valid_tiles[cell]) {
+diff --git a/src/mm5_world.c b/src/mm5_world.c
+index bbda0ba..0e564a4 100644
+--- a/src/mm5_world.c
++++ b/src/mm5_world.c
+@@ -126,8 +126,9 @@ void mm5_world_audit(const uint32_t *bg) {
+     if (!s_audit || !bg || R(0x26) >= 16 || R(0x59) || R(0x1B) || !(R(0x29) & 32) || R(0xFA)) return;
+     int camera = (R(0xF9) << 8) | R(0xFC), compared = 0, mismatched = 0;
+     for (int y = 0; y < 240; ++y) {
+-        int delta = (cyc_render_line_scroll_x(y) - (camera & 511) + 256) & 511;
+-        int actual = camera + delta - 256, sy = cyc_render_line_scroll_y(y) % 240;
++        /* MMMulti: modulo 256, as in mm5_wide_background (one nametable wide). */
++        int delta = (cyc_render_line_scroll_x(y) - camera) & 255; if (delta >= 128) delta -= 256;
++        int actual = camera + delta, sy = cyc_render_line_scroll_y(y) % 240;
+         for (int x = 0; x < 256; ++x) {
+             int wx = actual + x; Mm5WorldTile t;
+             if (wx < 0 || !mm5_world_tile(wx / 256, wx & 255, sy, &t)) continue;
