@@ -34,8 +34,10 @@ in play. Details are in `patches/mm1/README.md`.
 
 ### MM5 co-op fixes to retest by hand
 
-Fixes from the two MM5 co-op playtests, verified on replays of their
-recordings and by the checks; confirm them in play. Details are in
+Fixes from the two MM5 co-op playtests (PR #17), verified on replays of their
+recordings and by the checks. Testing them by hand is on hold: these bugs are
+in MM5's own co-op and shared-view code, not the seed file, and more may turn
+up in later playtests, so retest them all together then. Details are in
 `patches/mm5/README.md`.
 
 - **Boss intro.** Pick any stage: the boss's whole body draws correctly
@@ -51,6 +53,11 @@ recordings and by the checks; confirm them in play. Details are in
   shaft and keep going: the drawn terrain matches where you can stand, the
   spikes are visible, and no enemy stands in mid-air. Also try single player
   in widescreen.
+- **Not yet looked at.** In the second playtest's replay, about 50 frames
+  still show small terrain differences at the sides of the shared view (from
+  about frame 1,300), and the boss room at the end differs widely; the boss
+  room is probably the climbing bug carried forward. The session's log also
+  ends at frame 8,700 with no exit line: check whether the game crashed.
 
 ### MM1 test failures from plan 2
 
