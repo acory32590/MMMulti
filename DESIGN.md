@@ -181,7 +181,14 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
     primary source has no coverage, and do not copy `symbols.sym` files from
     other ports.
   - Confirm that each disassembly matches the ROM revision in section 2
-    before generating symbols from it.
+    before generating symbols from it. *Done 2026-12-22 (plan 3): all six
+    rebuild our dumps byte for byte. `tools/build_disasm.py` builds them and
+    `tools/import_ram_symbols.py` adds their RAM names.*
+  - MM6's disassembly is in xkas-plus syntax, so it is assembled with
+    xkas-plus built from its public-domain source
+    ([devinacker/xkas-plus](https://github.com/devinacker/xkas-plus)). Its
+    labels are auto-generated (`code_298009`) and it names no RAM, so for MM6
+    the port's own source is the better guide.
 - **Licensing:** decided. MMMulti's own code is under the PolyForm
   Noncommercial License 1.0.0 (`LICENSE`), with additional permissions in
   `PERMISSIONS.md`. Upstream code such as nesrecomp keeps its own license.
