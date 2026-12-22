@@ -276,7 +276,10 @@ The roadmap below predates the decision to build on the upstream ports
 
 1. `plans/2026-12-15-upstream-survey.md`: survey and MM2 build. *Done.*
 2. `plans/2026-12-21-port-builds.md`: build the other five ports, then all six
-   on one nesrecomp.
+   on one nesrecomp. *Done:* nesrecomp `5f75fee` works for all six.
+   - 2b. `plans/2026-12-21-mm5-cycle-seeds.md`: a seed file so MM5 runs fully
+     compiled, as the other ports do. Small and independent; done before
+     plan 3.
 3. `plans/2026-12-21-disassemblies-and-symbols.md`: verified disassemblies
    and symbols for MM1 and MM3–MM6.
 4. `plans/2026-12-21-coop-and-launcher-survey.md`: co-op code in all six
