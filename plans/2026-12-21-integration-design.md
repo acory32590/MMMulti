@@ -1,8 +1,8 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** In progress. The two-game prototype (goal 4, approach steps 2–3)
-is done and works; see "Prototype findings, 2026-12-22". Next: write the
-design (approach step 4).
+**Status:** Design written, waiting for review; see "Design" at the end, and
+its open question 5. The local prototype runs all six games in one
+executable ("Prototype findings, 2026-12-22").
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
 decided: six title modules linked against one shared nesrecomp, with per-game
@@ -233,7 +233,9 @@ All six for the design; MM2 and MM4 for the prototype.
   values do appear in the translated code itself.
 - **Round 6**, questions 2 and 3 answered: pinned clones plus patches now,
   forks for the 4-player work; and a local-only MM2 + MM4 prototype in this
-  plan. No open questions remain.
+  plan.
+- **Round 7**, after the prototype: design written, with question 5 on where
+  it is implemented.
 
 ## Prototype findings, 2026-12-22
 
@@ -265,7 +267,8 @@ split-screen picture; those were compared only in the second-game test.
    and startup rejects hooks the running game doesn't declare. So each port's
    files are compiled with a force-included header that redefines
    `NES_MOD_CONSTRUCTOR`: registrations are held, and run only for the
-   selected game. All six ports register with this macro.
+   selected game. All six ports register with this macro, with one
+   exception in MM3 (see "Extended to all six games").
 3. **`cyc_host_extras`** (the one name clash) is renamed per game with a
    compile definition, and a small table picks the selected game's.
 4. **Mods folders:** `mods/mm2/` and `mods/mm4/`, each with its own
@@ -283,14 +286,149 @@ only.
 
 **Not covered**
 
-- The launcher window: it needs a real display. With MM4 as the remembered
-  ROM it selected MM4 and MM4's mods before opening. Picking a ROM of the
-  other game inside it is untested, and it opens as MM2 when no ROM is
-  remembered.
+- The launcher opens as MM2 when no ROM is remembered. (Picking each game's
+  ROM in the launcher window was tested by the developer on 2026-12-22: MM2
+  and MM4 both loaded.)
 - `config.ini` holds one `ViewMode`, window and controls for all games;
   plan 8 decides what should be per game.
-- Online play, audio output, and the other four games. MSVC only: the
-  force-included header needs a GCC/Clang version.
+- Online play and audio output. MSVC only: the force-included header needs a
+  GCC/Clang version.
+
+### Extended to all six games
+
+To base the design on more than two games, the prototype was extended to all
+six (`build/plan5/proto6/`, local only). The engine needed no further
+changes.
+
+| Check | Result |
+|-------|--------|
+| Port checks, against each game's separate build | MM2 120/120, MM3 29/29, MM4 17/17, MM5 21/21, MM6 24/24, MM1 47/59: every result and frame hash the same, except the two MM1 checks below |
+| All six in one process | Three runs (forward, backward, co-op in every game): every frame hash and sampled picture matches a fresh start |
+| Only MM3 and MM5 built (MM1 and MM2 ROMs left out) | Builds, both boot the same as their separate builds, MM4's ROM is refused |
+| Build | 5.9 minutes at `-j 8`, 46 MB, no C1001 |
+
+- **MM1's two differences:** `coop-catalog` reads `mods/packages`, which is
+  now `mods/mm1/packages`; it passes with the mods where it looks.
+  `coop-view_window` failed in the separate build only because its TCP server
+  was off, and passes here. MM1's other 11 failures are the ones already
+  listed in PLANS.md (`coop-view_window` was the twelfth).
+- **MM3 needs a one-line patch.** `mm3_widescreen.c:640–649` registers its
+  hooks with raw compiler directives instead of `NES_MOD_CONSTRUCTOR`. In the
+  first six-game build those hooks were always on and stopped every other
+  game from starting. Using the macro there fixes it.
+- **Function hooks per game:** MM1 79, MM2 93, MM3 41, MM4 47, MM5 46, MM6 78.
+  Each fits the engine's limit of 128; no change needed.
+- **Name clashes:** still only `cyc_host_extras`; no source or header file
+  name repeats between games.
+- **State shared between games:** MM1 and MM3 both use the engine's Mega
+  Man 4 charge sound. Its on/off flag and unused starting values carry over
+  from one to the other; harmless, since each game resets it when its charge
+  shot is turned on.
+
+## Design
+
+### 1. Versions and patches (goal 1)
+
+- One nesrecomp (`5f75fee`) and one recomp-ui (`cd56e05`) for all games.
+- nesrecomp keeps its pin, `[tools.nesrecomp]`. recomp-ui gets one of its
+  own, `[tools.recomp-ui]`, cloned to `recomp-ui/` (gitignored).
+- Their patches move out of `patches/mm2/` into `patches/nesrecomp/` and
+  `patches/recomp-ui/`. nesrecomp has two: `mm2-coop.patch` (today's) and
+  `titles.patch` (section 3).
+- `check_pins.py` learns to check more than one patch per clone.
+- The ports stay pinned clones plus patches (question 2). Their own nesrecomp
+  and recomp-ui submodules are not used by the combined program.
+
+### 2. Repository layout (goals 2 and 7)
+
+| Path | Holds |
+|------|-------|
+| `CMakeLists.txt` | The program: options, shared engine, list of games |
+| `games/mmN/game.cmake` | One game's facts: port folder, sources, game ID, ROM CRC32, seed file, widescreen options, definitions |
+| `src/` | MMMulti's own code, shared by all games |
+| `patches/mmN/`, `patches/nesrecomp/`, `patches/recomp-ui/` | Changes to upstream code |
+
+`framework/` and `launcher/` from the first layout are dropped: that code is
+nesrecomp and recomp-ui.
+
+### 3. Titles: many games in one engine (goal 3)
+
+A *title* is one game in the program. `titles.patch` adds to nesrecomp:
+
+- a table of titles (short name, game ID, ROM CRC32, `cyc_host_extras`),
+  generated by CMake from the games in the build;
+- held registrations: each game's setup runs only when its title is selected;
+- selecting a title by ROM: from the command line, the remembered ROM, or the
+  launcher's pick;
+- ending a session: the old game's reset callbacks, then its registrations,
+  compositor and options are removed. The engine's own `cyc.*` save-state
+  hooks stay.
+
+**Guard:** at startup the engine refuses to run if a game registered anything
+before a title was selected, and names it. That turns MM3's kind of mistake
+into a clear error in every build.
+
+### 4. Build (goals 3 and 5)
+
+- **ROMs:** each is found in `base roms/` and must match its CRC32. A game
+  whose ROM is missing is left out with a message; at least one is needed.
+  The first game present is nesrecomp's *primary* image. That must not affect
+  play: only the box art, default mods folder and fallback title depend on
+  it, and plan 8's game select replaces those uses.
+- **Release builds** need all six ROMs and fail without them.
+- **Settings:** MSVC Release, `NESRECOMP_DEBUG_TCP=ON` for developer builds
+  and off for releases.
+- **Parallel compiles:** default `-j 8`. No C1001 in three clean builds, so
+  no job pool. If one appears, lower `-j`.
+- **MM5** needs its local seed file (`tools/cycle_seeds.py`) to run fully
+  compiled; without it the build warns.
+
+### 5. Files on disk
+
+| File | Today | Design |
+|------|-------|--------|
+| Mods and mod choices | `mods/` | `mods/mmN/`, each with its own `state.toml` |
+| Save states | `saves/<ROM file name>.cycstate` | `saves/mmN/`. Today two games whose ROM files share a name would overwrite each other's; loading is already refused |
+| Battery saves | `<ROM file name>.sav` | Not used: none of the six games has battery memory |
+| `config.ini` | One per port | One shared file for window, audio and controls; `ViewMode` becomes per game. Plan 8 decides controls |
+
+### 6. Switching games
+
+Returning to game select **without restarting the program** works, so plan 8
+can rely on it. The windowed path has been tested only from MM2 to MM4.
+
+### 7. Symbols (goal 6)
+
+Unchanged: our `symbols.sym` for MM1–MM5, the port's names for MM6, and the
+`.lbl` files for banked addresses. They are for reading, not for the build.
+
+### 8. Left to other plans
+
+- **Plan 8:** game select, a readable message for a wrong ROM (MM4 Rev 1 now
+  gets "Cartridge metadata differs from the compiled program; regenerate
+  native code"), shared or per-game controls.
+- **Plan 9:** online play in the combined program. Players must be matched by
+  game as well as by program version.
+- **Later:** GCC/Clang builds.
+
+### Implementation steps
+
+1. Pins and patches: move the shared patches, add recomp-ui's pin, extend
+   `check_pins.py`, add MM3's patch.
+2. Turn the prototype's engine changes into `titles.patch`, with the guard
+   and per-game save folders.
+3. Write `CMakeLists.txt` and `games/mmN/game.cmake`.
+4. Verify: all six games' port checks against the separate builds, the
+   six-games-in-one-process test (kept as a tool in `tools/`), and builds
+   with ROMs missing.
+
+### Open question
+
+5. **Where does the implementation happen?** *Options:* (a) a new short plan,
+   5b, "Build the one program", with the four steps above, before plan 8;
+   (b) as the first part of plan 8. *Recommendation:* (a): plans 6 and 7 can
+   then be tested in the combined program too, without waiting for the
+   launcher.
 
 ## Outcome
 
