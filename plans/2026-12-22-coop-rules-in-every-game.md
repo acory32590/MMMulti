@@ -1,7 +1,7 @@
 # 2026-12-22 — Co-op rules in every game
 
-**Status:** Draft, 2026-12-22. Split from plan 5 (goal 6); can start now, it
-doesn't need plan 5.
+**Status:** Draft, 2026-12-22. Split from plan 5 (goal 6). Starts after
+plan 5b, so it is built and tested in the combined program.
 
 DESIGN.md's co-op rules (section "Co-op rules") were decided in the MM2
 playtests and apply to every game. Plan 4 checked each of MM2's fixes in the
@@ -37,10 +37,9 @@ Add to MM1, MM3, MM4, MM5 and MM6:
 
 ## Approach
 
-1. **Build on the shared versions.** Goals 2 and 3 need MM2's nesrecomp and
-   recomp-ui patches, so each port builds on nesrecomp `5f75fee` and
-   recomp-ui `cd56e05`, both with MM2's patches. Plan 4 showed the five
-   ports give identical check results on those.
+1. **Build in the combined program** (plan 5b). Goals 2 and 3 need MM2's
+   nesrecomp and recomp-ui patches, which it already has for all six games;
+   plan 5's prototype showed the games play the same on them.
 2. **One game at a time,** in plan 4's order of maturity: MM1, MM5, MM4,
    MM6, MM3. For each: add the two options to the co-op manifest and code,
    the `order` numbers to its manifests, and save the change as
@@ -70,7 +69,7 @@ MM1, MM3, MM4, MM5, MM6. MM2 already has all three.
 
 ## Testing
 
-- Each game's port checks, before and after, on the shared versions
+- Each game's port checks, before and after, in the combined program
   (`tools/port_checks.py run` and `compare`): only the expected changes
   differ.
 - A short automated run per game for each option (the short-run approach

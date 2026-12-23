@@ -1,7 +1,7 @@
 # 2026-12-22 — One launcher for six games
 
 **Status:** Draft, 2026-12-22. Split from plan 5 (goals 3 and 6). Starts
-after plan 5, which decides how the six games share one executable.
+after plan 5b, which builds the six games into one executable.
 
 Each port has its own recomp-ui launcher: ROM picker, mods, controls and
 settings for one game. MMMulti needs one launcher that picks the game first,
@@ -33,7 +33,7 @@ own defaults.
 
 ## Non-goals
 
-- Linking the games together (plan 5).
+- Linking the games together (plans 5 and 5b).
 - Co-op behaviour (plans 6, 7 and 9); the launcher only shows each game's
   co-op options.
 
@@ -47,7 +47,7 @@ own defaults.
 3. Apply the defaults (goal 4) and work out what each changes in each game:
    MM1's item 7 expects widescreen on, so its test changes with the
    default.
-4. Write the implementation steps; build it on top of plan 5's program.
+4. Write the implementation steps; build it on top of plan 5b's program.
 
 ## Open questions
 
@@ -69,7 +69,7 @@ All six.
 ## Testing
 
 - Each game starts from game select and passes its port checks with the
-  same results as plan 5's program.
+  same results as plan 5b's program.
 - Settings and mods chosen for one game don't change another's.
 - A fresh install starts with logging on and widescreen off; a session log
   holds the fields listed in goal 4.

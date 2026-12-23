@@ -116,7 +116,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
                                                 ▼
  ┌──────────────────────────────── runtime ─────────────────────────────────────┐
  │ Launcher UI (game select, ROM picker, controls, mods, hotkeys)               │
- │   └─► Title module (MM1…MM6): generated code + hand-written hooks            │
+ │   └─► Title (MM1…MM6): generated code + the port's hand-written code         │
  │         └─► Shared NES framework                                             │
  │               CPU state glue · interpreter fallback · mappers (UxROM/MMC1/   │
  │               MMC3) · PPU renderer · APU audio · input · saves/states ·      │
@@ -137,9 +137,12 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   the window at the original aspect ratio, with black bars on the sides.
 - **APU.** 2A03 pulse/triangle/noise/DMC. No expansion audio is needed for
   the USA releases.
-- **Title modules.** One per game, each with its own `title.json`-style
-  metadata, bank configs, symbols and hooks. Games share as much as possible;
-  MM3–MM6 share an engine lineage, so hooks may be reusable across them.
+- **Titles.** One per game: the code compiled from its ROM plus the upstream
+  port's hand-written code, described in `games/mmN/game.cmake`. The program
+  picks the title from the ROM the player selects, and only that game's
+  hooks, mods and options are active. Another game can start without
+  restarting the program. Design: plan 5
+  (`plans/2026-12-21-integration-design.md`, "Design").
 - **Launcher.** Single executable; pick a game, then configure ROM, controls,
   mods, hotkeys and logging. Reopen in-game via a hotkey.
 - **Logging.** On by default for the **whole play session**, not just startup
@@ -251,12 +254,11 @@ follow the same rules unless a game needs otherwise.
 | `DESIGN.md` | This document. |
 | `plans/` | One plan doc per milestone feature, written before the work starts (see [Plan docs](#plan-docs)). |
 | `upstream.toml` | Exact upstream commits MMMulti builds from (see [Changing upstream code](#changing-upstream-code)). |
-| `patches/` | MMMulti's changes to upstream code, one folder per game. |
+| `patches/` | MMMulti's changes to upstream code: one folder per game, plus `nesrecomp/` and `recomp-ui/`. |
 | `README.md` | Player-facing overview (written once something is playable). |
-| `src/` | Runtime C: CPU state glue, NMI/IRQ orchestration, hand-written bodies. |
-| `games/mm1/` … `games/mm6/` | Per-title metadata, bank configs (`bank*.cfg`), symbols and hooks. |
-| `framework/` | Shared NES recompiler + runtime: nesrecomp (likely a pinned submodule later). |
-| `launcher/` | Launcher UI (or a pinned shared UI submodule). |
+| `CMakeLists.txt` | The program: options, the shared engine and the list of games. |
+| `games/mm1/` … `games/mm6/` | `game.cmake`: each game's port folder, sources, game ID and ROM checksum. |
+| `src/` | MMMulti's own code, shared by all games. |
 | `tools/` | Build, ROM-verify, packaging and diagnostic scripts. |
 | `tests/` | ROM-backed tests (run only with user-supplied ROMs). |
 | `docs/` | Per-feature and per-game documentation. |
@@ -272,7 +274,7 @@ These live in the working directory for reference but are excluded via
 | `base roms/` | Copyrighted ROMs — never committed or redistributed. |
 | `MegaManXSNESRecomp/` | Reference project (its own repository). |
 | `coop-anything/` | Reference project for co-op research (its own repository). |
-| `nesrecomp/`, `ports/`, `disasm/` | Upstream clones at the commits in `upstream.toml` (their own repositories). |
+| `nesrecomp/`, `recomp-ui/`, `ports/`, `disasm/` | Upstream clones at the commits in `upstream.toml` (their own repositories). |
 | `bugs/` | Local playtest screenshots and bug notes. |
 | `build/`, `*.nes`, save files, logs, replay backups | Generated or ROM-derived. |
 
@@ -297,6 +299,8 @@ reference. The plans so far:
    games, and the launcher. *Done:* three fixes needed in every game; one
    recomp-ui for all six.
 5. `plans/2026-12-21-integration-design.md`: six games in one executable.
+   *Design written;* a local prototype runs all six.
+   - 5b. `plans/2026-12-22-build-one-program.md`: build that program.
 6. `plans/2026-12-22-coop-rules-in-every-game.md`: the three missing co-op
    fixes in MM1 and MM3–MM6.
 7. `plans/2026-12-22-coop-open-checks.md`: plan 4's open cells.
