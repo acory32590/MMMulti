@@ -300,6 +300,7 @@ reference. The plans so far:
    recomp-ui for all six.
 5. `plans/2026-12-21-integration-design.md`: six games in one executable.
    *Design written;* a local prototype runs all six.
+   - 5b. `plans/2026-12-22-build-one-program.md`: build that program.
 6. `plans/2026-12-22-coop-rules-in-every-game.md`: the three missing co-op
    fixes in MM1 and MM3–MM6.
 7. `plans/2026-12-22-coop-open-checks.md`: plan 4's open cells.

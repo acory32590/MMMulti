@@ -1,7 +1,7 @@
 # 2026-12-22 — Four-player co-op design
 
 **Status:** Draft, 2026-12-22. Split from plan 5 (goals 4 and 5). Starts
-after plan 5 (how game code comes in) and plan 6 (the co-op rules in every
+after plan 5b (the combined program) and plan 6 (the co-op rules in every
 game).
 
 Every port has 2-player co-op of the same design (plan 4): each player has a

@@ -1,7 +1,7 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Design written, waiting for review; see "Design" at the end, and
-its open question 5. The local prototype runs all six games in one
+**Status:** Design written, waiting for review; see "Design" at the end. It
+is built in plan 5b (`plans/2026-12-22-build-one-program.md`). The local prototype runs all six games in one
 executable ("Prototype findings, 2026-12-22").
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
@@ -15,6 +15,7 @@ rest of the original plan 5 is now its own plan:
 | Plan | Covers | Needs |
 |------|--------|-------|
 | 5 (this) | One executable for six games | — |
+| 5b [Build the one program](2026-12-22-build-one-program.md) | Implements this plan's design | 5 |
 | 6 [Co-op rules in every game](2026-12-22-coop-rules-in-every-game.md) | The three missing fixes in MM1 and MM3–MM6 | — |
 | 7 [Open co-op checks](2026-12-22-coop-open-checks.md) | Plan 4's unknown cells, MM1 test item 4 | — |
 | 8 [One launcher](2026-12-22-one-launcher.md) | Game select, ROM checks, mods, settings and defaults | 5 |
@@ -235,7 +236,7 @@ All six for the design; MM2 and MM4 for the prototype.
   forks for the 4-player work; and a local-only MM2 + MM4 prototype in this
   plan.
 - **Round 7**, after the prototype: design written, with question 5 on where
-  it is implemented.
+  it is implemented; answered: plan 5b.
 
 ## Prototype findings, 2026-12-22
 
@@ -422,12 +423,12 @@ Unchanged: our `symbols.sym` for MM1–MM5, the port's names for MM6, and the
    six-games-in-one-process test (kept as a tool in `tools/`), and builds
    with ROMs missing.
 
-### Open question
+### Question 5
 
 5. **Where does the implementation happen?** *Options:* (a) a new short plan,
    5b, "Build the one program", with the four steps above, before plan 8;
-   (b) as the first part of plan 8. *Recommendation:* (a): plans 6 and 7 can
-   then be tested in the combined program too, without waiting for the
+   (b) as the first part of plan 8. *Answered 2026-12-22:* (a), so plans 6
+   and 7 can be tested in the combined program without waiting for the
    launcher.
 
 ## Outcome

@@ -14,10 +14,11 @@ it when a plan's status changes or a new item appears.
 | 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Done: all six rebuild our ROMs; symbols and RAM names for MM1–MM5, labels only for MM6 |
 | 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Done: 3 fixes needed in every game (checkpoint-respawn option, fast forward, menu order); maturity rated below; one recomp-ui for all six |
 | 5 | [One program: six games in one executable](2026-12-21-integration-design.md) | Design written, waiting for review (2026-12-22); a local prototype runs all six games in one program |
-| 6 | [Co-op rules in every game](2026-12-22-coop-rules-in-every-game.md) | Draft 2026-12-22, waiting for review; doesn't need plan 5 |
-| 7 | [Open co-op checks](2026-12-22-coop-open-checks.md) | Draft 2026-12-22, waiting for review; doesn't need plan 5 |
-| 8 | [One launcher for six games](2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5 |
-| 9 | [Four-player co-op design](2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5 and 6 |
+| 5b | [Build the one program](2026-12-22-build-one-program.md) | Draft 2026-12-22, waiting for review; after plan 5 |
+| 6 | [Co-op rules in every game](2026-12-22-coop-rules-in-every-game.md) | Draft 2026-12-22, waiting for review; after plan 5b |
+| 7 | [Open co-op checks](2026-12-22-coop-open-checks.md) | Draft 2026-12-22, waiting for review; after plan 5b |
+| 8 | [One launcher for six games](2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5b |
+| 9 | [Four-player co-op design](2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5b and 6 |
 
 Plans 5–9 were one plan until 2026-12-22 (plan 5, "Integration design"),
 split so each can be done on its own.

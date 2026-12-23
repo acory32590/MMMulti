@@ -1,7 +1,7 @@
 # 2026-12-22 — Open co-op checks
 
-**Status:** Draft, 2026-12-22. Split from plan 5 (goal 7); can start now, it
-doesn't need plan 5.
+**Status:** Draft, 2026-12-22. Split from plan 5 (goal 7). Starts after
+plan 5b, so its runs use the combined program.
 
 Plan 4 settled most cells of its two fix tables by reading code, plus one
 short run. The cells left "unknown" need longer runs. This plan runs them,
@@ -53,7 +53,9 @@ fixes what turns out to need fixing, and updates MM1's one outdated test.
    reached with the partner dead. *Options:* (a) you record one save state
    per game before a boss, kept local; (b) I write routes that play there
    from the stage start, which is slower to write and to run.
-   *Recommendation:* (a), about five minutes per game for you.
+   *Recommendation:* (a), about five minutes per game for you. States load
+   across builds (plan 5b, Risks), so they keep working after a fix unless
+   the fix changes what co-op saves.
 2. **MM1's test lives in the port.** Updating it means an MMMulti patch to
    MM1's tests. *Recommendation:* yes, in `patches/mm1/`; nothing goes
    upstream.
