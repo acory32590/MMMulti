@@ -1,7 +1,7 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Draft (round 3, 2026-12-22): split into five plans so each can
-be done on its own; see "Review, 2026-12-22". Waiting for review.
+**Status:** Draft (round 6, 2026-12-22): all open questions answered; see
+"Review, 2026-12-22". Waiting for PR #24 to merge; work not started.
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
 decided: six title modules linked against one shared nesrecomp, with per-game
@@ -28,10 +28,9 @@ rest of the original plan 5 is now its own plan:
   `cd56e05` plus `patches/mm2/recomp-ui.patch` (plan 4, goal 3).
 - **Symbols:** verified disassemblies and `symbols.sym` exist for all six;
   use ours for MM1–MM5 and the port's own names for MM6 (plan 3).
-- **Co-op:** every game has 2-player co-op of the same design. Each needs
-  the same three MMMulti fixes (checkpoint-respawn option, disable fast
-  forward, menu order). Maturity: MM1, MM2, MM5 Partial; MM3, MM4, MM6 Thin
-  (plan 4, PLANS.md).
+- **Game code today:** each port is a gitignored clone in `ports/`, pinned
+  in `upstream.toml`, with MMMulti's changes as patch files in `patches/`
+  and checked by `tools/check_pins.py`. There are no git submodules.
 
 ## Goals
 
@@ -39,7 +38,9 @@ rest of the original plan 5 is now its own plan:
    they are pinned and patched: nesrecomp `5f75fee` plus MM2's patch, and
    recomp-ui `cd56e05` (or newer) plus MM2's patch (plans 2 and 4).
 2. **How each game's code comes in** from its port (open question 2), and
-   where MMMulti's own code lives.
+   where MMMulti's own code lives (DESIGN.md's proposed layout has `src/`,
+   `games/mm1/`…`games/mm6/`, `framework/` and `launcher/`, written before
+   approach A; the design replaces it).
 3. **Six games in one executable,** with the game chosen at startup. What
    exists to build on:
    - nesrecomp can already put several compiled programs in one executable:
@@ -52,19 +53,33 @@ rest of the original plan 5 is now its own plan:
      names across the six, only one is defined by more than one game,
      `cyc_host_extras`, the single hook through which a game adds its
      picture, menu rows and options to the host
-     (`runner/cyc/cyc_host_extras.h`). One program needs a dispatcher there,
-     plus a way to register each game's mods and hooks only for the game
-     being played.
+     (`runner/cyc/cyc_host_extras.h`). One program needs a dispatcher there.
+   - Choosing the game is already driven by the ROM: the host selects the
+     compiled program whose PRG hash matches the loaded ROM
+     (`cyc_native_program_select(cyc_prg_hash())`, `runner/cyc/cyc_host.c:1565`),
+     and mod packages list the ROMs they serve by CRC32 (`[[target]]`;
+     `mod_runtime_retarget_image`, `runner/src/mod_runtime.cpp:3392`). So
+     each game's mods should already apply only to that game; the prototype
+     confirms it.
+   - The build needs every game's ROM: each program is compiled from its ROM
+     at configure time, and a multi-image build leaves out an image whose ROM
+     isn't supplied (`project.cmake:501`). `nesrecomp_add_cycle_game` needs
+     one *primary* ROM. The design says which game is primary and what a
+     build with some ROMs missing contains.
 4. **A two-game prototype** (open question 3): MM2 and MM4 in one
    executable, local only, to show whether the design holds before it is
-   written down.
+   written down. The pair covers both mapper families (MMC1 and MMC3) and
+   MM2's engine and launcher patches.
 5. **Build settings** (from plan 2's issues, agreed 2026-12-21):
    - developer builds set `-DNESRECOMP_DEBUG_TCP=ON` explicitly, in every
      build folder: `5f75fee`'s `AUTO` turns the TCP debug server off in
      windowed Release builds, the test scripts need it, and plan 4's
      recomp-ui builds hit this again (MM1's `coop-view_window`);
-   - games are compiled one at a time, not in parallel, to avoid the MSVC
-     out-of-memory internal compiler error seen in plan 2.
+   - avoid the MSVC internal compiler error (C1001) seen in plan 2 under
+     memory pressure: separate builds were compiled one at a time. In one
+     executable all six games' generated code is one build, so the design
+     limits how many generated files compile at once instead (a CMake job
+     pool, or a fixed `-j`), and says what that costs in build time.
 6. **Symbols for patching** (from plan 3): use our `symbols.sym` for
    MM1–MM5 and the port's own names for MM6. `symbols.sym` keys on the
    16-bit address only, so banked addresses ($8000–$BFFF) can show another
@@ -75,7 +90,7 @@ rest of the original plan 5 is now its own plan:
 ## Non-goals
 
 - The launcher's game-select screen and settings (plan 8); the prototype
-  starts a game from the command line.
+  starts a game from the command line, chosen by the ROM it is given.
 - Co-op changes of any kind (plans 6, 7 and 9).
 - Committing the prototype: it is evidence for the design.
 
@@ -86,12 +101,19 @@ rest of the original plan 5 is now its own plan:
    versions, through the multi-image path, with a stand-in dispatcher for
    `cyc_host_extras`. Record every change it needed in nesrecomp, the ports
    or the build.
-3. Run each game's port checks on the prototype, choosing the game by
-   command line, and compare with plan 4's builds (`tools/port_checks.py
-   compare`).
-4. Write the design from what the prototype showed: linking, game select,
-   per-game mods and hooks, settings and save files per game, then update
-   DESIGN.md (goal 7).
+3. Run each game's port checks on the prototype, choosing the game by the
+   ROM passed with `--rom`, and compare with plan 4's builds
+   (`tools/port_checks.py compare`). Also check, by hand:
+   - each game's mods appear only for its own ROM;
+   - settings, save states and save files of one game don't overwrite the
+     other's (each port has one `config.ini`, `keybinds.ini` and set of
+     saves; the release packager treats them as player files in the
+     program's folder);
+   - whether a second game can start in the same process after the first
+     (plan 8 wants to return to game select without restarting).
+4. Write the design from what the prototype showed: linking, the primary
+   ROM and missing ROMs, game select, per-game mods and hooks, settings and
+   save files per game, build parallelism, then update DESIGN.md (goal 7).
 
 ## Inputs
 
@@ -107,23 +129,50 @@ rest of the original plan 5 is now its own plan:
    different version, or allow one per game inside one program?
    *Answered by plan 2:* `5f75fee` works for all six, so this question is
    closed.
-2. **Submodules or vendored copies** of the ports' game code? Submodules keep
-   the upstream history and the pin-and-patch workflow; vendoring makes
-   larger changes easier. Plan 4's evidence: today's patches are small (MM1
-   15 changed lines, MM5 76, MM2 148 plus 21 for nesrecomp and recomp-ui),
-   but 4-player co-op (plan 9) touches every two-player site in every game's
+2. **How the ports' game code is held.** Today: pinned, gitignored clones
+   plus patch files (see the starting point). That keeps the upstream
+   history and needs no copies in this repository; vendoring makes larger
+   changes easier. Plan 4's evidence: today's patches are small (MM1 15
+   changed lines, MM5 76, MM2 148 plus 21 for nesrecomp and recomp-ui), but
+   4-player co-op (plan 9) touches every two-player site in every game's
    co-op, which will be far larger than a patch file handles well.
-   *Options:* (a) submodules plus patches throughout; (b) submodules plus
-   patches for now, then **forks** of the six ports in your GitHub account
-   for 4-player work (history kept, upstream changes merged in when
-   wanted); (c) vendor the game code now. *Recommendation:* (b). Forking
-   creates repos in your account, so it would be your call when the time
-   comes.
+   *Options:* (a) pinned clones plus patches throughout; (b) pinned clones
+   plus patches for now, then **forks** of the six ports in your GitHub
+   account for 4-player work (history kept, upstream changes merged in when
+   wanted; the pins in `upstream.toml` then point at the forks); (c) vendor
+   the game code now. Git submodules would only move the pins from
+   `upstream.toml` into git; they don't change the choice.
+   *Answered 2026-12-22:* (b). The forks are created when the 4-player work
+   starts, not in this plan.
 3. **A two-game prototype build?** Nobody has linked two different games
    together. *Options:* (a) as part of this plan, a local-only build of MM2
    and MM4 in one executable, nothing committed; (b) leave it to an
-   implementation plan. *Recommendation:* (a): it's short, and it shows
+   implementation plan. *Answered 2026-12-22:* (a): it's short, and it shows
    early whether the multi-image path needs changes in nesrecomp.
+4. **How MMMulti would be released, and what DESIGN.md's ROM rule covers.**
+   *Answered 2026-12-22:* **as upstream does.** One program holds all six
+   compiled games and no ROM file; the player selects any of their own six
+   ROMs, and the engine runs the game compiled from it. Players need ROMs
+   only for the games they play; whoever builds a release needs all six.
+   DESIGN.md's rule is reworded to allow this. No release happens without
+   the developer's go.
+
+   How the six ports do it: the source holds no generated code; it is
+   compiled from the builder's ROM at configure time, and the build stops
+   without one. The released program contains that translated code, so it is
+   ROM-derived, but no ROM file. The player selects a matching ROM, which
+   supplies graphics, music, level data and any code that wasn't translated.
+   The packager refuses ROM, save and config files
+   (`nesrecomp/tools/package_cycle_windows.ps1`).
+
+   Engine support today is for regional dumps of one game
+   (`nesrecomp_add_cycle_image`); the prototype (question 3) tests it with
+   two different games.
+
+   *Not chosen:* source-only releases; and a program with no translated code,
+   running every game on the engine's interpreter. The second goes against
+   DESIGN.md's static-recompilation goal, and the ports' co-op and mods are
+   untested that way.
 
 ## Affected games
 
@@ -136,6 +185,11 @@ All six for the design; MM2 and MM4 for the prototype.
 - The design cites its evidence (plan findings, files and lines, counts).
 
 ## Risks
+
+- Each game's hand-written code keeps its state in file-level variables
+  set up once. Starting a second game in the same process may find the
+  first game's state, or hooks still registered; the prototype's step 3
+  shows whether a game switch needs a restart.
 
 - The multi-image path may assume one game's configuration in places the
   prototype reaches only at runtime (mods, save paths, settings). The port
@@ -155,6 +209,30 @@ All six for the design; MM2 and MM4 for the prototype.
   and P1–P4 labels (goals 4–5, questions 3–4, plan 9), defaults and co-op
   rules (goal 6, plans 6 and 8), and the roadmap (goal 7: PLANS.md is now
   the roadmap, and the leftover work went to plans 7–9).
+- **Round 4**, reviewed on its own after the split:
+  - Found that the game is already chosen by the ROM's PRG hash and mods
+    target ROMs by CRC32, so the prototype and port checks select a game
+    with `--rom` (goal 3, approach step 3).
+  - Found that each game's ROM is needed at build time, and one is primary;
+    the design covers missing ROMs (goal 3).
+  - Goal 5: "one game at a time" can't apply inside one build; limit
+    parallel compiles instead.
+  - Corrected question 2: the ports are pinned clones, not submodules.
+  - Approach step 3 adds by-hand checks: mods per ROM, settings and saves
+    per game, starting a second game in one process. New risk to match.
+  - New question 4: release model, since compiled programs contain code
+    translated from the ROMs.
+  - Starting point: replaced the co-op summary (now plans 6, 7 and 9) with
+    how the game code is held today.
+- **Round 5**, question 4 answered: release as upstream does, and DESIGN.md's
+  ROM rule reworded. Corrected round 4's claim that a compiled program embeds
+  a table of original code bytes: `PRG_CODE_BYTES` is a bitmap with one bit
+  per PRG byte, marking which positions are code
+  (`recompiler/src/cyc_codegen.c:1853`), and holds no ROM bytes. Instruction
+  values do appear in the translated code itself.
+- **Round 6**, questions 2 and 3 answered: pinned clones plus patches now,
+  forks for the 4-player work; and a local-only MM2 + MM4 prototype in this
+  plan. No open questions remain.
 
 ## Outcome
 

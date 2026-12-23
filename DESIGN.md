@@ -14,7 +14,10 @@ native ports first, then quality-of-life features, local co-op, netplay and
 cross-game mods.
 
 Players supply their own legally-dumped ROMs. **No ROM or ROM-derived data is
-ever committed to or distributed from this repository.**
+ever committed to this repository, and no release includes a ROM or graphics,
+music or other data extracted from one.** The one ROM-derived thing a release
+may contain is the translated game code, compiled into the program, as in the
+upstream ports' releases. The player still selects their own ROM to play.
 
 ---
 
