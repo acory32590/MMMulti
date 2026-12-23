@@ -164,13 +164,13 @@ Developer answers, 2026-12-21, after each issue.
    developer build failed the same way with the default job count. All
    succeeded when built alone with `-j 8` (32 GB RAM).
    *Answer:* not an issue; compile games one at a time. Recorded in plan 5,
-   goal 8.
+   goal 5.
 2. **`5f75fee` turns the TCP debug server off in some builds.** With
    `NESRECOMP_DEBUG_TCP=AUTO`, `5f75fee` enables it only for headless,
    dev-UI, LLE or Debug builds. MM1's `coop-view_window` test then failed
    ("this build has no TCP debug server"). With `-DNESRECOMP_DEBUG_TCP=ON` it
    passes and every hash matches.
-   *Answer:* agreed; plan 5's developer builds set it explicitly (goal 8).
+   *Answer:* agreed; plan 5's developer builds set it explicitly (goal 5).
 3. **MM1 test results to confirm by hand.** *Answer:* the developer will test
    these with an MM1 build, one at a time. Issue 5's checks are folded in
    here. The same results on both nesrecomp versions unless noted. See

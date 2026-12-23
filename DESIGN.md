@@ -277,9 +277,10 @@ These live in the working directory for reference but are excluded via
 
 ## 5. Roadmap
 
-The roadmap below predates the decision to build on the upstream ports
-(approach A). It is rewritten by the integration plan
-(`plans/2026-12-21-integration-design.md`). The plans that lead there:
+`plans/PLANS.md` is the roadmap: the plans in the order we work on them,
+with their status. The original roadmap at the end of this section predates
+the decision to build on the upstream ports (approach A) and is kept for
+reference. The plans so far:
 
 1. `plans/2026-12-15-upstream-survey.md`: survey and MM2 build. *Done.*
 2. `plans/2026-12-21-port-builds.md`: build the other five ports, then all six
@@ -288,11 +289,16 @@ The roadmap below predates the decision to build on the upstream ports
      compiled, as the other ports do. *Done:* 100% compiled in every MM5
      check; the seed list is made locally by `tools/cycle_seeds.py`.
 3. `plans/2026-12-21-disassemblies-and-symbols.md`: verified disassemblies
-   and symbols for MM1 and MM3–MM6.
+   and symbols for MM1 and MM3–MM6. *Done:* all six rebuild our ROMs.
 4. `plans/2026-12-21-coop-and-launcher-survey.md`: co-op code in all six
-   games, and the launcher.
-5. `plans/2026-12-21-integration-design.md`: how the six games become one
-   program with 4-player co-op; then this roadmap.
+   games, and the launcher. *Done:* three fixes needed in every game; one
+   recomp-ui for all six.
+5. `plans/2026-12-21-integration-design.md`: six games in one executable.
+6. `plans/2026-12-22-coop-rules-in-every-game.md`: the three missing co-op
+   fixes in MM1 and MM3–MM6.
+7. `plans/2026-12-22-coop-open-checks.md`: plan 4's open cells.
+8. `plans/2026-12-22-one-launcher.md`: one launcher for six games.
+9. `plans/2026-12-22-four-player-coop.md`: the 4-player co-op design.
 
 Original roadmap:
 

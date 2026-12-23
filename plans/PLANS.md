@@ -13,17 +13,24 @@ it when a plan's status changes or a new item appears.
 | 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
 | 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Done: all six rebuild our ROMs; symbols and RAM names for MM1–MM5, labels only for MM6 |
 | 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Done: 3 fixes needed in every game (checkpoint-respawn option, fast forward, menu order); maturity rated below; one recomp-ui for all six |
-| 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; next up (plans 2, 3 and 4 done) |
+| 5 | [One program: six games in one executable](2026-12-21-integration-design.md) | Round 3 draft 2026-12-22, waiting for review |
+| 6 | [Co-op rules in every game](2026-12-22-coop-rules-in-every-game.md) | Draft 2026-12-22, waiting for review; doesn't need plan 5 |
+| 7 | [Open co-op checks](2026-12-22-coop-open-checks.md) | Draft 2026-12-22, waiting for review; doesn't need plan 5 |
+| 8 | [One launcher for six games](2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5 |
+| 9 | [Four-player co-op design](2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5 and 6 |
+
+Plans 5–9 were one plan until 2026-12-22 (plan 5, "Integration design"),
+split so each can be done on its own.
 
 ## Open action items
 
 - **Pillow not installed.** Needed only by MM1's
-  `widescreen/validate_rendering` (item 11 below); left for plan 5
+  `widescreen/validate_rendering` (item 11 below); left for plan 8
   (decided 2026-12-22).
 
 ## Co-op maturity rating
 
-How plan 4 rates each game's co-op, so plan 5 can size the rework per game.
+How plan 4 rates each game's co-op, so plan 9 can size the rework per game.
 Each rating cites its evidence (tests and their results, docs, playtests,
 code), and comes with the number of fixes the game needs: the rows marked
 "needs the fix" in plan 4's two fix tables.
@@ -104,14 +111,14 @@ section "MM1 tests to confirm".
 | 1 | `coop/boss_ai` | Test expects an older, still-buggy build; probably fine | Quick check by hand |
 | 2 | `coop/shared_camera` | Same | Quick check by hand |
 | 3 | `coop/wily_scroll` | Same | Quick check by hand |
-| 4 | `coop/controls` | Only the code trace differs; test outdated (plan 4: P2 walks, P1 unaffected) | Update the test if MM1's tests are kept |
-| 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 5, netplay (plan 4) |
-| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Plan 5, widescreen (plan 4) |
-| 7 | `widescreen/validate` | Widescreen not on by default; MMMulti plans it off anyway | Plan 5 |
-| 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Plan 5 |
+| 4 | `coop/controls` | Only the code trace differs; test outdated (plan 4: P2 walks, P1 unaffected) | Plan 7 |
+| 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 9 (netplay) |
+| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Plan 8 (widescreen) |
+| 7 | `widescreen/validate` | Widescreen not on by default; MMMulti plans it off anyway | Plan 8 |
+| 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Plan 8 |
 | 9 | `protoman/continuation` | Needs a special test build; not run | Only if needed |
-| 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 5, netplay (plan 4) |
-| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 5 |
+| 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 9 (netplay) |
+| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 8 |
 
 ### MM5 seed coverage beyond the checks (plan 2b)
 
