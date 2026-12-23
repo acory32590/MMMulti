@@ -408,7 +408,7 @@ were rebuilt first, since both carry MMMulti patches added after plan 2.
 
 | Game | Checks | Passed (old → new recomp-ui) | Differ |
 |------|--------|------------------------------|--------|
-| MM1 | 59 | 47 → 47 | 0 |
+| MM1 | 59 | 48 → 48 | 0 |
 | MM3 | 29 | 29 → 29 | 0 |
 | MM4 | 17 | 17 → 17 | 0 |
 | MM5 | 21 | 21 → 21 | 0 |
