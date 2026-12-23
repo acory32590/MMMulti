@@ -1,7 +1,7 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Draft (round 5, 2026-12-22): release model decided
-(question 4); see "Review, 2026-12-22". Waiting for review.
+**Status:** Draft (round 6, 2026-12-22): all open questions answered; see
+"Review, 2026-12-22". Waiting for PR #24 to merge; work not started.
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
 decided: six title modules linked against one shared nesrecomp, with per-game
@@ -142,12 +142,12 @@ rest of the original plan 5 is now its own plan:
    wanted; the pins in `upstream.toml` then point at the forks); (c) vendor
    the game code now. Git submodules would only move the pins from
    `upstream.toml` into git; they don't change the choice.
-   *Recommendation:* (b). Forking creates repos in your account, so it would
-   be your call when the time comes.
+   *Answered 2026-12-22:* (b). The forks are created when the 4-player work
+   starts, not in this plan.
 3. **A two-game prototype build?** Nobody has linked two different games
    together. *Options:* (a) as part of this plan, a local-only build of MM2
    and MM4 in one executable, nothing committed; (b) leave it to an
-   implementation plan. *Recommendation:* (a): it's short, and it shows
+   implementation plan. *Answered 2026-12-22:* (a): it's short, and it shows
    early whether the multi-image path needs changes in nesrecomp.
 4. **How MMMulti would be released, and what DESIGN.md's ROM rule covers.**
    *Answered 2026-12-22:* **as upstream does.** One program holds all six
@@ -230,6 +230,9 @@ All six for the design; MM2 and MM4 for the prototype.
   per PRG byte, marking which positions are code
   (`recompiler/src/cyc_codegen.c:1853`), and holds no ROM bytes. Instruction
   values do appear in the translated code itself.
+- **Round 6**, questions 2 and 3 answered: pinned clones plus patches now,
+  forks for the 4-player work; and a local-only MM2 + MM4 prototype in this
+  plan. No open questions remain.
 
 ## Outcome
 
