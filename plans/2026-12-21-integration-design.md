@@ -1,7 +1,7 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Draft (round 4, 2026-12-22): reviewed on its own after the
-split; see "Review, 2026-12-22". Waiting for review.
+**Status:** Draft (round 5, 2026-12-22): release model decided
+(question 4); see "Review, 2026-12-22". Waiting for review.
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
 decided: six title modules linked against one shared nesrecomp, with per-game
@@ -150,23 +150,29 @@ rest of the original plan 5 is now its own plan:
    implementation plan. *Recommendation:* (a): it's short, and it shows
    early whether the multi-image path needs changes in nesrecomp.
 4. **How MMMulti would be released, and what DESIGN.md's ROM rule covers.**
-   A compiled program contains code translated from the ROM, and a table of
-   original code bytes: MM4's build embeds `PRG_CODE_BYTES`, with 2,674
-   non-zero bytes of its PRG, in `game_cyc.c`. The upstream ports release
-   such programs as "ROM-free" packages: no ROM file, the player selects
-   their own ROM at first launch, and the packager refuses ROM, save and
-   config files (`nesrecomp/tools/package_cycle_windows.ps1:223–237`).
-   DESIGN.md says "No ROM or ROM-derived data is ever committed to or
-   distributed from this repository" and lists `build/` as ROM-derived.
-   *Options:* (a) release compiled programs as upstream does, and reword
-   DESIGN.md's rule to say so (no ROM files or ROM-derived data files;
-   compiled programs allowed); (b) release source only: players build
-   MMMulti with their own ROMs, and get the games they have ROMs for;
-   (c) decide at release time. *Recommendation:* (c), with a design that
-   supports both: nesrecomp already builds whichever games' ROMs are
-   supplied, so nothing in this plan depends on the answer. This is a
-   release-policy choice, so it's yours; no release happens without your go
-   either way.
+   *Answered 2026-12-22:* **as upstream does.** One program holds all six
+   compiled games and no ROM file; the player selects any of their own six
+   ROMs, and the engine runs the game compiled from it. Players need ROMs
+   only for the games they play; whoever builds a release needs all six.
+   DESIGN.md's rule is reworded to allow this. No release happens without
+   the developer's go.
+
+   How the six ports do it: the source holds no generated code; it is
+   compiled from the builder's ROM at configure time, and the build stops
+   without one. The released program contains that translated code, so it is
+   ROM-derived, but no ROM file. The player selects a matching ROM, which
+   supplies graphics, music, level data and any code that wasn't translated.
+   The packager refuses ROM, save and config files
+   (`nesrecomp/tools/package_cycle_windows.ps1`).
+
+   Engine support today is for regional dumps of one game
+   (`nesrecomp_add_cycle_image`); the prototype (question 3) tests it with
+   two different games.
+
+   *Not chosen:* source-only releases; and a program with no translated code,
+   running every game on the engine's interpreter. The second goes against
+   DESIGN.md's static-recompilation goal, and the ports' co-op and mods are
+   untested that way.
 
 ## Affected games
 
@@ -218,6 +224,12 @@ All six for the design; MM2 and MM4 for the prototype.
     translated from the ROMs.
   - Starting point: replaced the co-op summary (now plans 6, 7 and 9) with
     how the game code is held today.
+- **Round 5**, question 4 answered: release as upstream does, and DESIGN.md's
+  ROM rule reworded. Corrected round 4's claim that a compiled program embeds
+  a table of original code bytes: `PRG_CODE_BYTES` is a bitmap with one bit
+  per PRG byte, marking which positions are code
+  (`recompiler/src/cyc_codegen.c:1853`), and holds no ROM bytes. Instruction
+  values do appear in the translated code itself.
 
 ## Outcome
 
