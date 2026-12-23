@@ -288,9 +288,10 @@ The roadmap below predates the decision to build on the upstream ports
      compiled, as the other ports do. *Done:* 100% compiled in every MM5
      check; the seed list is made locally by `tools/cycle_seeds.py`.
 3. `plans/2026-12-21-disassemblies-and-symbols.md`: verified disassemblies
-   and symbols for MM1 and MM3–MM6.
+   and symbols for MM1 and MM3–MM6. *Done:* all six rebuild our ROMs.
 4. `plans/2026-12-21-coop-and-launcher-survey.md`: co-op code in all six
-   games, and the launcher.
+   games, and the launcher. *Done:* three fixes needed in every game; one
+   recomp-ui for all six.
 5. `plans/2026-12-21-integration-design.md`: how the six games become one
    program with 4-player co-op; then this roadmap.
 

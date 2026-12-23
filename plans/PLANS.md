@@ -13,7 +13,7 @@ it when a plan's status changes or a new item appears.
 | 2b | [MM5 cycle seed file](2026-12-21-mm5-cycle-seeds.md) | Done: 100% compiled in every MM5 check |
 | 3 | [Disassemblies and symbols for MM1 and MM3–MM6](2026-12-21-disassemblies-and-symbols.md) | Done: all six rebuild our ROMs; symbols and RAM names for MM1–MM5, labels only for MM6 |
 | 4 | [Co-op and launcher survey, all six games](2026-12-21-coop-and-launcher-survey.md) | Done: 3 fixes needed in every game (checkpoint-respawn option, fast forward, menu order); maturity rated below; one recomp-ui for all six |
-| 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Draft; next up (plans 2, 3 and 4 done) |
+| 5 | [Integration design: one program, six games, four players](2026-12-21-integration-design.md) | Round 2 draft 2026-12-22, waiting for review |
 
 ## Open action items
 
