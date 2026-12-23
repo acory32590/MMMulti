@@ -1,7 +1,8 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Draft (round 6, 2026-12-22): all open questions answered; see
-"Review, 2026-12-22". Waiting for PR #24 to merge; work not started.
+**Status:** In progress. The two-game prototype (goal 4, approach steps 2–3)
+is done and works; see "Prototype findings, 2026-12-22". Next: write the
+design (approach step 4).
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
 decided: six title modules linked against one shared nesrecomp, with per-game
@@ -233,6 +234,63 @@ All six for the design; MM2 and MM4 for the prototype.
 - **Round 6**, questions 2 and 3 answered: pinned clones plus patches now,
   forks for the 4-player work; and a local-only MM2 + MM4 prototype in this
   plan. No open questions remain.
+
+## Prototype findings, 2026-12-22
+
+MM2 and MM4 run from one executable, chosen by the ROM. Local only, in
+`build/plan5/` (gitignored): `proto/` (the project), `engine/` (a changed
+copy of MM2's patched nesrecomp), `engine.patch` (the changes). The pinned
+clones are untouched and neither port's source changed.
+
+**Results**
+
+| Check | Result |
+|-------|--------|
+| Port checks, against plan 4's separate builds | MM2 120 of 120, MM4 17 of 17: same results, same native coverage, all 589,884 frame hashes the same |
+| Mods | Each game loads only its own; turning on the other game's co-op is refused |
+| Settings and saves | Each game keeps its own mod choices across restarts; each refuses the other's save state. `config.ini` is shared |
+| Second game in the same process | Works after the resets below: 8 sequences (both orders, with and without co-op, and the same game twice) match a fresh start in every frame hash and every sampled picture |
+| Build | 2.1 minutes at `-j 8`, 18 MB, no C1001 |
+
+The frame hashes cover the emulated machine, not the final widescreen or
+split-screen picture; those were compared only in the second-game test.
+
+**How it works**
+
+1. **Code generation:** `nesrecomp_add_cycle_image` accepted a different
+   game, mapper and `game.toml` unchanged. MM2 is the primary image.
+2. **Registration is the real problem.** Each port registers its mods, hooks
+   and save-state sections before `main`, before any ROM is known.
+   Registering both fails: 93 + 47 function hooks exceed the engine's 128,
+   and startup rejects hooks the running game doesn't declare. So each port's
+   files are compiled with a force-included header that redefines
+   `NES_MOD_CONSTRUCTOR`: registrations are held, and run only for the
+   selected game. All six ports register with this macro.
+3. **`cyc_host_extras`** (the one name clash) is renamed per game with a
+   compile definition, and a small table picks the selected game's.
+4. **Mods folders:** `mods/mm2/` and `mods/mm4/`, each with its own
+   `state.toml` and its own copy of the engine's packages. One shared folder
+   would share the Widescreen choice between games.
+5. **Size:** about 120 changed lines in 11 engine files, plus 137 lines in
+   three new ones.
+
+**What a second game needs reset:** the first game's mods (its own reset
+callbacks do this), its hooks and registrations, the compositor and the
+command-line options. The engine's `cyc.background` save-state hook registers
+only once, so it must be kept. No leftover state was found in either game's
+own code. The test scripts' held cheats also carried over; that affects tests
+only.
+
+**Not covered**
+
+- The launcher window: it needs a real display. With MM4 as the remembered
+  ROM it selected MM4 and MM4's mods before opening. Picking a ROM of the
+  other game inside it is untested, and it opens as MM2 when no ROM is
+  remembered.
+- `config.ini` holds one `ViewMode`, window and controls for all games;
+  plan 8 decides what should be per game.
+- Online play, audio output, and the other four games. MSVC only: the
+  force-included header needs a GCC/Clang version.
 
 ## Outcome
 
