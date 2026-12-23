@@ -21,7 +21,7 @@ Add to MM1, MM3, MM4, MM5 and MM6:
    until every player is defeated or the stage ends.
 2. **Disable fast forward option.** While co-op is on, no player can
    fast-forward; on by default; solo play unaffected. Uses the veto hook in
-   `patches/mm2/nesrecomp.patch` (`fast_forward_allowed`).
+   `patches/nesrecomp/mm2-coop.patch` (`fast_forward_allowed`).
 3. **Gameplay menu order.** Co-op-related features first, in an agreed order
    (open question 2), using the `order` field from MM2's nesrecomp and
    recomp-ui patches.

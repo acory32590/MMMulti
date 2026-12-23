@@ -10,8 +10,12 @@
 # `submodules` are the commits the repo itself pins; they are listed so a
 # change is noticed, and are moved only by moving the repo's own pin.
 # `patch` names our changes against this commit, if any.
+# `patches` lists several, applied in that order.
 # `submodule_patches` name our changes inside a submodule, against the
 # submodule commit pinned above.
+#
+# The combined program (docs/building.md) uses tools.nesrecomp and
+# tools.recomp-ui for every game, not the ports' own submodules.
 
 [ports.mm1]
 repo = "https://github.com/mstan/MegaMan1NESRecomp"
@@ -28,7 +32,7 @@ version = "v1.0.2"
 path = "ports/MegaMan2NESRecomp"
 submodules = { nesrecomp = "5f75feebe70be032e3f6f6a9c5824dbf70c65560", recomp-ui = "cd56e05b7fc41c590b3fc583800bcbc881ae7f74" }
 patch = "patches/mm2/mmmulti-coop-fixes.patch"
-submodule_patches = { nesrecomp = "patches/mm2/nesrecomp.patch", recomp-ui = "patches/mm2/recomp-ui.patch" }
+submodule_patches = { nesrecomp = "patches/nesrecomp/mm2-coop.patch", recomp-ui = "patches/recomp-ui/mm2-coop.patch" }
 
 [ports.mm3]
 repo = "https://github.com/mstan/Megaman3NESRecomp"
@@ -36,6 +40,7 @@ commit = "249b9963cfb53ff79d1061ce9a1dca356b42514c"
 version = "v0.2.1 preview"
 path = "ports/Megaman3NESRecomp"
 submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+patch = "patches/mm3/mmmulti.patch"
 
 [ports.mm4]
 repo = "https://github.com/mstan/MegaMan4NESRecomp"
@@ -63,6 +68,13 @@ submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui
 repo = "https://github.com/mstan/nesrecomp"
 commit = "5f75feebe70be032e3f6f6a9c5824dbf70c65560"
 path = "nesrecomp"
+patches = ["patches/nesrecomp/mm2-coop.patch", "patches/nesrecomp/titles.patch"]
+
+[tools.recomp-ui]
+repo = "https://github.com/RetroPortingToolKit/recomp-ui"
+commit = "cd56e05b7fc41c590b3fc583800bcbc881ae7f74"
+path = "recomp-ui"
+patches = ["patches/recomp-ui/mm2-coop.patch"]
 
 [tools.mm2-disassembly]
 repo = "https://github.com/plasticsmoke/megaman2-disassembly-ca65"

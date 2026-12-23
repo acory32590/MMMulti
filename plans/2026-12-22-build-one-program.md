@@ -1,7 +1,8 @@
 # 2026-12-22 — Build the one program
 
-**Status:** Draft, 2026-12-22, waiting for review. Plan 5b: turns plan 5's
-design into the real build. No open questions. Starts when PR #25 is merged.
+**Status:** Built and passing its automated tests, 2026-12-22; waiting for
+the developer's by-hand test. Plan 5b: turns plan 5's design into the real
+build.
 
 Plan 5's prototype runs all six games in one executable, but it lives in
 `build/` and isn't committed. This plan builds the committed version, as
@@ -80,4 +81,28 @@ All six.
 
 ## Outcome
 
-(Filled in afterwards.)
+The combined program builds from this repository with the instructions in
+`docs/building.md`. All six games: 5–6 minutes at `-j 8`, 51 MB.
+
+| Test | Result |
+|------|--------|
+| Port checks against each game's separate build | MM2 120/120, MM3 29/29, MM4 17/17, MM5 21/21, MM6 24/24, MM1 48/59: every frame hash the same. The one changed result is MM1's `coop-view_window`, which now passes (its TCP server is on). MM1's other 11 are listed in PLANS.md |
+| All six in one process (`tools/one_process_check.py`) | 18 of 18 match a fresh start |
+| Only MM3 and MM5; only MM4 | Build, and match their separate builds or a fresh start |
+| ROM missing, wrong or none at all | Left out; stops and names the file; stops and says where to put one |
+| Release build | Stops if a ROM is missing. With all six it builds without the debug server; MM1's boot check matches |
+| Startup check | Without MM3's patch the program stops and names `mm3.widescreen.spawn-edges` |
+| Save folders | Two games with the same ROM file name keep their own save states |
+| Separate builds | MM4's own build on the patched nesrecomp: 17/17, unchanged |
+| Instructions | nesrecomp cloned and patched from scratch matches the working copy |
+
+**Differences from the prototype**
+
+- The prototype gave MM2's Interpolation mod to the program's first game.
+  Each game now gets only the engine mods its own port asks for.
+- `titles.patch` does nothing unless the combined program turns it on, so the
+  separate builds can keep using the same nesrecomp clone.
+- `check_pins.py` now rebuilds the patched files and compares them, because
+  two patches change some of the same files.
+
+**Left:** the by-hand test above. Online play is untested.

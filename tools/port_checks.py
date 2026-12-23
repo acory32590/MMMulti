@@ -19,6 +19,10 @@ DIR/results.json:
 Route and boot checks also write miss.txt, the ROM addresses that ran in the
 interpreter (the host's --miss-log); tools/cycle_seeds.py merges them.
 
+The combined program (docs/building.md) works too: pass its MMMulti.exe. The
+port's scripts expect one game's mods beside the program, so for them `run`
+copies the program with only that game's mods to DIR/_program/.
+
 `compare` reports, for each check both runs have, whether the results match
 and the first frame whose hash differs (every *.hash file in the check's
 folder). Read-only apart from DIR.
@@ -30,6 +34,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -217,6 +222,20 @@ def run_check(check, exe, rom, out):
     return result
 
 
+def one_game_copy(exe, game, out):
+    """The combined program with just this game's mods, laid out as the port's own build is."""
+    own = exe.parent / 'mods' / game
+    if not own.is_dir():
+        return exe
+    folder = out / '_program'
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    for f in [exe, *exe.parent.glob('*.dll')]:
+        shutil.copy2(f, folder)
+    shutil.copytree(own, folder / 'mods')
+    return folder / exe.name
+
+
 def cmd_run(a):
     name, romfile = GAMES[a.game]
     port = PORTS / name
@@ -230,8 +249,9 @@ def cmd_run(a):
     checks += route_checks(port) + script_checks(port)
     if a.only:
         checks = [c for c in checks if c['name'] in a.only]
+    script_exe = one_game_copy(exe, a.game, out) if any(c['kind'] == 'script' for c in checks) else exe
     with ThreadPoolExecutor(a.jobs) as pool:
-        results = list(pool.map(lambda c: run_check(c, exe, rom, out), checks))
+        results = list(pool.map(lambda c: run_check(c, script_exe if c['kind'] == 'script' else exe, rom, out), checks))
     report = {'game': a.game, 'exe': str(exe), 'checks': results}
     (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
     for r in results:

@@ -8,12 +8,14 @@ not sent upstream.
 | Patch | Applies to | Base commit |
 |-------|------------|-------------|
 | `mmmulti-coop-fixes.patch` | the port | `dd29adc91e7f94b4a1b2680418614ce37c9c7264` (v1.0.2) |
-| `nesrecomp.patch` | the port's `nesrecomp` submodule | `5f75feebe70be032e3f6f6a9c5824dbf70c65560` |
-| `recomp-ui.patch` | the port's `recomp-ui` submodule | `cd56e05b7fc41c590b3fc583800bcbc881ae7f74` |
+| `../nesrecomp/mm2-coop.patch` | the port's `nesrecomp` submodule | `5f75feebe70be032e3f6f6a9c5824dbf70c65560` |
+| `../recomp-ui/mm2-coop.patch` | the port's `recomp-ui` submodule | `cd56e05b7fc41c590b3fc583800bcbc881ae7f74` |
 
 The base commits are pinned in `upstream.toml`. The patches hold source
 changes only, no ROM data. `tools/check_pins.py` confirms that the port and
-both submodules are at their pins with exactly these patches applied.
+both submodules are at their pins with exactly these patches applied. The two
+submodule patches are shared: the combined program uses them for every game
+(`docs/building.md`).
 
 ## Apply
 
@@ -22,8 +24,8 @@ out:
 
 ```
 git apply <path-to-MMMulti>/patches/mm2/mmmulti-coop-fixes.patch
-git -C nesrecomp apply <path-to-MMMulti>/patches/mm2/nesrecomp.patch
-git -C recomp-ui apply <path-to-MMMulti>/patches/mm2/recomp-ui.patch
+git -C nesrecomp apply <path-to-MMMulti>/patches/nesrecomp/mm2-coop.patch
+git -C recomp-ui apply <path-to-MMMulti>/patches/recomp-ui/mm2-coop.patch
 ```
 
 Then build as usual (see the plan doc's task 2). To refresh the patches after
@@ -46,8 +48,8 @@ build does not know the `order` field.
 | **Smooth transitions:** during a room transition the picture follows the game's scroll, not the players. It used to slow halfway, then jump. | `src/mm2_ws.c` | 3 |
 | **No jump ceiling:** jumps can go above the top of the screen, as in the original. A 16-pixel ceiling stopped them while both players were alive (Metal Man's large gap). | `limit_shared_player` | 3 (Metal Man) |
 | **Slide keeps a held charge:** holding B through a slide no longer fires a regular shot when the slide ends. The slide hid B from the game for the frame, and MM2 then took the next frame's "previous buttons" from that edited byte, so B looked newly pressed. The real buttons are now put back after each slide frame. | `src/mm2_bp_slide.c` | 4 (solo) |
-| **Disable fast forward option:** in co-op, neither player can fast-forward (on by default). Solo play is unaffected; online play already blocked it. | `src/mm2_coop.c`, `src/mm2_coop.h`, `src/mm2_host.c`, `mods/coop_plugin.c`, the co-op `manifest.toml`; `cyc_host_extras.h` and `cyc_sdl.c` in `nesrecomp.patch`; command-line option `--coop-no-fast-forward on\|off` | 4 |
-| **Gameplay menu order:** Co-op, Charged Mega Buster, Slide, Proto Man, Quick weapon switching, Player 2 Learner Mode, Reduce Slowdown. Features get an optional `order` number; features without one follow, sorted by name. | the seven Gameplay `manifest.toml` files; `mod_runtime.cpp` in `nesrecomp.patch`; `recomp_launcher.h` and `launcher_imgui.cpp` in `recomp-ui.patch` | 4 |
+| **Disable fast forward option:** in co-op, neither player can fast-forward (on by default). Solo play is unaffected; online play already blocked it. | `src/mm2_coop.c`, `src/mm2_coop.h`, `src/mm2_host.c`, `mods/coop_plugin.c`, the co-op `manifest.toml`; `cyc_host_extras.h` and `cyc_sdl.c` in the nesrecomp patch; command-line option `--coop-no-fast-forward on\|off` | 4 |
+| **Gameplay menu order:** Co-op, Charged Mega Buster, Slide, Proto Man, Quick weapon switching, Player 2 Learner Mode, Reduce Slowdown. Features get an optional `order` number; features without one follow, sorted by name. | the seven Gameplay `manifest.toml` files; `mod_runtime.cpp` in the nesrecomp patch; `recomp_launcher.h` and `launcher_imgui.cpp` in the recomp-ui patch | 4 |
 | **No longer experimental:** Proto Man, Slide and Charged Mega Buster; the package is now "Mega Man 4 Backports". | their `manifest.toml` files, `docs/BACKPORTS.md`, `docs/SPRITE_FLICKER.md` | 4 |
 
 The transition fixes keep upstream's design: when one player changes rooms,

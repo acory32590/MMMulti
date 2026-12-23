@@ -5,6 +5,7 @@
 /MegaManXSNESRecomp/
 /coop-anything/
 /nesrecomp/
+/recomp-ui/
 
 # ROM files anywhere in the tree
 *.nes
