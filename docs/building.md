@@ -34,6 +34,7 @@ git -C nesrecomp apply "$PWD/patches/nesrecomp/titles.patch"
 git clone https://github.com/RetroPortingToolKit/recomp-ui recomp-ui
 git -C recomp-ui checkout cd56e05b7fc41c590b3fc583800bcbc881ae7f74
 git -C recomp-ui apply "$PWD/patches/recomp-ui/mm2-coop.patch"
+git -C recomp-ui apply "$PWD/patches/recomp-ui/rom-card.patch"
 ```
 
 For each port: clone it to its `path`, check out its `commit`, and apply its
@@ -77,11 +78,13 @@ use a lower `-j`.
 |--------|---------|---------|
 | `-DMMMULTI_GAMES="mm2;mm4"` | all six | Build only these games |
 | `-DMMMULTI_ROM_DIR=<folder>` | `base roms` | Where your ROMs are |
+| `-DMMMULTI_LAUNCHER_ART=<file>` | `art/launcher.jpg` | The launcher's picture while no ROM is selected (JPEG, PNG or TGA). Not in this repository; without it a plain cartridge is shown |
 | `-DMMMULTI_RELEASE=ON` | off | Requires all six games and leaves out the debug server |
 
 ## Run
 
-Start `MMMulti.exe` and pick a ROM in the launcher; the ROM decides the game.
+Start `MMMulti.exe` and pick a ROM in the launcher; the ROM decides the game,
+and the launcher shows that game's name and box art.
 It opens on the last game played.
 
 | Folder beside the program | Holds |

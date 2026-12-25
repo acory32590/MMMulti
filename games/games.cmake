@@ -155,17 +155,30 @@ const unsigned cyc_title_count = ${count};
     if(interpolation)
         list(APPEND option_args INTERPOLATION)
     endif()
+    # The launcher's picture while no ROM is selected.
+    set(no_rom_art "")
+    if(EXISTS "${MMMULTI_LAUNCHER_ART}")
+        set(no_rom_art BOXART "${MMMULTI_LAUNCHER_ART}")
+    else()
+        message(STATUS "No launcher picture at ${MMMULTI_LAUNCHER_ART}: a plain cartridge is shown until a ROM is selected")
+    endif()
     set(NESRECOMP_CYC_MODS_SUBDIR "/${primary}")
     nesrecomp_add_cycle_game(${target}
         ROM "${rom}" GAME_CONFIG "${config}" ${seed_args}
-        GAME_ID "${id}" PLAYERS 2 REGION NTSC BOXART "${port}/boxart.tga"
+        GAME_ID "${id}" PLAYERS 2 REGION NTSC ${no_rom_art}
         WIDESCREEN ${option_args}
         HOST_EXTRAS ${all_sources} "${CMAKE_BINARY_DIR}/generated/titles.c")
     target_include_directories(${target} PRIVATE ${includes} "${CMAKE_BINARY_DIR}/generated"
         "${ENGINE}/runner/src" "${ENGINE}/runner/include" "${ENGINE}/runner/cyc")
+    target_compile_definitions(${target} PRIVATE CYC_TITLES_NO_ROM_NAME="Mega Man")
     include("${ENGINE}/content/megaman/megaman.cmake")
     nesrecomp_megaman_content(${target} PROTOMAN_ATLAS MM4_BACKPORTS)
     nesrecomp_enable_recomp_net(${target})
+
+    if(NOT no_rom_art)   # one from an earlier build would still be shown
+        add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E rm -f
+            "$<TARGET_FILE_DIR:${target}>/assets/img/boxart.tga")
+    endif()
 
     # The other games' copies of the engine's own mods.
     set(NESRECOMP_CYC_DIR "${ENGINE}/runner/cyc")
@@ -182,6 +195,8 @@ const unsigned cyc_title_count = ${count};
     foreach(game IN LISTS primary games)
         _mmmulti_load(${game})
         add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${port}/mods/preloaded" "$<TARGET_FILE_DIR:${target}>/mods/${game}")
+            "${port}/mods/preloaded" "$<TARGET_FILE_DIR:${target}>/mods/${game}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${port}/boxart.tga" "$<TARGET_FILE_DIR:${target}>/assets/img/boxart-${game}.tga")
     endforeach()
 endfunction()

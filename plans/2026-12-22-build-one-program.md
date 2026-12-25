@@ -105,4 +105,18 @@ The combined program builds from this repository with the instructions in
 - `check_pins.py` now rebuilds the patched files and compares them, because
   two patches change some of the same files.
 
-**Left:** the by-hand test above. Online play is untested.
+**By-hand test (developer, 2026-12-24)**
+
+- Sound seemed fine in all six games.
+- The Mods screen switched to the right game with each ROM.
+- The launcher's title and picture stayed on the first game. Fixed: both now
+  follow the selected ROM, and without one the title is "Mega Man (no ROM
+  selected)". A hidden launcher run picked all six ROMs, a wrong file and no
+  file; title and picture were right each time.
+
+**Left:** whether mod choices and save states survive closing and reopening
+the program (developer).
+
+**Known gap:** online play is untested, and the online lobby keeps the name
+of the game the launcher opened with, even after another ROM is picked
+(`nes_host_lobby_init` sets it once). Fix before testing online play.

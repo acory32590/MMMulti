@@ -295,10 +295,10 @@ index 0000000..8c9954c
 +#endif
 diff --git a/runner/cyc/cyc_titles.c b/runner/cyc/cyc_titles.c
 new file mode 100644
-index 0000000..1853069
+index 0000000..a01be0a
 --- /dev/null
 +++ b/runner/cyc/cyc_titles.c
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,131 @@
 +/* cyc_titles.c - several games in one program; see cyc_titles.h. */
 +#include "cyc_titles.h"
 +#include "cyc_recomp.h"
@@ -388,6 +388,21 @@ index 0000000..1853069
 +    return false;
 +}
 +
++#ifndef CYC_TITLES_NO_ROM_NAME
++#define CYC_TITLES_NO_ROM_NAME "No game"
++#endif
++void cyc_title_card(const char *path, int selected, const char **name, const char **boxart) {
++    static char art[80];
++    if (path && cyc_title_select_rom(path)) {
++        snprintf(art, sizeof art, "assets/img/boxart-%s.tga", cyc_title_current()->name);
++        *name = cyc_native_display_name;
++        *boxart = art;
++        return;
++    }
++    *name = selected ? CYC_TITLES_NO_ROM_NAME " (ROM not recognized)" : CYC_TITLES_NO_ROM_NAME " (no ROM selected)";
++    *boxart = NULL;
++}
++
 +/* The engine registers no function hooks before main, and names its save-state
 + * hooks "cyc.*" and its plugins "nesrecomp.*". Anything else here came from a
 + * game whose registration was not deferred: it would stay on in every title. */
@@ -417,10 +432,10 @@ index 0000000..1853069
 +}
 diff --git a/runner/cyc/cyc_titles.h b/runner/cyc/cyc_titles.h
 new file mode 100644
-index 0000000..ed0cc0c
+index 0000000..5b9ae31
 --- /dev/null
 +++ b/runner/cyc/cyc_titles.h
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,76 @@
 +/* Titles: several different games in one program (MMMulti).
 + *
 + * project.cmake compiles each ROM image as its own program. A title adds what
@@ -476,6 +491,10 @@ index 0000000..ed0cc0c
 +
 +/* The launcher verified another ROM (cyc_session.c). */
 +int  cyc_title_rom_changed(const char *path);
++/* What the launcher shows for it (cyc_ui_launcher.c's rom_card_cb): the title's
++ * name and assets/img/boxart-<title>.tga; with no known ROM,
++ * CYC_TITLES_NO_ROM_NAME and the program's own BOXART. */
++void cyc_title_card(const char *path, int selected, const char **name, const char **boxart);
 +/* A new title: extras and options are read again (cyc_session.c). */
 +void cyc_session_title_changed(void);
 +
@@ -494,7 +513,7 @@ index 0000000..ed0cc0c
 +}
 +#endif
 diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
-index d27a692..071544f 100644
+index d27a692..29503ff 100644
 --- a/runner/cyc/cyc_ui_launcher.c
 +++ b/runner/cyc/cyc_ui_launcher.c
 @@ -9,6 +9,7 @@
@@ -505,12 +524,15 @@ index d27a692..071544f 100644
  #ifdef CYC_WITH_GLSL
  #include "cyc_shader.h"
  #endif
-@@ -324,7 +325,7 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+@@ -324,7 +325,10 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
      /* The Mods screen (a game built with mods; recomp-ui's RECOMP_UI_ENABLE_MODS). */
      gi.mods = (const RecompLauncherCModProvider *)cyc_diagnostics_provider(mods);
  #if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
 -    gi.verified_rom_changed_cb = nes_mod_runtime_retarget_c;
 +    gi.verified_rom_changed_cb = cyc_title_rom_changed;
++#endif
++#ifdef NESRECOMP_CYC_TITLES
++    gi.rom_card_cb = cyc_title_card;
  #endif
      gi.default_settings = &defaults;
      gi.assist_binding_labels = shortcut_labels;

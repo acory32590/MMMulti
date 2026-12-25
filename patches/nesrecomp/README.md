@@ -22,6 +22,8 @@ the rules are in `runner/cyc/cyc_titles.h`. In short:
 - **Startup check:** if a game registered anything on its own, the program
   stops and names it.
 - **Folders:** `mods/<title>/` and `saves/<title>/`.
+- **Launcher:** shows the selected ROM's game name and box art; needs
+  `patches/recomp-ui/rom-card.patch`.
 - **`--then`:** plays several games in one process, for
   `tools/one_process_check.py`.
 

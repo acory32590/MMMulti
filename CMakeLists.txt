@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 
 set(NESRECOMP_GAME_VERSION "dev" CACHE STRING "Version shown in logs and the launcher")
 set(MMMULTI_ROM_DIR "${CMAKE_SOURCE_DIR}/base roms" CACHE PATH "Folder with your own ROMs")
+set(MMMULTI_LAUNCHER_ART "${CMAKE_SOURCE_DIR}/art/launcher.jpg" CACHE FILEPATH "Launcher picture while no ROM is selected (JPEG, PNG or TGA)")
 set(MMMULTI_GAMES "mm1;mm2;mm3;mm4;mm5;mm6" CACHE STRING "Games to include, if their ROMs are present")
 option(MMMULTI_RELEASE "Release build: every game is required" OFF)
 

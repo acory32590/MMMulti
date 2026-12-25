@@ -74,7 +74,7 @@ patches = ["patches/nesrecomp/mm2-coop.patch", "patches/nesrecomp/titles.patch"]
 repo = "https://github.com/RetroPortingToolKit/recomp-ui"
 commit = "cd56e05b7fc41c590b3fc583800bcbc881ae7f74"
 path = "recomp-ui"
-patches = ["patches/recomp-ui/mm2-coop.patch"]
+patches = ["patches/recomp-ui/mm2-coop.patch", "patches/recomp-ui/rom-card.patch"]
 
 [tools.mm2-disassembly]
 repo = "https://github.com/plasticsmoke/megaman2-disassembly-ca65"

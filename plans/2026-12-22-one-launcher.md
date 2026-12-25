@@ -31,6 +31,9 @@ own defaults.
    (`widescreen/validate_window`, save states across mod settings) and 11
    (`widescreen/validate_rendering`, needs Pillow).
 
+Plan 5b already makes the launcher's title and picture follow the selected
+ROM.
+
 ## Non-goals
 
 - Linking the games together (plans 5 and 5b).
@@ -54,6 +57,8 @@ own defaults.
 1. **Returning to game select:** from a running game, through the in-game
    menu, back to game select without restarting the program?
    *Recommendation:* yes; the borrowed-window launcher makes it possible.
+   Today a game can only be quit; the engine returns to the launcher only
+   after an online match. The developer asked about this on 2026-12-24.
 2. **Pillow for MM1's item 11:** it needs the Python package Pillow, not
    installed (decided 2026-12-22 to leave it). *Options:* install it when
    this plan reaches item 11, or drop item 11 since widescreen is off by

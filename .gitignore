@@ -25,6 +25,9 @@
 /ports/
 /disasm/
 
+# The launcher's picture: third-party art, kept local (docs/building.md)
+/art/
+
 # Local playtest screenshots and bug notes
 /bugs/
 
