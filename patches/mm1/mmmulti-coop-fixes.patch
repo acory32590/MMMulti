@@ -250,6 +250,22 @@ index 18013d1..9da8e71 100644
  int mm1_net_locked(void);
  int mm1_net_simulation_width(int local_width);
  void mm1_net_note_option(const char *name);
+diff --git a/mm1_slide.c b/mm1_slide.c
+index 833b5f3..c34f76e 100644
+--- a/mm1_slide.c
++++ b/mm1_slide.c
+@@ -131,7 +131,10 @@ static int after(uint16_t address) {
+     if(R(0x420)&31){end_slide(0);return 0;}
+     int wall=player_x()==S.before_x;
+     if(!wall&&S.timer)S.timer--;
+-    if((wall||!S.timer)&&stand_free(0)){if(wall)S.walls++;else S.timed++;end_slide(1);}
++    if((wall||!S.timer)&&stand_free(0)){if(wall)S.walls++;else S.timed++;end_slide(1);
++        /* MMMulti: MM1 only starts a walk on a new Left/Right press, so one held through the slide left the player
++         * standing. Go straight to the walk cycle, as the game does on landing. */
++        if(S.held&0xC0)W(0x400,6);}
+     else if(wall||!S.timer)S.blocked++;
+     return 0;
+ }
 diff --git a/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
 index c044934..34b22dd 100644
 --- a/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
@@ -436,3 +452,30 @@ index e20e9e6..8a6da72 100644
              first=next(row for row in rows.values() if row['frame']>1820 and row['ready'] and row['retries']==1)
              assert first['hp']==[28,28] and first['dead']==[0,0] and all(x//256==10 for x in first['x']),first
              assert final['lives']==1 and final['retries']==1 and all(x//256==10 for x in final['x']),final
+diff --git a/tests/slide/behavior.py b/tests/slide/behavior.py
+index 249bcfa..f7824aa 100644
+--- a/tests/slide/behavior.py
++++ b/tests/slide/behavior.py
+@@ -46,6 +46,13 @@ def main():
+     assert s[1470]['jumps']==1 and min(r['y'] for r in s.values() if r['frame']>1415)<160,s[1470]
+     reverse=fixture()+['1415 LEFT','1416 -'];s,_,_=run('reverse',reverse)
+     assert s[1470]['reverse']==1 and not s[1420]['active'] and s[1470]['x']<48,s[1470]
++    # A direction held through the slide keeps walking, with or without Down; released, the player stands still.
++    for name,start,keys,after in (('walk-right',32,'RIGHT','DOWN+RIGHT'),('walk-left',128,'LEFT','DOWN+LEFT'),
++                                  ('walk-right-only',32,'RIGHT','RIGHT'),('walk-released',32,'RIGHT','DOWN')):
++        walk=[s.replace('0480 20',f'0480 {start:02X}') for s in fixture()[:-2]]+[f'1410 DOWN+{keys}+A',f'1411 {after}']
++        s,_,_=run(name,walk);end=next(f for f in range(1412,1470) if not s[f]['active'])
++        moved=(s[end+16]['x']-s[end]['x'])*(-1 if keys=='LEFT' else 1)
++        assert s[1470]['starts']==1 and (moved==0 if name=='walk-released' else moved>=20),(name,end,moved)
+     held=[s for s in fixture() if s!='1411 -']+['1450 -'];s,_,_=run('held-a',held)
+     assert s[1470]['starts']==1 and s[1470]['jumps']==0 and s[1470]['y']==180,s[1470]
+     roof=fixture();block(roof,1413,0,160,120,178)
+@@ -72,7 +79,7 @@ def main():
+     assert s[1470]['starts']==1 and s[1470]['falls']==1 and not s[1470]['active'],s[1470]
+     summary=dict(result='pass',contact_box_and_hurt_checks=not a.motion_only,
+         jump_reverse_and_held_input=True,low_ceiling_blocks_stand_jump_and_swap=True,
+-        slide_select_cancels_and_protects=True,deferred_charge_release=True,ladder_rejects=True,native_ledge_fall=True)
++        slide_select_cancels_and_protects=True,deferred_charge_release=True,held_direction_keeps_walking=True,ladder_rejects=True,native_ledge_fall=True)
+     (a.out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n');print(json.dumps(summary))
+ 
+ if __name__=='__main__':main()

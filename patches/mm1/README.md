@@ -34,6 +34,7 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 |-----|-------|-------|
 | **A refill keeps a held charge:** picking up energy while charging no longer fires the charged shot when the refill ends. | `mm1_charge.c` | At the end of a refill MM1 clears the held buttons (`refill_done` stores 0 in `controller_1`, `$14`), so for one frame B looks released. The charge code read that as a release and fired. The charge now notes a refill (`$AD`) while charging and keeps the charge through that one frame. Uses the spare byte in the charge record, so save states keep their format. |
 | **Partner revives properly after a stage clear:** a partner who was dead when the stage was cleared now arrives and can move at the next stage. They were frozen in the arrival pose until the other player died. | `initialize` in `mm1_coop.c` | At stage start the partner is cloned from P1's actor. After a boss clear MM1 can leave P1's slot-0 animation timer (`ent_timer`, `$6A0`) above zero. The game's main loop counts it down for P1, but the partner's update runs in isolation and never does, so the partner's teleport-in animation never finished. The partner's timer now starts at zero. |
+| **Walking continues after a slide:** Left or Right held through a slide keeps the player walking when it ends, as in MM2. They stood still until the direction was pressed again (found in the 2026-12-27 playtest; solo and co-op). | `after` in `mm1_slide.c` | MM1 starts its walk animation only on a new Left/Right press, and the walking speed comes from the animation. The slide ended in the standing pose with the direction already held, so the speed stayed at zero. It now ends in the walk cycle (animation 6) when a direction is held, as the game does on landing. |
 
 **Co-op options (plan 6),** both on by default and the same as Mega Man 2's:
 
@@ -71,4 +72,7 @@ Abilities"). Only `manifest.toml` files change.
   cleared with player 1 out, then both players at the next stage; Tab held in
   co-op (60 fps with the option on, about 1,000 with it off) and solo; and two
   copies online with different respawn settings, which used the host's.
-- **Retest by hand:** both fixes, in co-op and (for the charge) solo.
+- **Walking after a slide:** `tests/slide/behavior.py` checks Right and Left held
+  with Down, Right held alone, and no direction held (the player stands still).
+  Both co-op players were checked with a scripted run.
+- **Retest by hand:** all three fixes, in co-op and (for the charge) solo.
