@@ -20,7 +20,7 @@ own defaults.
 4. **MMMulti defaults that differ from upstream:**
    - full-session logging on by default, with a launcher toggle (DESIGN.md
      "Logging"); each log records build, game, ROM hash, settings and mods;
-   - widescreen off by default.
+   - no widescreen (done 2026-12-27, plan 6: the mod is not on the Mods page).
 5. **Use what recomp-ui `cd56e05` adds** (plan 4, goal 3): the launcher on a
    window the program owns (`recomp_launcher_run_on_window`), so the
    program keeps one window from game select into gameplay and back; the
@@ -29,7 +29,9 @@ own defaults.
    (`protoman/validate`, Proto Man in widescreen Fit), 7
    (`widescreen/validate`, expects widescreen on by default), 8
    (`widescreen/validate_window`, save states across mod settings) and 11
-   (`widescreen/validate_rendering`, needs Pillow).
+   (`widescreen/validate_rendering`, needs Pillow). Widescreen is no longer
+   supported (DESIGN.md, Non-goals), so the widescreen parts can likely be
+   dropped.
 7. **Return to game select:** from a running game, the in-game menu goes back
    to game select without restarting the program, and any game can be
    started from there (developer, 2026-12-27). Today a game can only be
@@ -78,7 +80,7 @@ All six.
 - Settings and mods chosen for one game don't change another's.
 - Go from a game back to game select and into another game, and into the same
   game again: each plays the same as from a fresh start.
-- A fresh install starts with logging on and widescreen off; a session log
+- A fresh install starts with logging on; a session log
   holds the fields listed in goal 4.
 
 ## Outcome

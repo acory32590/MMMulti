@@ -35,6 +35,11 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 | **A refill keeps a held charge:** picking up energy while charging no longer fires the charged shot when the refill ends. | `mm1_charge.c` | At the end of a refill MM1 clears the held buttons (`refill_done` stores 0 in `controller_1`, `$14`), so for one frame B looks released. The charge code read that as a release and fired. The charge now notes a refill (`$AD`) while charging and keeps the charge through that one frame. Uses the spare byte in the charge record, so save states keep their format. |
 | **Partner revives properly after a stage clear:** a partner who was dead when the stage was cleared now arrives and can move at the next stage. They were frozen in the arrival pose until the other player died. | `initialize` in `mm1_coop.c` | At stage start the partner is cloned from P1's actor. After a boss clear MM1 can leave P1's slot-0 animation timer (`ent_timer`, `$6A0`) above zero. The game's main loop counts it down for P1, but the partner's update runs in isolation and never does, so the partner's teleport-in animation never finished. The partner's timer now starts at zero. |
 
+**Mods page (plan 6):** the Gameplay mods are in the order agreed for every
+game, and mods have the same names as in the other games: "Slowdown reduction"
+(was "Reduce slowdown") and the package "Mega Man 4 Backports" (was "Mega Man 4
+Abilities"). Only `manifest.toml` files change.
+
 ## Testing
 
 - **Replays of the playtest** (`build/diagnostics_backup/1`, local): the

@@ -1,3 +1,16 @@
+diff --git a/cycle_extras.c b/cycle_extras.c
+index 37a1b3a..8c6a89b 100644
+--- a/cycle_extras.c
++++ b/cycle_extras.c
+@@ -112,7 +112,7 @@ static const RecompRuntimeUiItem menu_items[] = {
+     {.key = "mm3.no_flicker", .section = "Game", .label = "Remove sprite flicker",
+      .description = "Draw enemies without the original sprite budget. Turn off for original sprite allocation.",
+      .type = RECOMP_RUNTIME_UI_BOOL, .minimum = 0, .maximum = 1, .step = 1},
+-    {.key = "mm3.reduce_slowdown", .section = "Game", .label = "Reduce slowdown",
++    {.key = "mm3.reduce_slowdown", .section = "Game", .label = "Slowdown reduction",
+      .description = "Keep gameplay smooth in enemy-heavy scenes. Turn off for original NES timing.",
+      .type = RECOMP_RUNTIME_UI_BOOL, .minimum = 0, .maximum = 1, .step = 1},
+     {.key = "mm3.coop_view", .section = "Display", .label = "Two-player view",
 diff --git a/mm3_widescreen.c b/mm3_widescreen.c
 index 9763e9b..f74884d 100644
 --- a/mm3_widescreen.c
@@ -20,3 +33,51 @@ index 9763e9b..f74884d 100644
  {
      /* Before the host validates hook sites (cyc_session_start). */
      if (!nes_mod_register_function_entry_plugin(HOOK_SPAWN, 0x9C11, spawn_edges) ||
+diff --git a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
+index 2495b24..100c434 100644
+--- a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
+@@ -15,6 +15,7 @@ id = "charge"
+ name = "Charged Mega Buster"
+ description = "Hold B with the Mega Buster for half and full charge shots. Native sliding remains available to both characters."
+ group = "Gameplay"
++order = 2
+ default_enabled = false
+ experimental = true
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
+index 4eec5d7..aeb9a4d 100644
+--- a/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "603aaa57"
+ id = "protoman"
+ name = "Proto Man"
+ group = "Gameplay"
++order = 3
+ default_enabled = false
+ experimental = true
+ 
+diff --git a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
+index ebb3352..6e0d168 100644
+--- a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
+@@ -14,6 +14,7 @@ rom_crc32 = "603aaa57"
+ id = "coop"
+ name = "Co-op"
+ group = "Gameplay"
++order = 1
+ description = "Two simultaneous players. Assign controls in Controls. Hold Select to withdraw; release and press again on safe ground to rejoin."
+ default_enabled = false
+ experimental = true
+diff --git a/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml
+index eb813c4..f266c31 100644
+--- a/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml
+@@ -17,6 +17,7 @@ id = "weapons"
+ name = "Quick weapon switching"
+ description = "L selects the previous acquired weapon or helper; R selects the next. Empty acquired equipment remains selectable."
+ group = "Gameplay"
++order = 4
+ default_enabled = true
+ 
+ [[plugin]]

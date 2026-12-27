@@ -48,6 +48,7 @@ commit = "6f048a6627bce7a6aff40c560af3d6cae9019c40"
 version = "v0.3.0"
 path = "ports/MegaMan4NESRecomp"
 submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+patch = "patches/mm4/mmmulti.patch"
 
 [ports.mm5]
 repo = "https://github.com/mstan/MegaMan5NESRecomp"
@@ -63,6 +64,7 @@ commit = "439c8e1fbf3db11607a5908e362347e1ed0c5e68"
 version = "v0.3.0"
 path = "ports/MegaMan6NESRecomp"
 submodules = { nesrecomp = "3bf283f01dbe0de40785bea89d59ab568af5386d", recomp-ui = "a7b95711da86ff1c35b69d47356d27308f1415c5" }
+patch = "patches/mm6/mmmulti.patch"
 
 [tools.nesrecomp]
 repo = "https://github.com/mstan/nesrecomp"

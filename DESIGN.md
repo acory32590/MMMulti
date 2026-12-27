@@ -55,9 +55,9 @@ upstream ports' releases. The player still selects their own ROM to play.
 - A general-purpose NES emulator.
 - Widescreen. When the window is enlarged, the game keeps its original aspect
   ratio and the sides are padded with black. The upstream ports include an
-  optional widescreen mod that is on by default; MMMulti will turn it off by
-  default. All playtests so far ran with it off, and transitions also worked
-  with it on.
+  optional widescreen mod; MMMulti leaves it off the Mods page and doesn't
+  support it (decided 2026-12-27). Its code stays in place, so a build with
+  `-DMMMULTI_WIDESCREEN=ON` can bring it back.
 - Enhanced or replacement audio (remixes, music packs).
 - Boss Rush modes.
 

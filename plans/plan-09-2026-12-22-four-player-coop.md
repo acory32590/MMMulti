@@ -32,7 +32,9 @@ it produces one implementation plan per game.
 6. **P1–P4 labels** above each player, drawn in the compositor layer used by
    No sprite flicker, so they use no NES sprite slots and can't desync
    netplay.
-7. **Settle MM1's netplay test items** (PLANS.md): 5 (`coop/net_admission`,
+7. **Separate E-tanks in every game,** as MM2's co-op option (developer,
+   2026-12-27; left out of plan 6).
+8. **Settle MM1's netplay test items** (PLANS.md): 5 (`coop/net_admission`,
    recovery after a refused online join) and 10 (`coop/net_seat`, online
    co-op over LAN with lag).
 

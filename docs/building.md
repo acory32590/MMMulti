@@ -79,6 +79,7 @@ use a lower `-j`.
 | `-DMMMULTI_GAMES="mm2;mm4"` | all six | Build only these games |
 | `-DMMMULTI_ROM_DIR=<folder>` | `base roms` | Where your ROMs are |
 | `-DMMMULTI_LAUNCHER_ART=<file>` | `art/launcher.jpg` | The launcher's picture while no ROM is selected (JPEG, PNG or TGA). Not in this repository; without it a plain cartridge is shown |
+| `-DMMMULTI_WIDESCREEN=ON` | off | Shows the upstream Widescreen mod on the Mods page. Not supported |
 | `-DMMMULTI_RELEASE=ON` | off | Requires all six games and leaves out the debug server |
 
 ## Run
