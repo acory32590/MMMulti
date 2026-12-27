@@ -1,7 +1,7 @@
 # 2026-12-22 — Co-op rules in every game
 
 **Status:** In progress. Reviewed and questions answered 2026-12-27; goal 3
-done 2026-12-27, goals 1 and 2 next. Split from plan 5 (goal 6).
+done 2026-12-27. Goals 1 and 2: MM1 done, MM5 next. Split from plan 5 (goal 6).
 
 DESIGN.md's co-op rules (section "Co-op rules") were decided in the MM2
 playtests and apply to every game. Plan 4 checked each of MM2's fixes in the

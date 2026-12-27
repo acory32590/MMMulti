@@ -35,6 +35,16 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 | **A refill keeps a held charge:** picking up energy while charging no longer fires the charged shot when the refill ends. | `mm1_charge.c` | At the end of a refill MM1 clears the held buttons (`refill_done` stores 0 in `controller_1`, `$14`), so for one frame B looks released. The charge code read that as a release and fired. The charge now notes a refill (`$AD`) while charging and keeps the charge through that one frame. Uses the spare byte in the charge record, so save states keep their format. |
 | **Partner revives properly after a stage clear:** a partner who was dead when the stage was cleared now arrives and can move at the next stage. They were frozen in the arrival pose until the other player died. | `initialize` in `mm1_coop.c` | At stage start the partner is cloned from P1's actor. After a boss clear MM1 can leave P1's slot-0 animation timer (`ent_timer`, `$6A0`) above zero. The game's main loop counts it down for P1, but the partner's update runs in isolation and never does, so the partner's teleport-in animation never finished. The partner's timer now starts at zero. |
 
+**Co-op options (plan 6),** both on by default and the same as Mega Man 2's:
+
+| Option | Where | Notes |
+|--------|-------|-------|
+| **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm1_coop.c`, `mm1_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 2, so both players need the same build. |
+| **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm1_coop.c`, `mm1_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+
+Neither option is stored in save states, so co-op states made before them still
+load.
+
 **Mods page (plan 6):** the Gameplay mods are in the order agreed for every
 game, and mods have the same names as in the other games: "Slowdown reduction"
 (was "Reduce slowdown") and the package "Mega Man 4 Backports" (was "Mega Man 4
@@ -54,4 +64,11 @@ Abilities"). Only `manifest.toml` files change.
   co-op module, outside the console memory that replays compare, so a matching
   replay doesn't show the partner behaved the same. The partner check above
   used the co-op report instead.
+- **Co-op options:** `tests/coop/lifecycle_edges.py` has two new cases, run by
+  `tools/port_checks.py`: with respawn off, a dead player stays out after the
+  survivor reaches a checkpoint, and both return after a shared retry. Also
+  checked with scripted runs: both settings saved from the Mods page; a boss
+  cleared with player 1 out, then both players at the next stage; Tab held in
+  co-op (60 fps with the option on, about 1,000 with it off) and solo; and two
+  copies online with different respawn settings, which used the host's.
 - **Retest by hand:** both fixes, in co-op and (for the charge) solo.
