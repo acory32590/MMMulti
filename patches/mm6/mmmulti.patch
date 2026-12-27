@@ -1,0 +1,60 @@
+diff --git a/mods/preloaded/packages/mega-man-6-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.character.protoman/1.0.0/manifest.toml
+index 4825e6e..f9e12f4 100644
+--- a/mods/preloaded/packages/mega-man-6-usa.character.protoman/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-6-usa.character.protoman/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "988798a8"
+ id = "protoman"
+ name = "Proto Man"
+ group = "Gameplay"
++order = 2
+ description = "An airborne front shield, two ordinary Buster shots and double incoming damage, or a normal-stat reskin."
+ default_enabled = false
+ 
+diff --git a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
+index 08c3673..b6c3c50 100644
+--- a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "988798a8"
+ id = "coop"
+ name = "Co-op"
+ group = "Gameplay"
++order = 1
+ description = "Assign each player's controls in Controls. Native charge, slide and adapters remain available to both characters."
+ default_enabled = false
+ experimental = true
+diff --git a/mods/preloaded/packages/mega-man-6-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.enhancement.slowdown/1.0.0/manifest.toml
+index dc5704e..76d3be8 100644
+--- a/mods/preloaded/packages/mega-man-6-usa.enhancement.slowdown/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-6-usa.enhancement.slowdown/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "988798a8"
+ id = "slowdown"
+ name = "Slowdown reduction"
+ group = "Gameplay"
++order = 4
+ default_enabled = true
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-6-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.enhancement.weapons/1.0.0/manifest.toml
+index 17689fc..f28458c 100644
+--- a/mods/preloaded/packages/mega-man-6-usa.enhancement.weapons/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-6-usa.enhancement.weapons/1.0.0/manifest.toml
+@@ -1,7 +1,7 @@
+ format_version = 1
+ id = "mega-man-6-usa.enhancement.weapons"
+ version = "1.0.0"
+-name = "L/R weapon switching"
++name = "Quick weapon switching"
+ author = "NESRecomp"
+ description = "Cycle acquired weapons and Beat with L/R in normal form, preserving native Rush adapter restrictions."
+ license = "PolyForm-Noncommercial-1.0.0"
+@@ -12,8 +12,9 @@ game_id = "mega-man-6-usa"
+ rom_crc32 = "988798a8"
+ [[feature]]
+ id = "weapons"
+-name = "L/R weapon switching"
++name = "Quick weapon switching"
+ group = "Gameplay"
++order = 3
+ default_enabled = true
+ [[plugin]]
+ feature = "weapons"

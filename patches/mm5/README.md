@@ -24,6 +24,9 @@ out:
 git apply <path-to-MMMulti>/patches/mm5/mmmulti.patch
 ```
 
+The patch also puts the Gameplay mods in the order agreed for every game
+(plan 6).
+
 Then make the seed file (below) and build as usual. To refresh the patch
 after more changes, save the output of `git diff --ignore-submodules=all` in
 the port here.

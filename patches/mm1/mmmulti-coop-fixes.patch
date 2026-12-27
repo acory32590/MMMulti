@@ -63,3 +63,115 @@ index 6fa528b..63adb84 100644
      for(int slot=2;slot<16;slot++)personal(&C.players[1],0x600+slot,248);
      C.initialized=1;C.art_valid=0;C.stage=R(0x31);C.building.mask=0;if(!C.intro_picture)C.shown.mask=0;C.pair_ready=0;C.intro_picture=0;
      C.build_owner=C.shown_owner=0;C.building_guest_owner=C.shown_guest_owner=1;
+diff --git a/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
+index c044934..34b22dd 100644
+--- a/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
+@@ -1,7 +1,7 @@
+ format_version = 1
+ id = "mega-man-usa.backport.mm4"
+ version = "1.0.0"
+-name = "Mega Man 4 Abilities"
++name = "Mega Man 4 Backports"
+ author = "NESRecomp"
+ description = "Optional abilities read from your Mega Man 4 (USA) ROM at launch. The donor image is never bundled or written to disk."
+ license = "PolyForm-Noncommercial-1.0.0"
+@@ -17,6 +17,7 @@ id = "charge"
+ name = "Charged Mega Buster"
+ description = "Hold B with the Buster for half and full charge shots, palette flashes and Mega Man 4's sound effects. Both characters share the ability."
+ group = "Gameplay"
++order = 2
+ default_enabled = false
+ 
+ [[plugin]]
+@@ -39,6 +40,7 @@ id = "slide"
+ name = "Slide"
+ description = "Down + A starts Mega Man 4's low slide using this game's terrain and collision. Both characters share the ability."
+ group = "Gameplay"
++order = 3
+ default_enabled = false
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.character.protoman/1.0.0/manifest.toml
+index 5c8016d..b61b31a 100644
+--- a/mods/preloaded/packages/mega-man-usa.character.protoman/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-usa.character.protoman/1.0.0/manifest.toml
+@@ -17,6 +17,7 @@ id = "protoman"
+ name = "Proto Man"
+ description = "An airborne front shield, two uncharged shots and double incoming damage. A normal-stat reskin is also available."
+ group = "Gameplay"
++order = 4
+ default_enabled = false
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
+index f3a6564..291d9f0 100644
+--- a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "6ee4bb0a"
+ id = "coop"
+ name = "Co-op"
+ group = "Gameplay"
++order = 1
+ description = "Two simultaneous players. Assign controls in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
+ default_enabled = false
+ experimental = true
+diff --git a/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml
+index 20a9ebc..313e40c 100644
+--- a/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml
+@@ -1,7 +1,7 @@
+ format_version = 1
+ id = "mega-man-usa.enhancement.no-flicker"
+ version = "1.0.0"
+-name = "Mega Man No Sprite Flicker"
++name = "No sprite flicker"
+ author = "NESRecomp"
+ description = "Draw complete native sprites in busy gameplay scenes."
+ license = "PolyForm-Noncommercial-1.0.0"
+diff --git a/mods/preloaded/packages/mega-man-usa.enhancement.quick-weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.enhancement.quick-weapons/1.0.0/manifest.toml
+index d1b7a55..71f0676 100644
+--- a/mods/preloaded/packages/mega-man-usa.enhancement.quick-weapons/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-usa.enhancement.quick-weapons/1.0.0/manifest.toml
+@@ -1,7 +1,7 @@
+ format_version = 1
+ id = "mega-man-usa.enhancement.quick-weapons"
+ version = "1.0.0"
+-name = "Mega Man Quick Weapon Switching"
++name = "Quick weapon switching"
+ author = "NESRecomp"
+ description = "Use L/R to cycle acquired weapons in inventory order."
+ license = "PolyForm-Noncommercial-1.0.0"
+@@ -17,6 +17,7 @@ id = "quick-weapons"
+ name = "Quick weapon switching"
+ description = "L/R selects acquired weapons without opening the inventory."
+ group = "Gameplay"
++order = 5
+ default_enabled = true
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.enhancement.slowdown/1.0.0/manifest.toml
+index 4bff734..d941abb 100644
+--- a/mods/preloaded/packages/mega-man-usa.enhancement.slowdown/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-usa.enhancement.slowdown/1.0.0/manifest.toml
+@@ -1,7 +1,7 @@
+ format_version = 1
+ id = "mega-man-usa.enhancement.slowdown"
+ version = "1.0.0"
+-name = "Mega Man Slowdown Reduction"
++name = "Slowdown reduction"
+ author = "NESRecomp"
+ description = "Give busy scenes extra CPU time while preserving the display rate and sound pitch."
+ license = "PolyForm-Noncommercial-1.0.0"
+@@ -14,9 +14,10 @@ rom_crc32 = "6ee4bb0a"
+ 
+ [[feature]]
+ id = "slowdown"
+-name = "Reduce slowdown"
++name = "Slowdown reduction"
+ description = "Reduce native slowdown in busy scenes. Turn off for original NES timing."
+ group = "Gameplay"
++order = 6
+ default_enabled = true
+ 
+ [[plugin]]

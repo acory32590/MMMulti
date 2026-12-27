@@ -1,7 +1,7 @@
 # 2026-12-22 — Co-op rules in every game
 
-**Status:** Draft, 2026-12-22. Split from plan 5 (goal 6). Starts after
-plan 5b, so it is built and tested in the combined program.
+**Status:** In progress. Reviewed and questions answered 2026-12-27; goal 3
+done 2026-12-27, goals 1 and 2 next. Split from plan 5 (goal 6).
 
 DESIGN.md's co-op rules (section "Co-op rules") were decided in the MM2
 playtests and apply to every game. Plan 4 checked each of MM2's fixes in the
@@ -22,17 +22,20 @@ Add to MM1, MM3, MM4, MM5 and MM6:
 2. **Disable fast forward option.** While co-op is on, no player can
    fast-forward; on by default; solo play unaffected. Uses the veto hook in
    `patches/nesrecomp/mm2-coop.patch` (`fast_forward_allowed`).
-3. **Gameplay menu order.** Co-op-related features first, in an agreed order
-   (open question 2), using the `order` field from MM2's nesrecomp and
-   recomp-ui patches.
+3. **Gameplay menu order and names.** Co-op-related features first, in the
+   agreed order (question 2), using the `order` field from MM2's nesrecomp
+   and recomp-ui patches. The same mod has the same name in every game.
+4. **Remove Player 2 Learner Mode** from MM2, code included, and **hide the
+   Widescreen mod** in every game (developer, 2026-12-27).
 
 ## Non-goals
 
 - The cells plan 4 left unknown (plan 7).
-- Changing which features are marked experimental: plan 4 listed them
-  (MM1, MM6 co-op; MM3 co-op, Proto Man, Charged Mega Buster; MM4, MM5
-  co-op, Proto Man). That is your call per feature; say which, if any, and
-  they go in here.
+- Changing which features are marked experimental (MM1, MM6 co-op; MM3
+  co-op, Proto Man, Charged Mega Buster; MM4, MM5 co-op, Proto Man). They
+  stay marked until plan 7 and playtests give more confidence (decided
+  2026-12-27).
+- Separate E-tanks in the other games (plan 9, decided 2026-12-27).
 - 4-player co-op (plan 9).
 
 ## Approach
@@ -44,28 +47,34 @@ Add to MM1, MM3, MM4, MM5 and MM6:
    MM6, MM3. For each: add the two options to the co-op manifest and code,
    the `order` numbers to its manifests, and save the change as
    `patches/<game>/` (MM1 and MM5 already have patch files; add to them).
-3. **Netplay:** each option is part of the co-op settings both players must
-   share, so add it to the game's netplay settings record (plan 4, goal 4
-   table: versioned in MM3–MM5, key/value in MM1 and MM6).
+3. **Netplay:** both players must share the respawn option, so add it to the
+   game's netplay settings record (plan 4, goal 4 table: versioned in
+   MM3–MM5, key/value in MM1 and MM6). The fast-forward option isn't shared:
+   online play already blocks fast-forward.
 4. **Pins:** add the new patches to `upstream.toml` and confirm with
    `tools/check_pins.py`.
 
 ## Open questions
 
-1. **Netplay with the options:** MM2 shares its respawn option in the
-   netplay settings (version 5). Do the same in every game, so both players
-   always play by the same rules? *Recommendation:* yes.
-2. **Menu order per game.** MM2's: Co-op, Charged Mega Buster, Slide, Proto
-   Man, Quick weapon switching, Player 2 Learner Mode, Reduce Slowdown.
-   Proposed for the others: Co-op first, then the remaining features in
-   MM2's order where they exist, then the game's own (MM6 L/R weapon
-   switching after Quick weapon switching; No sprite flicker before Reduce
-   Slowdown). *Recommendation:* this rule, unless you want a different
-   list per game.
+All answered by the developer, 2026-12-27.
+
+1. **Do both online players always share one respawn setting,** as in MM2?
+   Yes.
+2. **Menu order and names per game:** Co-op, Charged Mega Buster, Slide,
+   Proto Man, Quick weapon switching, Slowdown reduction, each where the game
+   has it. MM1 and MM2 have all six; MM3 has no Slide mod or Slowdown
+   reduction mod (its slowdown setting is in the in-game menu, with the same
+   name); MM4–MM6 have no Charged Mega Buster or Slide mod, since both are
+   part of those games. No sprite flicker is in the Display group, so it has
+   no place in this order.
+3. **Remove "experimental" labels now?** No (Non-goals).
+4. **Separate E-tanks and Player 2 Learner Mode in the other games?**
+   Separate E-tanks go in plan 9. Learner Mode is removed from MM2 instead
+   (goal 4).
 
 ## Affected games
 
-MM1, MM3, MM4, MM5, MM6. MM2 already has all three.
+MM1, MM3, MM4, MM5, MM6 for goals 1–3, all six for names and goal 4.
 
 ## Testing
 
@@ -76,13 +85,14 @@ MM1, MM3, MM4, MM5, MM6. MM2 already has all three.
   from plan 4): with respawn off, a defeated player stays out past a
   checkpoint; with fast forward blocked, the fast-forward key changes
   nothing in co-op and still works solo.
+- Co-op save states made before the change still load, in every game.
 - By hand: the co-op menu shows the options and the agreed order.
 
 ## Risks
 
-- A build with the `order` field reads manifests an unpatched build rejects
-  (`patches/mm2/README.md`), so these games can't go back to an unpatched
-  engine without reverting the manifests.
+- An unpatched engine rejects manifests with the `order` field
+  (`patches/mm2/README.md`), so MM1 and MM3–MM6 no longer build on one.
+  Compare before and after in the combined program.
 - Respawn-off changes what happens when a stage ends with one player out;
   check each game's stage-clear path (plan 7 looks at the same path for the
   partner-revival cell).

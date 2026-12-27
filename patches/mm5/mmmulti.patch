@@ -29,6 +29,54 @@ index 7a1d865..1ff94c7 100644
 +addr = 0xEC5B
 +length = 8
 +crc32 = 0x51A64F23
+diff --git a/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
+index 88096dd..8fbbfb6 100644
+--- a/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
+ id = "protoman"
+ name = "Proto Man"
+ group = "Gameplay"
++order = 2
+ default_enabled = false
+ experimental = true
+ 
+diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
+index eddd6d1..55fde53 100644
+--- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
+ id = "coop"
+ name = "Co-op"
+ group = "Gameplay"
++order = 1
+ description = "Two simultaneous players. Assign controllers or keyboard in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
+ default_enabled = false
+ experimental = true
+diff --git a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
+index 3a46395..503b067 100644
+--- a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
+ id = "slowdown"
+ name = "Slowdown reduction"
+ group = "Gameplay"
++order = 4
+ default_enabled = true
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-5-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.enhancement.weapons/1.0.0/manifest.toml
+index f833671..9692d87 100644
+--- a/mods/preloaded/packages/mega-man-5-usa.enhancement.weapons/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-5-usa.enhancement.weapons/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
+ id = "weapons"
+ name = "Quick weapon switching"
+ group = "Gameplay"
++order = 3
+ default_enabled = true
+ 
+ [[plugin]]
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
 index c11edd0..fbe4dfb 100644
 --- a/src/mm5_coop.c

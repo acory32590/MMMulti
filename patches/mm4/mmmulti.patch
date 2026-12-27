@@ -1,0 +1,48 @@
+diff --git a/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
+index 5b87b47..4202a1d 100644
+--- a/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "2bc67aa8"
+ id = "protoman"
+ name = "Proto Man"
+ group = "Gameplay"
++order = 2
+ default_enabled = false
+ experimental = true
+ 
+diff --git a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
+index 687555e..94d5cd9 100644
+--- a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "2bc67aa8"
+ id = "coop"
+ name = "Co-op"
+ group = "Gameplay"
++order = 1
+ description = "Two simultaneous players. Hold Select to withdraw; release and press again to rejoin on safe ground. Assign controllers or keyboard in Controls."
+ default_enabled = false
+ experimental = true
+diff --git a/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml
+index 0368630..4d7e6e9 100644
+--- a/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "2bc67aa8"
+ id = "slowdown"
+ name = "Slowdown reduction"
+ group = "Gameplay"
++order = 4
+ default_enabled = true
+ 
+ [[plugin]]
+diff --git a/mods/preloaded/packages/mega-man-4-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.enhancement.weapons/1.0.0/manifest.toml
+index fa8c919..6c4c4f0 100644
+--- a/mods/preloaded/packages/mega-man-4-usa.enhancement.weapons/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/mega-man-4-usa.enhancement.weapons/1.0.0/manifest.toml
+@@ -16,6 +16,7 @@ rom_crc32 = "2bc67aa8"
+ id = "weapons"
+ name = "Quick weapon switching"
+ group = "Gameplay"
++order = 3
+ default_enabled = true
+ 
+ [[plugin]]

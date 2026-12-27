@@ -2,6 +2,11 @@
 # with that game's facts; mmmulti_add_program() then builds every game whose
 # ROM is present. Design: plans/plan-05-2026-12-21-integration-design.md, "Design".
 
+# The engine's Widescreen mod is left out: MMMulti keeps the original picture and
+# doesn't support widescreen (DESIGN.md, Non-goals). ON puts it back on the Mods
+# page; its code is always built in.
+option(MMMULTI_WIDESCREEN "Show the unsupported Widescreen mod" OFF)
+
 # mmmulti_game(mmN
 #   TITLE <name> PORT <folder in ports/> ROM <file name> CRC32 <8 digits>
 #   MAPPER <n> GAME_ID <id> SEEDS <file> SOURCES <files> INCLUDE <folder>
@@ -149,8 +154,11 @@ const unsigned cyc_title_count = ${count};
         set(seed_args SEED_FILE "${seeds}")
     endif()
     set(option_args "")
-    if(options)
-        set(option_args WIDESCREEN_OPTIONS "${options}")
+    if(MMMULTI_WIDESCREEN)
+        set(option_args WIDESCREEN)
+        if(options)
+            list(APPEND option_args WIDESCREEN_OPTIONS "${options}")
+        endif()
     endif()
     if(interpolation)
         list(APPEND option_args INTERPOLATION)
@@ -166,11 +174,19 @@ const unsigned cyc_title_count = ${count};
     nesrecomp_add_cycle_game(${target}
         ROM "${rom}" GAME_CONFIG "${config}" ${seed_args}
         GAME_ID "${id}" PLAYERS 2 REGION NTSC ${no_rom_art}
-        WIDESCREEN ${option_args}
+        ${option_args}
         HOST_EXTRAS ${all_sources} "${CMAKE_BINARY_DIR}/generated/titles.c")
     target_include_directories(${target} PRIVATE ${includes} "${CMAKE_BINARY_DIR}/generated"
         "${ENGINE}/runner/src" "${ENGINE}/runner/include" "${ENGINE}/runner/cyc")
     target_compile_definitions(${target} PRIVATE CYC_TITLES_NO_ROM_NAME="Mega Man")
+    if(NOT MMMULTI_WIDESCREEN)
+        # Without its package the mod can't be turned on, but the engine still
+        # sets the original picture whenever a game's mods are applied.
+        target_compile_definitions(${target} PRIVATE CYC_ENGINE_WIDESCREEN=1)
+        foreach(game IN LISTS primary games)   # from an earlier build
+            file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/mods/${game}/packages/nesrecomp.widescreen")
+        endforeach()
+    endif()
     include("${ENGINE}/content/megaman/megaman.cmake")
     nesrecomp_megaman_content(${target} PROTOMAN_ATLAS MM4_BACKPORTS)
     nesrecomp_enable_recomp_net(${target})
@@ -186,7 +202,9 @@ const unsigned cyc_title_count = ${count};
         _mmmulti_load(${game})
         set(NESRECOMP_CYC_MODS_SUBDIR "/${game}")
         nesrecomp_cyc_stage_replay_package(${target} ${id} ${crc})
-        nesrecomp_cyc_stage_widescreen_package(${target} ${id} ${crc} "${options}")
+        if(MMMULTI_WIDESCREEN)
+            nesrecomp_cyc_stage_widescreen_package(${target} ${id} ${crc} "${options}")
+        endif()
         if(interpolation)
             target_compile_definitions(${target} PRIVATE CYC_ENGINE_INTERPOLATION=1)
             nesrecomp_cyc_stage_interpolation_package(${target} ${id} ${crc})

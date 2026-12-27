@@ -374,7 +374,7 @@ MM2 and MM5 have human playtests behind them.
 
 | | MM1 | MM2 | MM3 | MM4 | MM5 | MM6 |
 |-|-----|-----|-----|-----|-----|-----|
-| Co-op options | view, P1 character, room transitions (follow/wait), online controls | + respawn at checkpoints | as MM1 | as MM1 ("Stage exits") | as MM1 | view, P1 character, online controls (no wait option) |
+| Co-op options | view, P1 character, room transitions (follow/wait), online controls | + respawn at checkpoints | as MM1 | as MM1 ("Stage exits") | as MM1 | view, P1 character, room transitions (follow/wait), online controls |
 | Requires | Proto Man | Proto Man | Proto Man | Proto Man | Proto Man | Proto Man |
 | No sprite flicker feature | yes | yes | **no** | yes | yes | yes |
 | Netplay settings | key/value | versioned, v5 | v2 | v3 | v2 | key/value |
