@@ -82,7 +82,7 @@ should be confirmed against No-Intro / NesCartDB before they are locked in.
 Mega Man 4 is the original USA release, not Rev 1: the upstream MM4 port and
 the other ports' MM4-based features (slide, charge shot) accept only this
 revision. All six dumps match their upstream ports (headerless CRC32 checked
-2026-12-15; see `plans/2026-12-15-upstream-survey.md`).
+2026-12-15; see `plans/plan-01-2026-12-15-upstream-survey.md`).
 
 SHA-1 (headerless), for bug reports:
 
@@ -142,7 +142,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   picks the title from the ROM the player selects, and only that game's
   hooks, mods and options are active. Another game can start without
   restarting the program. Design: plan 5
-  (`plans/2026-12-21-integration-design.md`, "Design").
+  (`plans/plan-05-2026-12-21-integration-design.md`, "Design").
 - **Launcher.** Single executable; pick a game, then configure ROM, controls,
   mods, hotkeys and logging. Reopen in-game via a hotkey.
 - **Logging.** On by default for the **whole play session**, not just startup
@@ -160,7 +160,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
 - **One binary:** the goal is a single executable containing all six title
   modules, linked against one shared nesrecomp, with per-game code taken
   from the upstream Mega Man ports (approach A in
-  `plans/2026-12-15-upstream-survey.md`).
+  `plans/plan-01-2026-12-15-upstream-survey.md`).
 - **Disassembly sources:** nesrecomp has the tooling but no Mega Man
   disassemblies of its own. `tools/build_symbols_from_lbl.py` converts a
   ca65/ld65 `-Ln` label file into the `symbols.sym` format that `game.toml`
@@ -287,26 +287,26 @@ with their status. The original roadmap at the end of this section predates
 the decision to build on the upstream ports (approach A) and is kept for
 reference. The plans so far:
 
-1. `plans/2026-12-15-upstream-survey.md`: survey and MM2 build. *Done.*
-2. `plans/2026-12-21-port-builds.md`: build the other five ports, then all six
+1. `plans/plan-01-2026-12-15-upstream-survey.md`: survey and MM2 build. *Done.*
+2. `plans/plan-02-2026-12-21-port-builds.md`: build the other five ports, then all six
    on one nesrecomp. *Done:* nesrecomp `5f75fee` works for all six.
-   - 2b. `plans/2026-12-21-mm5-cycle-seeds.md`: a seed file so MM5 runs fully
+   - 2b. `plans/plan-02b-2026-12-21-mm5-cycle-seeds.md`: a seed file so MM5 runs fully
      compiled, as the other ports do. *Done:* 100% compiled in every MM5
      check; the seed list is made locally by `tools/cycle_seeds.py`.
-3. `plans/2026-12-21-disassemblies-and-symbols.md`: verified disassemblies
+3. `plans/plan-03-2026-12-21-disassemblies-and-symbols.md`: verified disassemblies
    and symbols for MM1 and MM3–MM6. *Done:* all six rebuild our ROMs.
-4. `plans/2026-12-21-coop-and-launcher-survey.md`: co-op code in all six
+4. `plans/plan-04-2026-12-21-coop-and-launcher-survey.md`: co-op code in all six
    games, and the launcher. *Done:* three fixes needed in every game; one
    recomp-ui for all six.
-5. `plans/2026-12-21-integration-design.md`: six games in one executable.
+5. `plans/plan-05-2026-12-21-integration-design.md`: six games in one executable.
    *Done.*
-   - 5b. `plans/2026-12-22-build-one-program.md`: build that program
+   - 5b. `plans/plan-05b-2026-12-22-build-one-program.md`: build that program
      (`docs/building.md`).
-6. `plans/2026-12-22-coop-rules-in-every-game.md`: the three missing co-op
+6. `plans/plan-06-2026-12-22-coop-rules-in-every-game.md`: the three missing co-op
    fixes in MM1 and MM3–MM6.
-7. `plans/2026-12-22-coop-open-checks.md`: plan 4's open cells.
-8. `plans/2026-12-22-one-launcher.md`: one launcher for six games.
-9. `plans/2026-12-22-four-player-coop.md`: the 4-player co-op design.
+7. `plans/plan-07-2026-12-22-coop-open-checks.md`: plan 4's open cells.
+8. `plans/plan-08-2026-12-22-one-launcher.md`: one launcher for six games.
+9. `plans/plan-09-2026-12-22-four-player-coop.md`: the 4-player co-op design.
 
 Original roadmap:
 
@@ -338,7 +338,8 @@ Original roadmap:
 Every build request that adds or enables a milestone feature starts with a
 plan doc in `plans/`, written and agreed before implementation begins.
 
-- **Filename:** `YYYY-MM-DD-<goal>.md`, e.g. `plans/2026-12-15-mm1-title-screen.md`.
+- **Filename:** `plan-NN-YYYY-MM-DD-<goal>.md`, with the plan's number from
+  `plans/PLANS.md`, e.g. `plans/plan-05b-2026-12-22-build-one-program.md`.
 - **Suggested sections:** a guideline, not a fixed template. Use the ones that
   fit the work, and add or skip sections as needed.
   - **Goals** — what the work delivers.

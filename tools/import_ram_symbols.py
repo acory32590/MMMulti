@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add RAM names from a Mega Man disassembly to its symbols.sym.
 
-Plan 3 (plans/2026-12-21-disassemblies-and-symbols.md), goal 3. The label
+Plan 3 (plans/plan-03-2026-12-21-disassemblies-and-symbols.md), goal 3. The label
 file ld65 writes carries few RAM names, because the disassemblies declare
 most RAM as constant equates (`ent_status = $0300`), not labels. This reads
 those equates and adds the ones that name RAM ($0000-$07FF) to the

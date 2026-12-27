@@ -2,7 +2,7 @@
 
 **Status:** Done, 2026-12-21. Issues below wait for developer review.
 
-Moved here from `plans/2026-12-15-upstream-survey.md`, task 8 (confirming one
+Moved here from `plans/plan-01-2026-12-15-upstream-survey.md`, task 8 (confirming one
 nesrecomp version). Plans 4 and 5 depend on its results.
 
 ## Goals
@@ -178,7 +178,7 @@ Developer answers, 2026-12-21, after each issue.
 4. **MM5 native coverage is 81–85%.** MM5 has no `cyc_seeds` file, unlike the
    other five, so about 15% of ROM cycles run in the interpreter. Results
    still match frame for frame; it only costs speed.
-   *Answer:* make a seed file. Moved to `plans/2026-12-21-mm5-cycle-seeds.md`.
+   *Answer:* make a seed file. Moved to `plans/plan-02b-2026-12-21-mm5-cycle-seeds.md`.
 5. **Checks not run.** *Answer:* folded into issue 3 (items 9–11), to test by
    hand if needed.
 6. **recomp-ui not compared** (step 5). *Answer:* deferred to plan 4.

@@ -7,7 +7,7 @@ usage:
 nesrecomp compiles ahead of time the code it finds by following the ROM; code
 reached only through jump tables runs in the interpreter. A seed file lists
 that code's addresses so the next build compiles it too. MMMulti does not
-commit seed lists (plans/2026-12-21-mm5-cycle-seeds.md): this script makes
+commit seed lists (plans/plan-02b-2026-12-21-mm5-cycle-seeds.md): this script makes
 one on this PC instead.
 
 With --exe it runs every check of the game through tools/port_checks.py

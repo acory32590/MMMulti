@@ -1,9 +1,9 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Done, 2026-12-22; see "Design" at the end. It is built in plan 5b (`plans/2026-12-22-build-one-program.md`). The local prototype runs all six games in one
+**Status:** Done, 2026-12-22; see "Design" at the end. It is built in plan 5b (`plans/plan-05b-2026-12-22-build-one-program.md`). The local prototype runs all six games in one
 executable ("Prototype findings, 2026-12-22").
 
-Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is
+Moved here from `plans/plan-01-2026-12-15-upstream-survey.md`, task 10. Approach A is
 decided: six title modules linked against one shared nesrecomp, with per-game
 code taken from the upstream ports.
 
@@ -14,11 +14,11 @@ rest of the original plan 5 is now its own plan:
 | Plan | Covers | Needs |
 |------|--------|-------|
 | 5 (this) | One executable for six games | — |
-| 5b [Build the one program](2026-12-22-build-one-program.md) | Implements this plan's design | 5 |
-| 6 [Co-op rules in every game](2026-12-22-coop-rules-in-every-game.md) | The three missing fixes in MM1 and MM3–MM6 | — |
-| 7 [Open co-op checks](2026-12-22-coop-open-checks.md) | Plan 4's unknown cells, MM1 test item 4 | — |
-| 8 [One launcher](2026-12-22-one-launcher.md) | Game select, ROM checks, mods, settings and defaults | 5 |
-| 9 [Four-player co-op design](2026-12-22-four-player-coop.md) | Roster, seats, netplay, P1–P4 labels, order of work | 5, 6 |
+| 5b [Build the one program](plan-05b-2026-12-22-build-one-program.md) | Implements this plan's design | 5 |
+| 6 [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | The three missing fixes in MM1 and MM3–MM6 | — |
+| 7 [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Plan 4's unknown cells, MM1 test item 4 | — |
+| 8 [One launcher](plan-08-2026-12-22-one-launcher.md) | Game select, ROM checks, mods, settings and defaults | 5 |
+| 9 [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Roster, seats, netplay, P1–P4 labels, order of work | 5, 6 |
 
 **Starting point (2026-12-22).** Plans 2, 2b, 3 and 4 are done:
 

@@ -3,7 +3,7 @@
 This patch holds MMMulti's changes to
 [MegaMan5NESRecomp](https://github.com/mstan/MegaMan5NESRecomp): a locally
 made cycle seed file, so MM5 runs fully compiled like the other five ports
-(plan `plans/2026-12-21-mm5-cycle-seeds.md`), and fixes from the first MM5
+(plan `plans/plan-02b-2026-12-21-mm5-cycle-seeds.md`), and fixes from the first MM5
 co-op playtest (2026-12-21). They are MMMulti's own changes and are not sent
 upstream.
 

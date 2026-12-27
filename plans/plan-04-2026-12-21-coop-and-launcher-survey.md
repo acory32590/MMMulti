@@ -3,7 +3,7 @@
 **Status:** Done, 2026-12-22; see "Outcome". (Approved 2026-12-22, round 2:
 updated after plans 2, 2b and 3 finished; see "Review, 2026-12-22".)
 
-Moved here from `plans/2026-12-15-upstream-survey.md`, task 6 (MM5 comparison
+Moved here from `plans/plan-01-2026-12-15-upstream-survey.md`, task 6 (MM5 comparison
 and launcher), widened from one MMC3 game to all six: each game's co-op code
 is separate work, so plan 5 needs all of them.
 
