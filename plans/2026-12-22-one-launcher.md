@@ -30,6 +30,10 @@ own defaults.
    (`widescreen/validate`, expects widescreen on by default), 8
    (`widescreen/validate_window`, save states across mod settings) and 11
    (`widescreen/validate_rendering`, needs Pillow).
+7. **Return to game select:** from a running game, the in-game menu goes back
+   to game select without restarting the program, and any game can be
+   started from there (developer, 2026-12-27). Today a game can only be
+   quit; the engine returns to the launcher only after an online match.
 
 Plan 5b already makes the launcher's title and picture follow the selected
 ROM.
@@ -54,11 +58,7 @@ ROM.
 
 ## Open questions
 
-1. **Returning to game select:** from a running game, through the in-game
-   menu, back to game select without restarting the program?
-   *Recommendation:* yes; the borrowed-window launcher makes it possible.
-   Today a game can only be quit; the engine returns to the launcher only
-   after an online match. The developer asked about this on 2026-12-24.
+1. **Returning to game select:** answered yes, 2026-12-27; now goal 7.
 2. **Pillow for MM1's item 11:** it needs the Python package Pillow, not
    installed (decided 2026-12-22 to leave it). *Options:* install it when
    this plan reaches item 11, or drop item 11 since widescreen is off by
@@ -76,6 +76,8 @@ All six.
 - Each game starts from game select and passes its port checks with the
   same results as plan 5b's program.
 - Settings and mods chosen for one game don't change another's.
+- Go from a game back to game select and into another game, and into the same
+  game again: each plays the same as from a fresh start.
 - A fresh install starts with logging on and widescreen off; a session log
   holds the fields listed in goal 4.
 

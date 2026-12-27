@@ -1,8 +1,7 @@
 # 2026-12-22 — Build the one program
 
-**Status:** Built and passing its automated tests, 2026-12-22; waiting for
-the developer's by-hand test. Plan 5b: turns plan 5's design into the real
-build.
+**Status:** Done, 2026-12-27: built, automated tests pass, tested by hand.
+Plan 5b: turns plan 5's design into the real build.
 
 Plan 5's prototype runs all six games in one executable, but it lives in
 `build/` and isn't committed. This plan builds the committed version, as
@@ -105,7 +104,10 @@ The combined program builds from this repository with the instructions in
 - `check_pins.py` now rebuilds the patched files and compares them, because
   two patches change some of the same files.
 
-**By-hand test (developer, 2026-12-24)**
+The port checks and the one-process test were rerun on the final build,
+2026-12-27: every result and frame hash the same.
+
+**By-hand test (developer, 2026-12-24 to 2026-12-27)**
 
 - Sound seemed fine in all six games.
 - The Mods screen switched to the right game with each ROM.
@@ -113,9 +115,7 @@ The combined program builds from this repository with the instructions in
   follow the selected ROM, and without one the title is "Mega Man (no ROM
   selected)". A hidden launcher run picked all six ROMs, a wrong file and no
   file; title and picture were right each time.
-
-**Left:** whether mod choices and save states survive closing and reopening
-the program (developer).
+- Mod choices and saves survive closing and reopening the program.
 
 **Known gap:** online play is untested, and the online lobby keeps the name
 of the game the launcher opened with, even after another ROM is picked
