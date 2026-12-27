@@ -3,7 +3,7 @@
 **Status:** Done, 2026-12-22. (Approved 2026-12-21; updated 2026-12-22 after
 a review of the sources, see "Review, 2026-12-22".)
 
-Moved here from `plans/2026-12-15-upstream-survey.md`: task 4 (disassembly
+Moved here from `plans/plan-01-2026-12-15-upstream-survey.md`: task 4 (disassembly
 ROM identity for the other five games) and task 5's open gap (RAM symbols).
 It can run alongside plan 4. Plan 5 depends on it.
 

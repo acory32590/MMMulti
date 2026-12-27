@@ -1,6 +1,6 @@
 # How a game joins the program. Each games/mmN/game.cmake calls mmmulti_game()
 # with that game's facts; mmmulti_add_program() then builds every game whose
-# ROM is present. Design: plans/2026-12-21-integration-design.md, "Design".
+# ROM is present. Design: plans/plan-05-2026-12-21-integration-design.md, "Design".
 
 # mmmulti_game(mmN
 #   TITLE <name> PORT <folder in ports/> ROM <file name> CRC32 <8 digits>

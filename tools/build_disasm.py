@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a Mega Man disassembly and compare it with our ROM dump.
 
-Plan 3 (plans/2026-12-21-disassemblies-and-symbols.md). Everything this
+Plan 3 (plans/plan-03-2026-12-21-disassemblies-and-symbols.md). Everything this
 writes is ROM-derived and stays in the disassembly's own build/ folder under
 disasm/, which git ignores.
 

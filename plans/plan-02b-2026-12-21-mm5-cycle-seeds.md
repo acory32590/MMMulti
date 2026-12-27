@@ -2,7 +2,7 @@
 
 **Status:** Done, 2026-12-21.
 
-Comes from `plans/2026-12-21-port-builds.md`, issue 4.
+Comes from `plans/plan-02-2026-12-21-port-builds.md`, issue 4.
 
 ## Background
 

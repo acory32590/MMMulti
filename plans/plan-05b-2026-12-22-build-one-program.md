@@ -5,7 +5,7 @@ Plan 5b: turns plan 5's design into the real build.
 
 Plan 5's prototype runs all six games in one executable, but it lives in
 `build/` and isn't committed. This plan builds the committed version, as
-designed in `plans/2026-12-21-integration-design.md`, "Design". It comes
+designed in `plans/plan-05-2026-12-21-integration-design.md`, "Design". It comes
 before plans 6 and 7 so their work is built and tested in one program:
 
 - **Plan 6** needs every game on the shared, patched engine. The combined
