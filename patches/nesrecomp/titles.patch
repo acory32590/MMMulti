@@ -1,0 +1,657 @@
+diff --git a/runner/cyc/cyc.cmake b/runner/cyc/cyc.cmake
+index a63eb2c..086aa7f 100644
+--- a/runner/cyc/cyc.cmake
++++ b/runner/cyc/cyc.cmake
+@@ -336,7 +336,7 @@ function(nesrecomp_cyc_stage_replay_package target game_id rom_crc32)
+         string(APPEND targets "[[target]]\ngame_id = \"${game_id}\"\nrom_crc32 = \"${crc}\"\n\n")
+     endforeach()
+     file(GENERATE
+-        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.developer.replay/1.0.0/manifest.toml"
++        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods${NESRECOMP_CYC_MODS_SUBDIR}/packages/nesrecomp.developer.replay/1.0.0/manifest.toml"
+         CONTENT "format_version = 1
+ id = \"nesrecomp.developer.replay\"
+ version = \"1.0.0\"
+@@ -373,7 +373,7 @@ function(nesrecomp_cyc_stage_interpolation_package target game_id rom_crc32)
+     file(READ "${NESRECOMP_CYC_DIR}/interpolation_manifest.toml.in" manifest)
+     string(REPLACE "@TARGETS@" "${targets}" manifest "${manifest}")
+     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NESRECOMP_CYC_DIR}/interpolation_manifest.toml.in")
+-    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.interpolation/1.0.0/manifest.toml" CONTENT "${manifest}")
++    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/mods${NESRECOMP_CYC_MODS_SUBDIR}/packages/nesrecomp.interpolation/1.0.0/manifest.toml" CONTENT "${manifest}")
+ endfunction()
+ 
+ function(nesrecomp_cyc_stage_widescreen_package target game_id rom_crc32 options_file)
+@@ -389,7 +389,7 @@ function(nesrecomp_cyc_stage_widescreen_package target game_id rom_crc32 options
+         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${options_file}")
+     endif()
+     file(GENERATE
+-        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.widescreen/1.0.0/manifest.toml"
++        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods${NESRECOMP_CYC_MODS_SUBDIR}/packages/nesrecomp.widescreen/1.0.0/manifest.toml"
+         CONTENT "format_version = 1
+ id = \"nesrecomp.widescreen\"
+ version = \"1.0.0\"
+@@ -444,7 +444,7 @@ function(nesrecomp_cyc_stage_chat_package target game_id rom_crc32)
+         string(APPEND targets "[[target]]\ngame_id = \"${game_id}\"\nrom_crc32 = \"${crc}\"\n\n")
+     endforeach()
+     file(GENERATE
+-        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.twitch-chat/1.0.0/manifest.toml"
++        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods${NESRECOMP_CYC_MODS_SUBDIR}/packages/nesrecomp.twitch-chat/1.0.0/manifest.toml"
+         CONTENT "format_version = 1
+ id = \"nesrecomp.twitch-chat\"
+ version = \"1.0.0\"
+diff --git a/runner/cyc/cyc_host.c b/runner/cyc/cyc_host.c
+index c5dcb56..fabcea2 100644
+--- a/runner/cyc/cyc_host.c
++++ b/runner/cyc/cyc_host.c
+@@ -189,6 +189,7 @@
+ #include "cyc_render.h"
+ #include "cyc_run.h"
+ #include "cyc_session.h"
++#include "cyc_titles.h"
+ #ifdef NESRECOMP_CYCLE_HDPACK_MODS
+ #include "cyc_hdpack.h"
+ #endif
+@@ -1139,6 +1140,7 @@ static int host_main(int argc, char **argv) {
+     cyc_ring_dump_at_exit_from_env();
+ #endif
+ #endif
++    cyc_title_startup(argc, argv);
+     for (int i = 1; i < argc; i++) {
+         if (!strcmp(argv[i], "--spam") && i + 2 < argc) {
+             spam_page = atoi(argv[++i]);
+@@ -2194,6 +2196,45 @@ session_restart:
+     return 0;
+ }
+ 
++#ifdef NESRECOMP_CYC_TITLES
++/* "ROM_A options --then ROM_B options": plays each game in turn in this one
++ * process. For tests (each game must play as it does alone). */
++static void host_reset_inputs(void) {
++    cyc_cheat_reset();
++    input_count = input_next = 0;
++    cheat_count = 0;
++    s_state_save_count = 0;
++    s_loaded_frame = -1;
++    memset(input_held, 0, sizeof input_held);
++    memset(input_logical, 0, sizeof input_logical);
++    memset(input_logical_set, 0, sizeof input_logical_set);
++    memset(input_game, 0, sizeof input_game);
++    memset(input_game_set, 0, sizeof input_game_set);
++    free(cyc_run_miss);
++    cyc_run_miss = NULL;
++}
++
++static int host_chain(int argc, char **argv) {
++    int result = 0;
++    for (int at = 0; at < argc && !result;) {
++        int end = at + 1;
++        while (end < argc && strcmp(argv[end], "--then")) ++end;
++        char *first = argv[at], *next = end < argc ? argv[end] : NULL;
++        argv[at] = argv[0];
++        if (end < argc) argv[end] = NULL;
++        result = host_main(end - at, argv + at);
++        argv[at] = first;
++        if (end < argc) {
++            argv[end] = next;
++            cyc_title_session_end();
++            host_reset_inputs();
++        }
++        at = end;
++    }
++    return result;
++}
++#endif
++
+ #ifndef CYC_ORACLE
+ int main(int argc, char **argv)
+ {
+@@ -2201,7 +2242,12 @@ int main(int argc, char **argv)
+     /* Capture even failures in argument parsing, settings or launcher setup. */
+     cyc_diagnostics_startup();
+ #endif
+-    int result = host_main(argc, argv);
++    int result;
++#ifdef NESRECOMP_CYC_TITLES
++    result = host_chain(argc, argv);
++#else
++    result = host_main(argc, argv);
++#endif
+     cyc_path_report_print(stdout, "exit");
+     cyc_diagnostics_exit(result);
+     return result;
+diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
+index 002ebb7..508b55e 100644
+--- a/runner/cyc/cyc_sdl.c
++++ b/runner/cyc/cyc_sdl.c
+@@ -58,6 +58,7 @@
+ #include "cyc_host.h"
+ #include "cyc_diagnostics.h"
+ #include "cyc_host_extras.h"
++#include "cyc_titles.h"
+ #include "cyc_hooks.h"
+ #include "cyc_input.h"
+ #include "cyc_mod.h"
+@@ -213,8 +214,17 @@ static void exe_path(char *out, size_t n, const char *name)
+ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk *saved_hle,
+                       const char **saved_bios)
+ {
+-    s_extras = cyc_session_extras();
+     if (!s_set_path[0]) snprintf(s_set_path, sizeof(s_set_path), "%s", cyc_settings_default_path());
++#ifdef NESRECOMP_CYC_TITLES
++    /* No ROM on the command line: the launcher opens as the last game played,
++     * else as the program's first. */
++#ifdef CYC_WITH_RECOMP_UI
++    char last[1100];
++    if ((!*rom_path || !**rom_path) && cyc_ui_cached_rom(s_set_path, last, sizeof last)) cyc_title_select_rom(last);
++#endif
++    if (!cyc_title_current()) cyc_title_select(0);
++#endif
++    s_extras = cyc_session_extras();
+     cyc_settings_default(&s_set);
+     if (s_extras) cyc_bindings_profile(&s_set.bind, s_extras->input_profile);
+     bool had_config = cyc_settings_load(&s_set, s_set_path, stderr, &GAME_KEYS);
+@@ -263,6 +273,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+         cyc_diagnostics_note("launcher handoff result=%d", r);
+         save_settings();
+         if (r != 0) return r;
++        if (cyc_title_select_rom(*rom_path)) s_extras = cyc_session_extras();
+         s_fds = looks_fds(*rom_path);
+     }
+ #else
+@@ -544,6 +555,11 @@ static void state_slot(char *out, size_t n)
+     if (base_path) { snprintf(dir, sizeof(dir), "%ssaves", base_path); SDL_free(base_path); }
+     else exe_path(dir, sizeof(dir), "saves");
+     make_dir(dir);
++    if (cyc_title_current()) {        /* one folder per game: ROM files may share a name */
++        size_t at = strlen(dir);
++        snprintf(dir + at, sizeof(dir) - at, "/%s", cyc_title_current()->name);
++        make_dir(dir);
++    }
+     snprintf(out, n, "%s/%s.%s", dir, stem, s_fds ? "state" : "cycstate");
+ }
+ 
+diff --git a/runner/cyc/cyc_session.c b/runner/cyc/cyc_session.c
+index fd0bef3..d0fad15 100644
+--- a/runner/cyc/cyc_session.c
++++ b/runner/cyc/cyc_session.c
+@@ -12,6 +12,8 @@
+ #include "hdpack_audio.h"
+ #endif
+ 
++#include "cyc_titles.h"
++#include <sys/stat.h>
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -70,6 +72,15 @@ bool cyc_session_take_option(int argc, char **argv, int *i, bool *bad)
+     return false;
+ }
+ 
++static bool s_options_prepared;
++
++void cyc_session_title_changed(void)
++{
++    s_extras_read = false;
++    s_taken_n = 0;
++    s_options_prepared = false;
++}
++
+ size_t cyc_session_taken_options(char *out, size_t cap)
+ {
+     size_t at = 0;
+@@ -96,19 +107,33 @@ void cyc_session_print_options(FILE *f)
+ /* ---- mods ---- */
+ 
+ static bool s_mods;
++static char s_mods_root[1100];          /* as given; a title's own folder is inside it */
+ uint32_t cyc_session_mods_revision;   /* bumped when the mod selection is (re)activated */
+ 
+ bool cyc_session_mods_init(const char *root, char *err, size_t err_len)
+ {
+ #if NESRECOMP_ENABLE_MODS
+     if (!root) return true;
+-    if (!nes_mod_runtime_initialize_c(root, CYC_MOD_GAME_ID, CYC_MOD_ROM_CRC32)) {
++    const char *game_id = CYC_MOD_GAME_ID, *rom_crc32 = CYC_MOD_ROM_CRC32;
++    char own[1200];
++    if (root != s_mods_root) snprintf(s_mods_root, sizeof s_mods_root, "%s", root);
++    if (!cyc_title_current()) cyc_title_select(0);
++    if (cyc_title_current()) {
++        char packages[1300];
++        struct stat st;
++        game_id = cyc_title_current()->game_id;
++        rom_crc32 = cyc_title_current()->rom_crc32;
++        snprintf(own, sizeof own, "%s/%s", s_mods_root, cyc_title_current()->name);
++        snprintf(packages, sizeof packages, "%s/packages", own);
++        if (stat(packages, &st) == 0) root = own;      /* else: one game's folder, used as it is */
++    }
++    if (!nes_mod_runtime_initialize_c(root, game_id, rom_crc32)) {
+         snprintf(err, err_len, "cannot read the mod catalog %s: %s", root, nes_mod_runtime_last_error_c());
+         return false;
+     }
+     s_mods = true;
+     cyc_diagnostics_sync();
+-    cyc_diagnostics_note("mod catalog ready game=%s target_crc32=%s", CYC_MOD_GAME_ID, CYC_MOD_ROM_CRC32);
++    cyc_diagnostics_note("mod catalog ready game=%s target_crc32=%s root=%s", game_id, rom_crc32, root);
+     return true;
+ #else
+     (void)err;
+@@ -118,6 +143,22 @@ bool cyc_session_mods_init(const char *root, char *err, size_t err_len)
+ #endif
+ }
+ 
++int cyc_title_rom_changed(const char *path)
++{
++#if NESRECOMP_ENABLE_MODS
++    /* Another game's ROM: its mods replace the ones on the Mods screen. */
++    const CycTitle *before = cyc_title_current();
++    if (cyc_title_select_rom(path) && cyc_title_current() != before && s_mods) {
++        char err[512];
++        if (!cyc_session_mods_init(s_mods_root, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 0; }
++    }
++    return nes_mod_runtime_retarget_c(path);
++#else
++    (void)path;
++    return 1;
++#endif
++}
++
+ bool cyc_session_mods_enabled(void) { return s_mods; }
+ 
+ const void *cyc_session_mods_provider(void)
+@@ -170,7 +211,6 @@ void cyc_session_mods_reapply(void)
+ 
+ /* ---- the run ---- */
+ 
+-static bool s_options_prepared;
+ bool cyc_session_prepare_options(void)
+ {
+     if (s_options_prepared) return true;
+diff --git a/runner/cyc/cyc_title_defer.h b/runner/cyc/cyc_title_defer.h
+new file mode 100644
+index 0000000..8c9954c
+--- /dev/null
++++ b/runner/cyc/cyc_title_defer.h
+@@ -0,0 +1,22 @@
++/* Force-included into each game's own sources in a titles build
++ * (cyc_titles.h): NES_MOD_CONSTRUCTOR bodies are kept with the title and run
++ * when it is selected, not before main. CYC_TITLE_NAME is the title's name. */
++#pragma once
++#include "mod_runtime.h"
++#ifdef __cplusplus
++extern "C"
++#endif
++void cyc_title_defer(const char *title, void (*fn)(void));
++#undef NES_MOD_CONSTRUCTOR
++#if defined(_MSC_VER)
++#define NES_MOD_CONSTRUCTOR(name)                                           \
++    static void __cdecl name(void);                                         \
++    static void __cdecl name##_defer(void) { cyc_title_defer(CYC_TITLE_NAME, name); } \
++    __pragma(comment(linker, "/include:" NES_MOD_LINKER_PREFIX               \
++                     #name "_constructor"))                                  \
++    __declspec(allocate(".CRT$XCU"))                                        \
++    void (__cdecl* name##_constructor)(void) = name##_defer;                \
++    static void __cdecl name(void)
++#else
++#error "titles builds support MSVC only so far"
++#endif
+diff --git a/runner/cyc/cyc_titles.c b/runner/cyc/cyc_titles.c
+new file mode 100644
+index 0000000..a01be0a
+--- /dev/null
++++ b/runner/cyc/cyc_titles.c
+@@ -0,0 +1,131 @@
++/* cyc_titles.c - several games in one program; see cyc_titles.h. */
++#include "cyc_titles.h"
++#include "cyc_recomp.h"
++#include "cyc_render.h"
++#include "cyc_session.h"
++#include "../include/mod_function_hooks.h"
++#include "../include/mod_runtime.h"
++#include "../include/mod_savestate.h"
++#include "../../common/nes_cart.h"
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define MAX_DEFERRED 128
++
++static struct { const char *title; void (*fn)(void); } s_deferred[MAX_DEFERRED];
++static int s_deferred_count;
++static int s_current = -1;
++static int s_base_hooks, s_base_saves, s_base_net;
++
++void cyc_title_defer(const char *title, void (*fn)(void)) {
++    if (s_deferred_count == MAX_DEFERRED) { fprintf(stderr, "[titles] too many constructors\n"); exit(2); }
++    s_deferred[s_deferred_count].title = title;
++    s_deferred[s_deferred_count++].fn = fn;
++}
++const CycTitle *cyc_title_current(void) { return s_current < 0 ? NULL : &cyc_titles[s_current]; }
++const CycHostExtras *cyc_host_extras(void) { return s_current < 0 ? NULL : cyc_titles[s_current].extras(); }
++
++void cyc_title_session_end(void) {
++    if (s_current < 0) return;
++    nes_mod_runtime_reset_plugins_c();
++    cyc_session_title_changed();
++}
++
++bool cyc_title_select(unsigned index) {
++    if (index >= cyc_title_count) return false;
++#ifdef CYC_MULTI_PROGRAM
++    if (index >= cyc_native_program_count) return false;
++#endif
++    if ((int)index == s_current) return true;
++    if (s_current < 0) {            /* only the engine has registered so far */
++        s_base_hooks = nes_mod_function_hooks_truncate(-1);
++        s_base_saves = nes_mod_savestate_truncate(-1);
++        s_base_net = nes_netplay_session_truncate(-1);
++        nes_mod_runtime_registry_mark_c();
++    } else {
++        cyc_title_session_end();        /* the old game's mods off, by its own reset callbacks */
++        nes_mod_disable_all_function_hooks();
++        nes_mod_function_hooks_truncate(s_base_hooks);
++        nes_mod_savestate_truncate(s_base_saves);
++        nes_netplay_session_truncate(s_base_net);
++        nes_mod_runtime_registry_restore_c();
++        cyc_widescreen_unregister();
++        cyc_render_set_compositor(NULL, NULL);
++        cyc_render_set_stock_compositing(false);
++    }
++    s_current = (int)index;
++#ifdef CYC_MULTI_PROGRAM
++    cyc_native_program = cyc_native_programs[index];
++#endif
++    cyc_session_title_changed();
++    int ran = 0;
++    for (int i = 0; i < s_deferred_count; ++i)
++        if (!strcmp(s_deferred[i].title, cyc_titles[index].name)) { s_deferred[i].fn(); ++ran; }
++    fprintf(stderr, "[titles] %s: %d constructors, %d function hooks, %d save-state hooks\n",
++            cyc_titles[index].name, ran, nes_mod_function_hook_count() - s_base_hooks,
++            nes_mod_savestate_hook_count() - s_base_saves);
++    return true;
++}
++
++bool cyc_title_select_rom(const char *path) {
++    if (!path || !*path) return false;
++    FILE *f = fopen(path, "rb");
++    if (!f) return false;
++    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
++    uint8_t *b = n > 16 && n < 16 * 1024 * 1024 ? (uint8_t *)malloc((size_t)n) : NULL;
++    bool ok = b && fread(b, 1, (size_t)n, f) == (size_t)n;
++    fclose(f);
++    char crc[9] = "";
++    if (ok) {
++        size_t skip = !memcmp(b, "NES\x1a", 4) ? 16 : 0;
++        snprintf(crc, sizeof crc, "%08x", (unsigned)nes_crc32(0, b + skip, (size_t)n - skip));
++    }
++    free(b);
++    for (unsigned i = 0; ok && i < cyc_title_count; ++i)
++        if (!strcmp(crc, cyc_titles[i].rom_crc32)) return cyc_title_select(i);
++    return false;
++}
++
++#ifndef CYC_TITLES_NO_ROM_NAME
++#define CYC_TITLES_NO_ROM_NAME "No game"
++#endif
++void cyc_title_card(const char *path, int selected, const char **name, const char **boxart) {
++    static char art[80];
++    if (path && cyc_title_select_rom(path)) {
++        snprintf(art, sizeof art, "assets/img/boxart-%s.tga", cyc_title_current()->name);
++        *name = cyc_native_display_name;
++        *boxart = art;
++        return;
++    }
++    *name = selected ? CYC_TITLES_NO_ROM_NAME " (ROM not recognized)" : CYC_TITLES_NO_ROM_NAME " (no ROM selected)";
++    *boxart = NULL;
++}
++
++/* The engine registers no function hooks before main, and names its save-state
++ * hooks "cyc.*" and its plugins "nesrecomp.*". Anything else here came from a
++ * game whose registration was not deferred: it would stay on in every title. */
++static void check_registrations(void) {
++    const char *what = NULL, *id = NULL;
++    if (nes_mod_function_hook_count() > 0) {
++        what = "function hook"; nes_mod_function_hook_at(0, &id, NULL, NULL, NULL);
++    }
++    for (int i = 0; !what && i < nes_mod_savestate_hook_count(); ++i)
++        if (strncmp(nes_mod_savestate_hook_id_at(i), "cyc.", 4)) {
++            what = "save-state hook"; id = nes_mod_savestate_hook_id_at(i);
++        }
++#if NESRECOMP_ENABLE_MODS
++    if (!what && (id = nes_mod_runtime_foreign_plugin_c("nesrecomp.")) != NULL) what = "plugin";
++#endif
++    if (!what) return;
++    fprintf(stderr, "[titles] %s '%s' was registered before a game was selected. "
++                    "Its game must register with NES_MOD_CONSTRUCTOR.\n", what, id ? id : "?");
++    exit(2);
++}
++
++void cyc_title_startup(int argc, char **argv) {
++    if (s_current < 0) check_registrations();
++    /* The first bare argument that is not an option's value. */
++    for (int i = 1; i < argc; ++i)
++        if (argv[i][0] != '-' && (i == 1 || argv[i - 1][0] != '-') && cyc_title_select_rom(argv[i])) return;
++}
+diff --git a/runner/cyc/cyc_titles.h b/runner/cyc/cyc_titles.h
+new file mode 100644
+index 0000000..5b9ae31
+--- /dev/null
++++ b/runner/cyc/cyc_titles.h
+@@ -0,0 +1,76 @@
++/* Titles: several different games in one program (MMMulti).
++ *
++ * project.cmake compiles each ROM image as its own program. A title adds what
++ * is particular to that game's hand-written code: its mod registrations, its
++ * cyc_host_extras, its mods and its save folder. Exactly one title is current,
++ * chosen by the ROM; only its registrations are in the engine's registries.
++ *
++ * Built only with -DNESRECOMP_CYC_TITLES=ON. Without it every call below is an
++ * inline no-op and the program behaves as a one-game program always has.
++ *
++ * Title i runs compiled program i: the primary image, then each
++ * nesrecomp_add_cycle_image in order. */
++#pragma once
++#include <stdbool.h>
++#include <stddef.h>
++#include "cyc_host_extras.h"
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef struct {
++    const char *name;        /* its mods are in <mods>/<name>/, its save states in saves/<name>/ */
++    const char *game_id;     /* mod packages' [[target]] game_id */
++    const char *rom_crc32;   /* the ROM after its iNES header, 8 lower-case digits */
++    const CycHostExtras *(*extras)(void);
++} CycTitle;
++
++#ifdef NESRECOMP_CYC_TITLES
++/* The host program defines these. */
++extern const CycTitle cyc_titles[];
++extern const unsigned cyc_title_count;
++
++/* From a game's static constructors (cyc_title_defer.h): run fn whenever this
++ * title is selected. */
++void cyc_title_defer(const char *title, void (*fn)(void));
++
++/* Before options are parsed: checks that no game registered on its own (exits
++ * with its name if one did), then selects the title of the ROM on the command
++ * line, if there is one. */
++void cyc_title_startup(int argc, char **argv);
++const CycTitle *cyc_title_current(void);
++bool cyc_title_select(unsigned index);
++bool cyc_title_select_rom(const char *path);   /* false: not one of ours */
++/* Between two games in one process: the current title's mods off, by its own
++ * reset callbacks, and its options forgotten. */
++void cyc_title_session_end(void);
++#else
++static inline void cyc_title_startup(int argc, char **argv) { (void)argc; (void)argv; }
++static inline const CycTitle *cyc_title_current(void) { return NULL; }
++static inline bool cyc_title_select(unsigned index) { (void)index; return false; }
++static inline bool cyc_title_select_rom(const char *path) { (void)path; return false; }
++#endif
++
++/* The launcher verified another ROM (cyc_session.c). */
++int  cyc_title_rom_changed(const char *path);
++/* What the launcher shows for it (cyc_ui_launcher.c's rom_card_cb): the title's
++ * name and assets/img/boxart-<title>.tga; with no known ROM,
++ * CYC_TITLES_NO_ROM_NAME and the program's own BOXART. */
++void cyc_title_card(const char *path, int selected, const char **name, const char **boxart);
++/* A new title: extras and options are read again (cyc_session.c). */
++void cyc_session_title_changed(void);
++
++/* What the registries hold, in the files that own them. truncate(-1) only
++ * reports the count. */
++int  nes_mod_function_hooks_truncate(int count);
++int  nes_mod_savestate_truncate(int count);
++int  nes_netplay_session_truncate(int count);
++void cyc_widescreen_unregister(void);
++void nes_mod_runtime_reset_plugins_c(void);
++void nes_mod_runtime_registry_mark_c(void);
++void nes_mod_runtime_registry_restore_c(void);
++/* The first activation plugin whose id does not start with prefix, or NULL. */
++const char *nes_mod_runtime_foreign_plugin_c(const char *prefix);
++#ifdef __cplusplus
++}
++#endif
+diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
+index d27a692..29503ff 100644
+--- a/runner/cyc/cyc_ui_launcher.c
++++ b/runner/cyc/cyc_ui_launcher.c
+@@ -9,6 +9,7 @@
+ #include "cyc_ui.h"
+ #include "cyc_settings.h"
+ #include "cyc_diagnostics.h"
++#include "cyc_titles.h"
+ #ifdef CYC_WITH_GLSL
+ #include "cyc_shader.h"
+ #endif
+@@ -324,7 +325,10 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+     /* The Mods screen (a game built with mods; recomp-ui's RECOMP_UI_ENABLE_MODS). */
+     gi.mods = (const RecompLauncherCModProvider *)cyc_diagnostics_provider(mods);
+ #if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
+-    gi.verified_rom_changed_cb = nes_mod_runtime_retarget_c;
++    gi.verified_rom_changed_cb = cyc_title_rom_changed;
++#endif
++#ifdef NESRECOMP_CYC_TITLES
++    gi.rom_card_cb = cyc_title_card;
+ #endif
+     gi.default_settings = &defaults;
+     gi.assist_binding_labels = shortcut_labels;
+diff --git a/runner/cyc/cyc_widescreen.c b/runner/cyc/cyc_widescreen.c
+index de18335..a55f51f 100644
+--- a/runner/cyc/cyc_widescreen.c
++++ b/runner/cyc/cyc_widescreen.c
+@@ -25,6 +25,8 @@ bool cyc_widescreen_register(const CycWidescreen *ws)
+     return true;
+ }
+ 
++void cyc_widescreen_unregister(void) { memset(&s_ws, 0, sizeof s_ws); }
++
+ int cyc_widescreen_mode(const char *aspect)
+ {
+     if (aspect && !strcmp(aspect, "16-9")) return NES_VIDEO_16_9;
+diff --git a/runner/cyc/project.cmake b/runner/cyc/project.cmake
+index 750dea4..d31cf70 100644
+--- a/runner/cyc/project.cmake
++++ b/runner/cyc/project.cmake
+@@ -172,10 +172,17 @@ function(nesrecomp_add_cycle_game target)
+             _nes_image_sources _nes_image_launcher _nes_image_crcs)
+         list(APPEND _nes_program_sources ${_nes_image_sources})
+         list(APPEND NESRECOMP_CYC_EXTRA_ROM_SHA256 ${_nes_image_launcher})
+-        list(APPEND _nes_mod_crcs ${_nes_image_crcs})
++        if(NOT NESRECOMP_CYC_TITLES)
++            # With titles, each game stages its own packages (cyc_titles.h).
++            list(APPEND _nes_mod_crcs ${_nes_image_crcs})
++        endif()
+         set_property(GLOBAL PROPERTY NESRECOMP_CYC_IMAGES "")
+     endif()
+     add_executable(${target} ${NESRECOMP_CYC_SOURCES} ${_nes_program_sources})
++    if(NESRECOMP_CYC_TITLES)
++        target_sources(${target} PRIVATE "${cyc_dir}/cyc_titles.c")
++        target_compile_definitions(${target} PRIVATE NESRECOMP_CYC_TITLES=1)
++    endif()
+     if(_nes_images)
+         target_compile_definitions(${target} PRIVATE CYC_MULTI_PROGRAM=1)
+     endif()
+diff --git a/runner/src/mod_function_hooks.c b/runner/src/mod_function_hooks.c
+index 187fee8..04b0dba 100644
+--- a/runner/src/mod_function_hooks.c
++++ b/runner/src/mod_function_hooks.c
+@@ -102,3 +102,9 @@ int nes_mod_function_hook_at(int index, const char **id, uint16_t *addr, int *en
+ int nes_mod_function_hooks_active(void) { return s_active; }
+ 
+ void nes_mod_function_hooks_set_listener(void (*listener)(void)) { s_listener = listener; }
++
++/* Titles (cyc_titles.h): drop every entry from count on; count < 0 only reports. */
++int nes_mod_function_hooks_truncate(int count) {
++    if (count >= 0 && count < s_count) { memset(&s_hooks[count], 0, sizeof s_hooks[0] * (size_t)(s_count - count)); s_count = count; }
++    return s_count;
++}
+diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
+index b0ba382..d37886f 100644
+--- a/runner/src/mod_runtime.cpp
++++ b/runner/src/mod_runtime.cpp
+@@ -4062,3 +4062,30 @@ nes_mod_runtime_launcher_provider_c(void) {
+     return nullptr;
+ #endif
+ }
++
++/* Titles (cyc_titles.h): the engine's own registrations, before any title's. */
++namespace {
++std::map<std::string, NESRecomp::RegisteredPlugin> mark_plugins;
++std::vector<NESModActivationCallback> mark_resets;
++std::map<std::string, std::string> mark_local_only;
++}
++extern "C" void nes_mod_runtime_reset_plugins_c(void) {
++    const auto callbacks = NESRecomp::reset_callbacks();
++    for (NESModActivationCallback callback : callbacks) if (callback) callback();
++}
++extern "C" void nes_mod_runtime_registry_mark_c(void) {
++    mark_plugins = NESRecomp::registered_plugins();
++    mark_resets = NESRecomp::reset_callbacks();
++    mark_local_only = NESRecomp::local_only_plugins();
++}
++extern "C" void nes_mod_runtime_registry_restore_c(void) {
++    NESRecomp::registered_plugins() = mark_plugins;
++    NESRecomp::reset_callbacks() = mark_resets;
++    NESRecomp::local_only_plugins() = mark_local_only;
++    NESRecomp::local_only_features.clear();
++}
++extern "C" const char* nes_mod_runtime_foreign_plugin_c(const char* prefix) {
++    for (const auto& plugin : NESRecomp::registered_plugins())
++        if (plugin.first.rfind(prefix, 0) != 0) return plugin.first.c_str();
++    return nullptr;
++}
+diff --git a/runner/src/mod_savestate.c b/runner/src/mod_savestate.c
+index ff6986f..4c6e288 100644
+--- a/runner/src/mod_savestate.c
++++ b/runner/src/mod_savestate.c
+@@ -89,3 +89,16 @@ int nes_mod_register_savestate_validator(const char *id, NESModSavestateValidate
+ NESModSavestateValidate nes_mod_savestate_hook_validate_at(int index) {
+     return index>=0 && index<s_count ? s_hooks[index].validate : NULL;
+ }
++
++/* Titles (cyc_titles.h): drop every entry from count on; count < 0 only reports. */
++int nes_mod_savestate_truncate(int count) {
++    if (count >= 0 && count < s_count) {
++        /* The engine registers "cyc.*" hooks on first use and never again: keep them. */
++        int kept = count;
++        for (int i = count; i < s_count; ++i)
++            if (!strncmp(s_hooks[i].id, "cyc.", 4)) { if (kept != i) s_hooks[kept] = s_hooks[i]; ++kept; }
++        memset(&s_hooks[kept], 0, sizeof s_hooks[0] * (size_t)(s_count - kept));
++        s_count = kept;
++    }
++    return s_count;
++}
+diff --git a/runner/src/rollback/nes_session_config.c b/runner/src/rollback/nes_session_config.c
+index e05a6ac..de81b0f 100644
+--- a/runner/src/rollback/nes_session_config.c
++++ b/runner/src/rollback/nes_session_config.c
+@@ -168,3 +168,8 @@ void nes_netplay_session_from_wire(const char *wire, char *out, int cap)
+     out[i] = 0;
+ }
+ 
++/* Titles (cyc_titles.h): drop every entry from count on; count < 0 only reports. */
++int nes_netplay_session_truncate(int count) {
++    if (count >= 0 && count < s_key_count) { memset(&s_keys[count], 0, sizeof s_keys[0] * (size_t)(s_key_count - count)); s_key_count = count; }
++    return s_key_count;
++}

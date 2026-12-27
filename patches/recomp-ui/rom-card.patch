@@ -1,0 +1,129 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index cde406a..c4bc076 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -18331,6 +18331,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+     g_boxart = launcher_texture_load(
+         asset(m->boxart_path && m->boxart_path[0] ? m->boxart_path
+                                                   : "assets/img/boxart.tga").c_str());
++    const char* card_name = nullptr;   // rom_card_cb: what the window title shows
++    std::string card_art = m->boxart_path ? m->boxart_path : "";
+     g_source_boxart_path.clear();
+     if (m->fixed_controller && m->fixed_controller->image_path && m->fixed_controller->image_path[0])
+         g_fixed_controller = launcher_texture_load(asset(m->fixed_controller->image_path).c_str());
+@@ -18567,6 +18569,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+             card_manager_ui::request_close(true);
+         }
+ 
++        /* Another ROM was selected: its game's name and box art. */
++        if (m->rom_card_cb && m->game_name != card_name) {
++            card_name = m->game_name;
++            if (!p->borrowed_window)
++                SDL_SetWindowTitle(p->window, (std::string(card_name ? card_name : "") + " - Launcher").c_str());
++        }
++        if (m->rom_card_cb && card_art != (m->boxart_path ? m->boxart_path : "")) {
++            card_art = m->boxart_path ? m->boxart_path : "";
++            launcher_texture_free(&g_boxart);
++            g_boxart = launcher_texture_load(
++                asset(card_art.empty() ? "assets/img/boxart.tga" : card_art.c_str()).c_str());
++        }
++
+         launcher_platform_refresh_metrics(p);
+         /* Also when a never-seen emoji was registered last frame: the atlas
+          * is static, so it is rebuilt once here, before NewFrame. */
+diff --git a/src/common/launcher_debug.c b/src/common/launcher_debug.c
+index 941b104..281e822 100644
+--- a/src/common/launcher_debug.c
++++ b/src/common/launcher_debug.c
+@@ -318,6 +318,8 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
+                                               feature.id, option, value + 1))
+                 fprintf(stderr, "Launcher script: mod option rejected: %s\n", option);
+         }
++    } else if (strncmp(c, "rom:", 4) == 0) {
++        launcher_model_set_rom(m, c + 4);
+     } else if (strncmp(c, "resource-import:", 16) == 0) {
+         char resource[RECOMP_LAUNCHER_MOD_ID_MAX];
+         const char* path = strchr(c + 16, ':');
+diff --git a/src/common/launcher_debug.h b/src/common/launcher_debug.h
+index a5485a5..06f0718 100644
+--- a/src/common/launcher_debug.h
++++ b/src/common/launcher_debug.h
+@@ -13,6 +13,7 @@
+ //   mod-option:ID:VALUE                    set the selected feature's option
+ //   resource-import:ID:PATH                import a selected feature resource
+ //   system-file:ID|PATH                    select a host system file, no OS dialog
++//   rom:PATH                              select a ROM, no OS dialog (empty: none)
+ //   wait-ready                            wait for an owned preparation job
+ //   play                                  press PLAY through its normal launch gate
+ //   import-save:PATH                      preview selected game's native save (legacy: import SRAM)
+diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
+index 65599cd..985c01b 100644
+--- a/src/common/launcher_model.c
++++ b/src/common/launcher_model.c
+@@ -785,6 +785,7 @@ void launcher_model_init(LauncherModel* m,
+         m->custom_content       = game->custom_content;
+         m->content_status.progress = -1;
+         launcher_model_custom_content_poll(m);
++        m->rom_card_cb          = game->rom_card_cb;
+         m->rom_patch_supported  = game->rom_patch_supported != 0;
+         m->rom_patch_note       = game->rom_patch_note;
+         m->rom_patch_cache_dir  = game->rom_patch_cache_dir;
+@@ -1586,6 +1587,10 @@ static bool lm_has_supported_revision(const LauncherModel* m) {
+  * digest, else the legacy fingerprint the game was built from. */
+ static void lm_rom_requirement(const LauncherModel* m, char* out, size_t cap) {
+     out[0] = '\0';
++    if (m->rom_card_cb) {   /* several games: not one ROM's digest */
++        snprintf(out, cap, "one of the ROMs it was built from");
++        return;
++    }
+     int listed = 0;
+     for (int i = 0; i < m->num_rom_revisions; ++i) {
+         const RecompLauncherCRomRevision* r = &m->rom_revisions[i];
+@@ -1694,6 +1699,7 @@ static void lm_identify_rom(LauncherModel* m, const uint8_t* buf, size_t n) {
+     char need[640];
+     lm_rom_requirement(m, need, sizeof(need));
+     const char* game = m->game_name && m->game_name[0] ? m->game_name : "This game";
++    if (m->rom_card_cb) game = "This program";   /* game_name is still the last ROM's */
+     if (hit) {
+         m->rom_verdict = LNG_ROM_WRONG;
+         snprintf(m->rom_detail, sizeof(m->rom_detail), "This is %s. %s needs %s.",
+@@ -1892,6 +1898,9 @@ static void lm_adopt_rom(LauncherModel* m, const char* path) {
+             m->verified_rom_changed_cb(NULL);
+         }
+     }
++    if (m->rom_card_cb)
++        m->rom_card_cb(launcher_model_rom_verified(m) ? m->rom_full : NULL, m->rom_present,
++                       &m->game_name, &m->boxart_path);
+     update_msu1_patch_available(m);
+     /* A host whose BIOS lookup sees the image answers again for this one. */
+     if (m->has_bios && m->bios_verify_for_rom_cb) launcher_model_refresh_bios_status(m);
+diff --git a/src/common/launcher_model.h b/src/common/launcher_model.h
+index dbda9c4..8df58d2 100644
+--- a/src/common/launcher_model.h
++++ b/src/common/launcher_model.h
+@@ -520,6 +520,8 @@ typedef struct {
+     const RecompLauncherCNetplayCallbacks* netplay;
+     const RecompLauncherCModProvider* mods;
+     int (*verified_rom_changed_cb)(const char* path);
++    void (*rom_card_cb)(const char* verified_path, int selected,
++                        const char** name, const char** boxart_path);
+     const RecompLauncherCCustomContentProvider* custom_content;
+     char      content_pending_type[RECOMP_LAUNCHER_CONTENT_ID_MAX];
+     char      content_pending_source[RECOMP_LAUNCHER_CONTENT_PATH_MAX];
+diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
+index 7315463..229a00c 100644
+--- a/src/recomp_launcher.h
++++ b/src/recomp_launcher.h
+@@ -3190,6 +3190,12 @@ typedef struct RecompLauncherCGameInfo {
+     /* PSX: the host implements pad_mode 4 (RECOMP_LAUNCHER_PAD_MODE_ANALOG_HOLD,
+      * a DualShock held in analog mode). 0 hides that Type. Appended. */
+     int has_analog_hold_mode;
++    /* MMMulti: one program with several games. Called after every ROM selection
++     * (and once at startup) with the verified path or NULL, and whether a file
++     * is selected at all. Sets the game name and box art path to show; both are
++     * borrowed for the life of the launcher. NULL keeps the fixed ones. */
++    void (*rom_card_cb)(const char* verified_path, int selected,
++                        const char** name, const char** boxart_path);
+ } RecompLauncherCGameInfo;
+ #define RECOMP_LAUNCHER_HAS_SELECTION_PREPARATION 1
+ #define RECOMP_LAUNCHER_HAS_SYSTEM_MEDIA_KEY_OPTIONS 1

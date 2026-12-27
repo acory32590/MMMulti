@@ -1,0 +1,22 @@
+diff --git a/mm3_widescreen.c b/mm3_widescreen.c
+index 9763e9b..f74884d 100644
+--- a/mm3_widescreen.c
++++ b/mm3_widescreen.c
+@@ -637,16 +637,7 @@ static int panels_set(const uint8_t *in,int size)
+     return 1;
+ }
+ 
+-#if defined(_MSC_VER)
+-#pragma section(".CRT$XCU", read)
+-static void __cdecl register_hooks(void);
+-__declspec(allocate(".CRT$XCU")) void (__cdecl *mm3_ws_register_hooks)(void) = register_hooks;
+-#pragma comment(linker, "/include:mm3_ws_register_hooks")
+-static void __cdecl register_hooks(void)
+-#else
+-static void register_hooks(void) __attribute__((constructor));
+-static void register_hooks(void)
+-#endif
++NES_MOD_CONSTRUCTOR(register_mm3_widescreen_hooks)
+ {
+     /* Before the host validates hook sites (cyc_session_start). */
+     if (!nes_mod_register_function_entry_plugin(HOOK_SPAWN, 0x9C11, spawn_edges) ||

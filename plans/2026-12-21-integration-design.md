@@ -1,7 +1,6 @@
 # 2026-12-21 — One program: six games in one executable
 
-**Status:** Design written, waiting for review; see "Design" at the end. It
-is built in plan 5b (`plans/2026-12-22-build-one-program.md`). The local prototype runs all six games in one
+**Status:** Done, 2026-12-22; see "Design" at the end. It is built in plan 5b (`plans/2026-12-22-build-one-program.md`). The local prototype runs all six games in one
 executable ("Prototype findings, 2026-12-22").
 
 Moved here from `plans/2026-12-15-upstream-survey.md`, task 10. Approach A is

@@ -5,6 +5,7 @@
 /MegaManXSNESRecomp/
 /coop-anything/
 /nesrecomp/
+/recomp-ui/
 
 # ROM files anywhere in the tree
 *.nes
@@ -23,6 +24,9 @@
 # Upstream ports and disassemblies cloned for the survey (their own repos)
 /ports/
 /disasm/
+
+# The launcher's picture: third-party art, kept local (docs/building.md)
+/art/
 
 # Local playtest screenshots and bug notes
 /bugs/
