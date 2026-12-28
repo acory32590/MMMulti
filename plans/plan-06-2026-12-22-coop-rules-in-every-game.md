@@ -1,7 +1,7 @@
 # 2026-12-22 — Co-op rules in every game
 
 **Status:** In progress. Reviewed and questions answered 2026-12-27; goal 3
-done 2026-12-27. Goals 1 and 2: MM1 and MM5 done, MM4 next. Goal 5: done with
+done 2026-12-27. Goals 1 and 2: MM1, MM5 and MM4 done, MM6 next. Goal 5: done with
 MM5. Split from plan 5 (goal 6).
 
 DESIGN.md's co-op rules (section "Co-op rules") were decided in the MM2
@@ -32,6 +32,8 @@ Add to MM1, MM3, MM4, MM5 and MM6:
    scrolls along (developer, 2026-12-27). MM3, MM4 and MM6 already do this.
    MM1 kept the partner's old picture until the scroll ended; MM5 beamed the
    partner out and back in. Fixed in each game's options PR.
+   Each player also keeps their own held charge; MM4 gave the partner the
+   leader's. Check this in MM6 and MM3 too.
 
 ## Non-goals
 

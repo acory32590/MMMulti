@@ -1,3 +1,16 @@
+diff --git a/README.md b/README.md
+index 24b22e5..f8e6f95 100644
+--- a/README.md
++++ b/README.md
+@@ -146,7 +146,7 @@ An individual death keeps the partner in control without spending a life. Both t
+ 
+ After Game Over, the password/continue screen uses its centered native PPU picture in solo and co-op. It does not inherit gameplay terrain or the previous camera. Continue and stage selection reinitialize both co-op players at full health with Buster and their own remaining ammo. Original boss rewards and stage-entry refills apply to both players.
+ 
+-When the survivor reaches a new native checkpoint, a fallen partner returns at full health with Buster selected and their remaining ammo intact. Recovery waits for checked standing room and uses the native entry beam. It spends no life and preserves the survivor's health. A player who deliberately withdrew continues to use Select to return.
++When the survivor reaches a new native checkpoint, a fallen partner returns at full health with Buster selected and their remaining ammo intact. Recovery waits for checked standing room and uses the native entry beam. It spends no life and preserves the survivor's health. A player who deliberately withdrew continues to use Select to return. `--coop-checkpoint-respawn on|off` and `--coop-no-fast-forward on|off` match the Co-op package options of the same names, both on by default.
+ 
+ ```text
+ python tools/qa_coop_checkpoint.py --exe build/Release/MegaMan4Recomp.exe --rom "/path/to/Mega Man 4 (USA).nes" --out qa/checkpoint
 diff --git a/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
 index 5b87b47..4202a1d 100644
 --- a/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
@@ -11,7 +24,7 @@ index 5b87b47..4202a1d 100644
  experimental = true
  
 diff --git a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
-index 687555e..94d5cd9 100644
+index 687555e..cf33a6a 100644
 --- a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
 @@ -16,6 +16,7 @@ rom_crc32 = "2bc67aa8"
@@ -22,6 +35,29 @@ index 687555e..94d5cd9 100644
  description = "Two simultaneous players. Hold Select to withdraw; release and press again to rejoin on safe ground. Assign controllers or keyboard in Controls."
  default_enabled = false
  experimental = true
+@@ -70,6 +71,22 @@ label = "Mega Man"
+ value = "protoman"
+ label = "Proto Man"
+ 
++[[option]]
++feature = "coop"
++id = "checkpoint-respawn"
++label = "Respawn at checkpoints"
++description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
++type = "boolean"
++default = true
++
++[[option]]
++feature = "coop"
++id = "disable-fast-forward"
++label = "Disable fast forward"
++description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
++type = "boolean"
++default = true
++
+ [[option]]
+ feature = "coop"
+ id = "online-input"
 diff --git a/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml
 index 0368630..4d7e6e9 100644
 --- a/mods/preloaded/packages/mega-man-4-usa.enhancement.slowdown/1.0.0/manifest.toml
@@ -46,3 +82,301 @@ index fa8c919..6c4c4f0 100644
  default_enabled = true
  
  [[plugin]]
+diff --git a/src/mm4_coop.c b/src/mm4_coop.c
+index 83a4b27..4a984b0 100644
+--- a/src/mm4_coop.c
++++ b/src/mm4_coop.c
+@@ -50,6 +50,8 @@ static Effects E={{0},0,{0},-1};
+ static uint16_t s_addr[PERSONAL_CAP],s_index[2048];
+ static int s_count;
+ static int s_wait_both;
++static int s_checkpoint_respawn=1; /* MMMulti: dead players rejoin when a survivor reaches a checkpoint */
++static int s_no_fast_forward=1;    /* MMMulti: neither player can fast-forward during co-op */
+ static void finish_wait(void);
+ static void source_hooks(void);
+ static void effect_hooks(void);
+@@ -77,6 +79,10 @@ int mm4_coop_character_at(int seat) {return s_on && seat>=0 && seat<2?(s_roster^
+ int mm4_coop_live(int seat) {return s_on && C.initialized && seat>=0 && seat<2 && !C.player[seat].dead && !((C.withdrawn|C.waiting)&(1u<<seat));}
+ int mm4_coop_wait_both(void) {return s_wait_both;}
+ void mm4_coop_wait_set(int both) {s_wait_both=both!=0;if(!s_wait_both)finish_wait();}
++int mm4_coop_checkpoint_respawn(void) {return s_checkpoint_respawn;}
++void mm4_coop_checkpoint_respawn_set(int enabled) {s_checkpoint_respawn=enabled!=0;}
++void mm4_coop_no_fast_forward_set(int enabled) {s_no_fast_forward=enabled!=0;}
++int mm4_coop_fast_forward_allowed(void) {return !(s_on && s_no_fast_forward);}
+ int mm4_coop_view_mode(void) {return s_on?s_view:0;}
+ int mm4_coop_independent(void) {return s_on && s_view!=0;}
+ int mm4_coop_native_scene(void) {return C.source_pending || C.scene_active || R(0x30)>=8;}
+@@ -192,7 +198,9 @@ static void warp_follow(void) {
+     /* Only the native body/transition fields follow. Personal HP, equipment,
+      * ammo, palette and weapon graphics retain their original owners. */
+     for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
+-    for(int a=0x30;a<=0x3F;a++)if(a!=0x3C)set_personal(p,a,R(a));
++    /* MMMulti: the buster charge ($35) and its release flash ($36) stay
++     * personal; copying them gave the partner the leader's charge. */
++    for(int a=0x30;a<=0x3F;a++)if(a!=0x35 && a!=0x36 && a!=0x3C)set_personal(p,a,R(a));
+     int x=(R(0x348)<<8)|R(0x330),local=x-((R(0xF9)<<8)|R(0xFC));
+     x+=local<48?16:-16;if(x<0)x=0;
+     set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
+@@ -419,7 +427,7 @@ static void checkpoint_recovery(void) {
+     if(checkpoint!=C.checkpoint){
+         /* Observe the original C7B2 checkpoint result. The survivor must
+          * actually reach it; positioning never supplies a recovery flag. */
+-        if(checkpoint>C.checkpoint)for(int seat=0;seat<2;seat++)
++        if(checkpoint>C.checkpoint && s_checkpoint_respawn)for(int seat=0;seat<2;seat++)
+             if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
+         C.checkpoint=(uint8_t)checkpoint;
+     }
+@@ -633,7 +641,9 @@ static void scene_follow(void) {
+      * clock, including intermediate vertical/door animation frames. */
+     C.current=C.anchor;capture(&C.player[C.anchor]);
+     for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
+-    for(int a=0x30;a<=0x3F;a++)if(a!=0x3C)set_personal(p,a,R(a));
++    /* MMMulti: the buster charge ($35) and its release flash ($36) stay
++     * personal; copying them gave the partner the leader's charge. */
++    for(int a=0x30;a<=0x3F;a++)if(a!=0x35 && a!=0x36 && a!=0x3C)set_personal(p,a,R(a));
+     int x=(R(0x348)<<8)|R(0x330);if(C.scene_active==1)x-=16;if(x<0)x=0;
+     set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
+     set_personal(p,0x3C,60);set_personal(p,0x5B8,60);
+diff --git a/src/mm4_coop.h b/src/mm4_coop.h
+index bd58f9b..0486a0e 100644
+--- a/src/mm4_coop.h
++++ b/src/mm4_coop.h
+@@ -33,6 +33,10 @@ void mm4_coop_set(int enabled,int roster);
+ void mm4_coop_power(void);
+ void mm4_coop_wait_set(int both);
+ int mm4_coop_wait_both(void);
++int mm4_coop_checkpoint_respawn(void);
++void mm4_coop_checkpoint_respawn_set(int enabled);
++void mm4_coop_no_fast_forward_set(int enabled);
++int mm4_coop_fast_forward_allowed(void);
+ void mm4_coop_input(uint8_t buttons[2]);
+ void mm4_coop_end(void);
+ void mm4_coop_build(void);
+diff --git a/src/mm4_host.c b/src/mm4_host.c
+index 4b3c63a..c469ed7 100644
+--- a/src/mm4_host.c
++++ b/src/mm4_host.c
+@@ -71,13 +71,13 @@ static void timing(unsigned lines) {
+ }
+ static void loaded(void *ctx) {(void)ctx;timing(s_extra_lines);}
+ Mm4Settings mm4_host_settings(void) {
+-    Mm4Settings c={s_coop,mm4_coop_independent(),s_roster,mm4_proto_enabled(),s_proto_mode,s_proto_start,s_on,s_wide,mm4_no_flicker_enabled(),(int)s_extra_lines,mm4_coop_wait_both()};return c;
++    Mm4Settings c={s_coop,mm4_coop_independent(),s_roster,mm4_proto_enabled(),s_proto_mode,s_proto_start,s_on,s_wide,mm4_no_flicker_enabled(),(int)s_extra_lines,mm4_coop_wait_both(),mm4_coop_checkpoint_respawn()};return c;
+ }
+ int mm4_host_apply_settings(Mm4Settings c,int local_seat) {
+     s_coop=c.coop;s_roster=c.roster;s_proto_on=c.proto;s_proto_mode=c.mode;s_proto_start=c.start;s_wide=c.wide;
+     if(!mm4_proto_set(c.proto,c.mode,c.start))return 0;
+     enabled(c.weapons);mm4_wide_set(c.wide,"fit");mm4_no_flicker_set(c.flicker);timing((unsigned)c.lines);
+-    int view=s_preferred_view;mm4_coop_set(c.coop,c.roster);mm4_coop_wait_set(c.wait);
++    int view=s_preferred_view;mm4_coop_set(c.coop,c.roster);mm4_coop_wait_set(c.wait);mm4_coop_checkpoint_respawn_set(c.respawn);
+     mm4_host_view_set(c.independent?(view?view:(local_seat==1?3:2)):0);return 1;
+ }
+ static void activate_slowdown(void) {if(!mm4_net_locked())timing(262);}
+@@ -233,6 +233,12 @@ static bool option(void *ctx,const char *name,const char *value) {
+         if(strcmp(value,"both") && strcmp(value,"either"))return false;
+         mm4_coop_wait_set(!strcmp(value,"both"));return true;
+     }
++    if(!strcmp(name,"--coop-checkpoint-respawn") || !strcmp(name,"--coop-no-fast-forward")) {
++        if(strcmp(value,"on") && strcmp(value,"off"))return false;
++        if(!strcmp(name,"--coop-no-fast-forward"))mm4_coop_no_fast_forward_set(!strcmp(value,"on"));
++        else mm4_coop_checkpoint_respawn_set(!strcmp(value,"on"));
++        return true;
++    }
+     if(!strcmp(name,"--mm4-coop-poke"))return mm4_coop_test_poke(value)!=0;
+     if(!strcmp(name,"--mm4-qa-entry")) {
+         unsigned v[6];char tail;
+@@ -302,7 +308,7 @@ static void reset(void) {
+     /* Activation follows this reset synchronously. Retain live co-op and
+      * waiting bodies when the committed selection still includes co-op. */
+     if(!nes_mod_feature_selected("mega-man-4-usa.coop","coop")) {
+-        mm4_coop_wait_set(0);s_coop=0;mm4_coop_set(0,s_roster);
++        mm4_coop_wait_set(0);mm4_coop_checkpoint_respawn_set(1);mm4_coop_no_fast_forward_set(1);s_coop=0;mm4_coop_set(0,s_roster);
+     }
+     timing(0);enabled(0);s_proto_on=0;mm4_proto_set(0,s_proto_mode,s_proto_start);
+     s_wide=0;mm4_wide_set(0,s_aspect);mm4_no_flicker_set(0);
+@@ -330,6 +336,10 @@ static void activate_coop(void) {
+     nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
+     activate_proto();s_coop=1;s_roster=!strcmp(roster,"protoman");mm4_coop_set(1,s_roster);
+     char wait[16]="either";nes_mod_option_value(package,"coop","wait-for-both",wait,sizeof wait);mm4_coop_wait_set(!strcmp(wait,"both"));
++    char respawn[16]="true",no_ff[16]="true";
++    nes_mod_option_value(package,"coop","checkpoint-respawn",respawn,sizeof respawn);
++    nes_mod_option_value(package,"coop","disable-fast-forward",no_ff,sizeof no_ff);
++    mm4_coop_checkpoint_respawn_set(!strcmp(respawn,"true"));mm4_coop_no_fast_forward_set(!strcmp(no_ff,"true"));
+     mm4_host_view_set(!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0);
+ }
+ static void tcp_state(int id,const char *line) {
+@@ -384,6 +394,7 @@ NES_MOD_CONSTRUCTOR(register_mm4_controls) {
+     nes_mod_register_activation_plugin("mega-man-4-usa.slowdown",activate_slowdown);
+     nes_mod_register_activation_plugin("mega-man-4-usa.noflicker",activate_noflicker);
+ }
++static bool fast_forward_allowed(void *ctx) {(void)ctx;return mm4_coop_fast_forward_allowed()!=0;}
+ const CycHostExtras *cyc_host_extras(void) {
+     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)"},
+         .game_pad={"leftshoulder","rightshoulder"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL}};
+@@ -392,6 +403,8 @@ const CycHostExtras *cyc_host_extras(void) {
+         {"--weapon-cycle",true,"on|off: cycle acquired weapons and helpers with L/R"},
+         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
+         {"--coop-wait",true,"either|both: native exit admission policy"},
++        {"--coop-checkpoint-respawn",true,"on|off: dead players rejoin at the next checkpoint (default on)"},
++        {"--coop-no-fast-forward",true,"on|off: ignore Fast-forward for both players during co-op (default on)"},
+         {"--mm4-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"},
+         {"--mm4-qa-entry",true,"stage,page,room,art,palette,checkpoint: one-time native QA entry"},
+         {"--mm4-controls-log",true,"FILE: per-frame control state for QA"},
+@@ -403,7 +416,7 @@ const CycHostExtras *cyc_host_extras(void) {
+         {"--world-audit",true,"FILE: compare decoded terrain to the native viewport"},
+         {"--coop",true,"on|off: development native personal co-op"},
+         {"--coop-roster",true,"megaman-protoman|protoman-megaman: player order"}};
+-    static const CycHostExtras extras={.power_on=power,.state_loaded=loaded,.frame_end=frame_end,.input=input,.option=option,.tcp_setup=tcp,
++    static const CycHostExtras extras={.power_on=power,.state_loaded=loaded,.frame_end=frame_end,.input=input,.option=option,.tcp_setup=tcp,.fast_forward_allowed=fast_forward_allowed,
+         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
+ #ifdef CYC_WITH_RECOMP_UI
+         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,
+diff --git a/src/mm4_net.c b/src/mm4_net.c
+index 9c1fc88..8c755ee 100644
+--- a/src/mm4_net.c
++++ b/src/mm4_net.c
+@@ -13,13 +13,15 @@ static int s_sealed,s_applying,s_width=256;
+ static unsigned s_cli;
+ enum {CLI_COOP=1u<<0,CLI_VIEW=1u<<1,CLI_ROSTER=1u<<2,CLI_PROTO=1u<<3,
+       CLI_MODE=1u<<4,CLI_START=1u<<5,CLI_WEAPONS=1u<<6,CLI_WIDE=1u<<7,
+-      CLI_LINES=1u<<8,CLI_QA=1u<<9,CLI_FLICKER=1u<<10,CLI_WAIT=1u<<11};
++      CLI_LINES=1u<<8,CLI_QA=1u<<9,CLI_FLICKER=1u<<10,CLI_WAIT=1u<<11,
++      CLI_RESPAWN=1u<<12};
+ int mm4_net_locked(void) {return s_sealed && !s_applying;}
+ int mm4_net_simulation_width(int local) {return s_sealed?s_width:local;}
+ void mm4_net_note_option(const char *name) {
+     if(!strcmp(name,"--coop"))s_cli|=CLI_COOP;
+     if(!strcmp(name,"--coop-view"))s_cli|=CLI_VIEW;
+     if(!strcmp(name,"--coop-wait"))s_cli|=CLI_WAIT;
++    if(!strcmp(name,"--coop-checkpoint-respawn"))s_cli|=CLI_RESPAWN;
+     if(!strcmp(name,"--coop-roster"))s_cli|=CLI_ROSTER;
+     if(!strcmp(name,"--protoman"))s_cli|=CLI_PROTO;
+     if(!strcmp(name,"--proto-mode"))s_cli|=CLI_MODE;
+@@ -51,6 +53,7 @@ static Mm4Settings offer(void) {
+     c.independent=(s_cli&CLI_VIEW)?mm4_host_view_preference()!=0:!option_is(coop,"coop","coop-view","shared","shared");
+     if(!(s_cli&CLI_ROSTER))c.roster=option_is(coop,"coop","player-one","protoman","megaman");
+     if(!(s_cli&CLI_WAIT))c.wait=option_is(coop,"coop","wait-for-both","both","either");
++    if(!(s_cli&CLI_RESPAWN))c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");
+     if(!(s_cli&CLI_PROTO))c.proto=selected(proto,"protoman");
+     c.proto=c.proto || c.coop; /* co-op includes the character implementation */
+     if(!(s_cli&CLI_MODE))c.mode=option_is(proto,"protoman","mode","protoman","protoman");
+@@ -62,14 +65,14 @@ static Mm4Settings offer(void) {
+     return c;
+ }
+ static int describe(Mm4Settings c,char *out,int cap) {
+-    return snprintf(out,cap,"3:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.mode,c.start,c.weapons,c.wide,c.flicker,c.lines,c.wait);
++    return snprintf(out,cap,"4:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.mode,c.start,c.weapons,c.wide,c.flicker,c.lines,c.wait,c.respawn);
+ }
+ static int settings_get(char *out,int cap) {return describe(mm4_host_settings(),out,cap);}
+ static int settings_offer(char *out,int cap) {s_offer=offer();return describe(s_offer,out,cap);}
+ static int settings_apply(const char *value) {
+     Mm4Settings c;int version,n=0;
+     if((s_cli&CLI_QA))return 0;
+-    if(sscanf(value,"%1d:%1d:%1d:%1d:%1d:%1d:%1d:%1d:%1d:%1d:%3d:%1d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.mode,&c.start,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait,&n)!=12 || value[n] || version!=3 || c.wait<0 || c.wait>1)return 0;
++    if(sscanf(value,"%1d:%1d:%1d:%1d:%1d:%1d:%1d:%1d:%1d:%1d:%3d:%1d:%1d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.mode,&c.start,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait,&c.respawn,&n)!=13 || value[n] || version!=4 || c.wait<0 || c.wait>1 || c.respawn<0 || c.respawn>1)return 0;
+     if(c.coop!=1 || c.proto!=1 || c.independent<0 || c.independent>1 || c.roster<0 || c.roster>1 || c.mode<0 || c.mode>1 ||
+         c.start<0 || c.start>1 || c.weapons<0 || c.weapons>1 || c.wide<0 || c.wide>1 || c.flicker<0 || c.flicker>1 || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
+     /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
+@@ -121,5 +124,8 @@ NES_MOD_CONSTRUCTOR(register_mm4_net) {
+     nes_runner_register_session_keys();
+     nes_netplay_session_register("timing",timing_get,timing_apply,NULL);nes_netplay_session_set_offer("timing",timing_offer);
+     nes_netplay_session_register("vw",width_get,width_apply,NULL);nes_netplay_session_set_offer("vw",width_offer);
++    /* MMMulti: v0.3.0 lost this key, so the host's co-op settings were never
++     * applied or locked. The other ports still register theirs. */
++    nes_netplay_session_register("mm4",settings_get,settings_apply,settings_restore);nes_netplay_session_set_offer("mm4",settings_offer);
+ }
+ #endif
+diff --git a/src/mm4_net.h b/src/mm4_net.h
+index 1e5802d..55cdc12 100644
+--- a/src/mm4_net.h
++++ b/src/mm4_net.h
+@@ -1,6 +1,6 @@
+ #pragma once
+ #include <stdint.h>
+-typedef struct {int coop,independent,roster,proto,mode,start,weapons,wide,flicker,lines,wait;} Mm4Settings;
++typedef struct {int coop,independent,roster,proto,mode,start,weapons,wide,flicker,lines,wait,respawn;} Mm4Settings;
+ int mm4_net_locked(void);
+ int mm4_host_view_preference(void);
+ void mm4_host_view_set(int mode);
+diff --git a/tests/coop/options.py b/tests/coop/options.py
+new file mode 100644
+index 0000000..5b85b76
+--- /dev/null
++++ b/tests/coop/options.py
+@@ -0,0 +1,76 @@
++"""Co-op respawn option and held charges through room changes.
++
++Respawn: the actual pit death and checkpoint corridor from
++tools/qa_coop_checkpoint.py, with "Respawn at checkpoints" on and off.
++Charges: both players hold B into a ladder exit and a boss door, each player
++leading. Both must keep the charge, fire nothing on the way, and fire a
++charged shot when they let go. Only positions and health are set up; no death,
++checkpoint, charge or shot result is written.
++"""
++import argparse,json,os,pathlib,subprocess,sys
++from concurrent.futures import ThreadPoolExecutor
++PORT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(PORT/'tools'))
++import qa_route
++from qa_coop_targets import personal
++BOSS=qa_route.expand(PORT/'tests/routes/coop-boss.route')[1]
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
++    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
++    def run(name,lines,flags,frames,saves):
++        d=a.out/name;d.mkdir(parents=True,exist_ok=True)
++        (d/'input.txt').write_text('\n'.join(sorted(lines,key=lambda s:int(s.split()[0])))+'\n')
++        cmd=[str(a.exe),str(a.rom),'--no-save','--config',str(d/'config.ini'),'--frames',str(frames),'--input',str(d/'input.txt'),
++            '--coop','on','--protoman','on','--no-flicker','on','--mm4-controls-log',str(d/'frames.jsonl'),*flags]
++        for f in saves:cmd+=['--save-state',f'{f}:{d}/{f}.cycstate']
++        with (d/'run.log').open('w') as log:
++            subprocess.run(cmd,cwd=a.exe.parent,env=env,check=True,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
++        return d,{r['frame']:r for r in map(json.loads,(d/'frames.jsonl').read_text().splitlines())}
++    def poke(frame,seat,values):
++        return [x for k,v in values.items() for x in ('--mm4-coop-poke',f'{frame}:{seat}:{k:X}:{v:X}')]
++    def respawn(job):
++        leader,on=job;name=f'respawn-{"on" if on else "off"}-{leader+1}';pad='2:' if leader else ''
++        lines=[x for x in BOSS if int(x.split()[0])<2400 and '001F' not in x]+['2390 POKE 002E 02',f'2600 {pad}RIGHT+DOWN+A',f'2640 {pad}RIGHT',f'2930 {pad}-','3000 HOLD 0305-0317 00']
++        flags=['--mm4-qa-entry','0,10,3,0,0,0','--coop-view','split','--coop-checkpoint-respawn','on' if on else 'off']
++        for s in (0,1):
++            live=s==leader;flags+=poke(2390,s,{0x330:160 if live else 32,0x378:116 if live else 250,0x390:0,0x30:0 if live else 1,0x3D8:0,0x3F0:0 if live else 0xFC,0x3C:60})
++        _,rows=run(name,lines,flags,3260,[]);last=rows[3259]['coop']
++        died=rows[2599]['coop']['dead'][leader^1]>0
++        res=dict(died=died,dead=last['dead'],lives=last['lives'],failed=last['failed'])
++        return name,died and last['dead'][leader]==0 and bool(last['dead'][leader^1])==(not on) and not last['failed'],res
++    def charge(job):
++        link,leader,who,wait=job;up=link=='ladder'
++        name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '');me,peer=('2:','') if leader else ('','2:')
++        hold_me=who!='partner';hold_peer=who!='leader';mine='+B' if hold_me else '';theirs='+B' if hold_peer else ''
++        lines=[x for x in BOSS if '003C' not in x and int(x.split()[0])<2400 and not(up and '001F' in x)]
++        go='UP' if up else 'RIGHT';start=2520;end=start+(190 if up else 606 if wait else 566);stop=start+(110 if up else 300)
++        key=lambda pad,b,f:f'{f} {pad}'+('B' if b else '-')
++        lines+=[key(me,hold_me,2400),key(peer,hold_peer,2400),f'{start} {me}{go}{mine}',key(me,hold_me,stop),f'{end} -',f'{end} 2:-']
++        if wait:lines+=[f'{start+(2 if up else 40)} {peer}{go}{theirs}',key(peer,hold_peer,stop)]
++        flags=['--mm4-qa-entry','0,7,2,0,0,0'] if up else []
++        if wait:flags+=['--coop-wait','both']
++        for s in (0,1):
++            v={0x3C:0}
++            if up:v.update({0x330:216 if s==leader or wait else 144,0x378:40 if s==leader else (56 if wait else 164),0x390:0,0x30:0,0x3D8:0,0x3F0:0})
++            flags+=poke(start-1 if up else 2390,s,v)
++        hold=list(range(start-2,end,14));after=list(range(end,end+16,2))
++        d,rows=run(name,lines,flags,end+30,hold+after)
++        state=lambda f,s,x:personal(d/f'{f}.cycstate',s,x)
++        kept=[[state(f,s,0x35) for f in hold] for s in (0,1)]
++        shots=lambda f,s:[state(f,s,0x558+i) for i in (1,2,3,4) if state(f,s,0x300+i)]
++        early=[(f,s,shots(f,s)) for f in hold[1:] for s in (0,1) if shots(f,s)]
++        fired=[sorted({t for f in after for t in shots(f,s)}) for s in (0,1)]
++        pages=[rows[f]['coop']['players'][leader][5] for f in (start-2,end-1)]
++        res=dict(pages=pages,charge=kept,early=early[:2],fired=fired,failed=rows[end+29]['coop']['failed'])
++        holding=[who!='partner',who!='leader'][::-1 if leader else 1]
++        # A charged shot starts as type 32. A player who never held B must have none.
++        ok=pages[1]>pages[0] and not early and not res['failed'] and all((min(kept[s])>=90 and 32 in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
++        return name,ok,res
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
++    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
++    assert all(ok for _,ok,_ in done)
++    (a.out/'summary.json').write_text(json.dumps(dict(result='pass',cases={n:r for n,_,r in done}),indent=2)+'\n')
++if __name__=='__main__':main()

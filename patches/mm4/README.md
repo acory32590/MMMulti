@@ -9,7 +9,38 @@ MMMulti's own and are not sent upstream.
 | `mmmulti.patch` | the port | `6f048a6627bce7a6aff40c560af3d6cae9019c40` (v0.3.0) |
 
 **Mods page (plan 6):** the Gameplay mods are in the order agreed for every
-game. Only `manifest.toml` files change.
+game.
+
+## Co-op options
+
+Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
+
+| Option | Where | Notes |
+|--------|-------|-------|
+| **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm4_coop.c`, `mm4_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 4, so both players need the same build. |
+| **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm4_coop.c`, `mm4_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+
+## Co-op fixes
+
+| Fix | Where | Cause |
+|-----|-------|-------|
+| **Each player keeps their own charge through a room change,** and through the teleporters to the boss rematches. Before, the partner got the leader's: they lost their own if the leader wasn't charging, or fired a full charge they never held if the leader was. | `scene_follow` and `warp_follow` in `mm4_coop.c` | The partner is carried by copying the leader's script state (`$30`–`$3F`), which includes the charge counter (`$35`) and release flash (`$36`). Both now stay personal. |
+| **The host's co-op settings apply online again,** and stay locked during the session. | `register_mm4_net` in `mm4_net.c` | v0.3.0 (commit `f68a03d`) removed the line that registers them, while the code behind it stayed. MM2, MM5 and MM6 still register theirs. |
+
+## Testing (2026-12-27)
+
+- **New test:** `tests/coop/options.py`, also run by `tools/port_checks.py`:
+  respawn on and off with each player surviving, and held charges through a
+  ladder and a boss door with each player leading, with both, only the leader
+  or only the partner charging, and with "Wait for both players". On the
+  previous build the one-player-charging cases go wrong.
+- **MM4 checks:** all 18 pass, and the 17 older ones match the previous run.
+- Both options saved in the mod settings; a boss cleared with player 1 out and
+  respawn off, then the next stage; two copies online on one PC with different
+  respawn settings, which used the host's; a co-op save state from the
+  previous build.
+- The teleporter part of the charge fix is the same change, but has no test of
+  its own.
 
 To apply it: `docs/building.md`. To refresh it after more changes, save the
 output of `git diff --ignore-submodules=all` in the port here.
