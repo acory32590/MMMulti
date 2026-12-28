@@ -37,6 +37,8 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 | **Walking continues after a slide:** Left or Right held through a slide keeps the player walking when it ends, as in MM2. They stood still until the direction was pressed again (found in the 2026-12-27 playtest; solo and co-op). | `after` in `mm1_slide.c` | MM1 starts its walk animation only on a new Left/Right press, and the walking speed comes from the animation. The slide ended in the standing pose with the direction already held, so the speed stayed at zero. It now ends in the walk cycle (animation 6) when a direction is held, as the game does on landing. |
 | **No extra shot when a charge is held into the next room:** holding B through a room change, or through an energy refill, keeps the charge and no longer fires a regular shot (found in the 2026-12-27 playtest; solo and co-op). | `mm1_charge_dispatch` in `mm1_charge.c` | MM1 clears the held buttons at the end of both (`controller_1`, and `p1_prev_buttons` after a room change), so B looked newly pressed on the next frame. While a charge is running, B can't be a new press, so that press is dropped. |
 | **Both players keep their charge through a co-op room change,** whoever leads, and also while waiting at an exit with "Wait for both players". Before, the player carried along lost theirs, and so did player 2 when leading. Shots already in flight are still cleared. | `clear_for_room`, `mm1_coop_lead_pending` and `mm1_coop_room_blocked` in `mm1_coop.c`; `mm1_charge_room_enter` and `mm1_charge_dispatch` in `mm1_charge.c` | The carried or waiting player's combat state was reset, charge included. For a leading player 2, the room change is already flagged when their turn comes round again in the same frame, and the charge code cancels outside normal gameplay; it now skips that second turn. MM2 has the same fix. |
+| **The partner joins the leader as soon as a room change starts,** at ladders, drops and boss doors, and scrolls along with them, as in MM2. Before, they stayed in their old spot on screen while the room scrolled, then jumped to the leader. | `room_begin`, `mm1_coop_draw_begin` and `mm1_coop_video_latch` in `mm1_coop.c`; `mm1_sprites_room_enter` in `mm1_sprites.c` | The partner's picture is redrawn in the co-op world step, which stops during a room change. It is now redrawn when the change starts and on each scroll frame. Split view and "No flicker" keep their own copies, which are refreshed too. |
+| **Players stay visible while a room scrolls.** Proto Man vanished during the scroll, in solo too, and in split view both players did. | `mm1_coop_room_changing` in `mm1_coop.c`, `mm1_proto_pose_begin` in `mm1_proto_video.c`, `room_wrap` in `mm1_sprites.c` | During a scroll the player is already in the next room's 256-pixel page while the camera is still in the old one. The NES's own sprites wrap at 256; these replacement sprites didn't, so they were drawn off screen. |
 
 **Co-op options (plan 6),** both on by default and the same as Mega Man 2's:
 
@@ -81,6 +83,10 @@ Abilities"). Only `manifest.toml` files change.
   through a ladder room change and an energy refill: no extra shot, the charge
   stays full, and releasing B fires it. In co-op both players charge, with each
   one leading, with and without "Wait for both players".
+- **Partner's picture in a room change:** `tests/coop/room_picture.py` takes a
+  ladder and a boss door with each player leading, in shared and split view,
+  with and without "No flicker" (16 runs). It checks the pictures as well as the
+  reported positions, and fails on the build before the fix.
 - **Replay of the 2026-12-27 co-op session**
   (`build/diagnostics_backup/2026-12-27-mm1-coop-charge`, local): the carried
   player's charge was lost at frames 11548 (player 2) and 11760 (player 1); both
