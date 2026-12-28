@@ -1,8 +1,6 @@
 # 2026-12-22 — Co-op rules in every game
 
-**Status:** In progress. Reviewed and questions answered 2026-12-27; goal 3
-done 2026-12-27. Goals 1 and 2: done in every game (MM3 last, 2026-12-28). Goal 5: done with
-MM5. Split from plan 5 (goal 6).
+**Status:** Done 2026-12-28. Reviewed and questions answered 2026-12-27. Split from plan 5 (goal 6).
 
 DESIGN.md's co-op rules (section "Co-op rules") were decided in the MM2
 playtests and apply to every game. Plan 4 checked each of MM2's fixes in the
@@ -112,4 +110,16 @@ MM1, MM3, MM4, MM5, MM6 for goals 1–3, all six for names and goal 4.
 
 ## Outcome
 
-(Filled in afterwards.)
+All six goals are done, one PR per game: names, order and removals (#28), MM1
+(#29), MM5 (#30), MM4 (#31), MM6 (#32) and MM3 (#33). Details and tests are in
+each game's `patches/<game>/README.md`.
+
+Goals 5 and 6 and the kept charges were added from the developer's hand tests.
+Those tests also found two MM3 bugs, fixed in #33: the shared view drew only
+one health bar, and Proto Man flickered into Mega Man when hit.
+
+Not tested by hand yet; each needs a longer playthrough:
+
+- MM3: Rush Jet and Rush Marine at the edge of the shared screen.
+- MM6: a ladder or drop with the partner far behind, and held charges with the
+  Jet suit and in the final boss rematches.
