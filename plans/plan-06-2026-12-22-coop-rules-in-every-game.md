@@ -1,7 +1,7 @@
 # 2026-12-22 — Co-op rules in every game
 
 **Status:** In progress. Reviewed and questions answered 2026-12-27; goal 3
-done 2026-12-27. Goals 1 and 2: MM1, MM5, MM4 and MM6 done, MM3 next. Goal 5: done with
+done 2026-12-27. Goals 1 and 2: done in every game (MM3 last, 2026-12-28). Goal 5: done with
 MM5. Split from plan 5 (goal 6).
 
 DESIGN.md's co-op rules (section "Co-op rules") were decided in the MM2
@@ -33,13 +33,13 @@ Add to MM1, MM3, MM4, MM5 and MM6:
    MM1 kept the partner's old picture until the scroll ended; MM5 beamed the
    partner out and back in. Fixed in each game's options PR.
    Each player also keeps their own held charge; MM4 gave the partner the
-   leader's and MM6 cleared it. Check this in MM3 too.
+   leader's, MM6 cleared it, and MM3 cleared both players'.
 6. **Neither player pulls the other along** in the shared view (developer,
    2026-12-28). MM1, MM2, MM4 and MM5 stop a player 208 pixels from the
    partner and centre the camera between them. MM6 pushed the partner with
    the screen edge; fixed in its options PR. MM3 has no limit: nobody is
    pushed, but either player can walk off the screen and leave the other out
-   of sight. Give it the same rule in its options PR.
+   of sight; it gets the same rule in its options PR.
 
 ## Non-goals
 
