@@ -14,6 +14,29 @@ index cf8f02b..6bf2055 100644
  if(NESRECOMP_HOST_COMPILER)
      list(APPEND mm5_compiler_args RECOMPILER "${NESRECOMP_HOST_COMPILER}")
  endif()
+diff --git a/README.md b/README.md
+index 8ba99fe..62b5828 100644
+--- a/README.md
++++ b/README.md
+@@ -21,13 +21,15 @@ The optional Co-op package enables Proto Man as a dependency and assigns complem
+ 
+ The in-game Display menu selects the local two-player view. An online independent-view match permits Split, Player one and Player two; the agreed shared or independent simulation stays fixed. Gameplay options and state loading retain their online locks.
+ 
++`--coop-checkpoint-respawn on|off` and `--coop-no-fast-forward on|off` match the Co-op package options of the same names, both on by default.
++
+ In ordinary horizontal and vertical rooms, holding Select for 90 frames withdraws a player through the native departure animation. A fresh Select press rejoins beside a grounded partner, preserving personal health and equipment. The last visible player stays in the game. A newly reached native checkpoint revives a fallen partner without spending a life. Returning beams pass overhead platforms before opening at the checked floor, including floors above the original stage-entry height limit.
+ 
+-The follower departs and returns through native animations when the leading player triggers a room transition. Either player can lead qualified Napalm Man downward or horizontal exits, including independent-view exits several pages beyond the source camera. These cases have native/interpreter and current-build cold-state checks, including exact warm/cold arrival screenshots. A Stone Man backward exit also lets P2 lead and return its partner safely; each native controller retains its own previous position. The wait-for-both variant holds the first player at that exit until the partner arrives, with interpreter, pending-wait cold-state, PCM and first-picture checks. Unsafe inventory and weapon presses during these transitions are discarded. Idle vertical rooms retain weapon switching, solo character swapping and airborne shield behavior after scrolling ends.
++When the leading player triggers a room transition, the follower joins them at once and rides the scroll with them, keeping their own health, weapon and held charge. Either player can lead qualified Napalm Man downward or horizontal exits, including independent-view exits several pages beyond the source camera. These cases have native/interpreter and current-build cold-state checks, including exact warm/cold arrival screenshots. A Stone Man backward exit also lets P2 lead and return its partner safely; each native controller retains its own previous position. The wait-for-both variant holds the first player at that exit until the partner arrives, with interpreter, pending-wait cold-state, PCM and first-picture checks. Unsafe inventory and weapon presses during these transitions are discarded. Idle vertical rooms retain weapon switching, solo character swapping and airborne shield behavior after scrolling ends.
+ 
+-The optional Wait for both players setting defaults off. The package option, in-game Game menu and `--coop-wait-both on|off` select it. Qualified Napalm Man right/down exits hold the first arrival until the other player reaches that exit; a lone survivor continues. Horizontal waiting keeps the native controller animation, while vertical waiting hides the first body until the native scroll can begin. These cases retain personal health and ammunition, match interpreter execution and resume exactly from current-build waiting states, including PCM and pictures. An inverted guest can also request an upward Gravity Man exit while its partner still uses normal gravity. Once both reach that exit, the native upward scroll and return animations carry them into the next room with matching interpreter and current-build cold-state CPU, PCM and pictures. A lone inverted survivor can take the same exit. Tests position bodies at authored boundaries; native backward transitions retain their authored admission rules.
++The optional Wait for both players setting defaults off. The package option, in-game Game menu and `--coop-wait-both on|off` select it. Qualified Napalm Man right/down exits hold the first arrival until the other player reaches that exit; a lone survivor continues. Horizontal waiting keeps the native controller animation, while vertical waiting hides the first body until the native scroll can begin. These cases retain personal health and ammunition, match interpreter execution and resume exactly from current-build waiting states, including PCM and pictures. An inverted guest can also request an upward Gravity Man exit while its partner still uses normal gravity. Once both reach that exit, the native upward scroll carries them into the next room with matching interpreter and current-build cold-state CPU, PCM and pictures. A lone inverted survivor can take the same exit. Tests position bodies at authored boundaries; native backward transitions retain their authored admission rules.
+ 
+-Returning followers retain their native horizontal speed through the beam animation. A returned player can walk immediately under their own controller; the arrival checks include actual movement and separately visible Mega Man and Proto Man.
++A player rejoining with Select retains their native horizontal speed through the beam animation. A returned player can walk immediately under their own controller; the arrival checks include actual movement and separately visible Mega Man and Proto Man.
+ 
+ Gravity panels apply their original contact routine separately to each player, so one player can stand on the ceiling while the other uses normal gravity. Gravity Man's arena flips and the native boss-death reset reach both players. Inverted players can withdraw and rejoin beside a ceiling partner while retaining personal health and equipment. Native door, boss and rejoin continuations match between native/interpreter execution and current-build cold loading, including PCM and resumed pictures.
+ 
 diff --git a/game.toml b/game.toml
 index 7a1d865..1ff94c7 100644
 --- a/game.toml
@@ -42,7 +65,7 @@ index 88096dd..8fbbfb6 100644
  experimental = true
  
 diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-index eddd6d1..55fde53 100644
+index eddd6d1..7180c0b 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 @@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
@@ -53,6 +76,29 @@ index eddd6d1..55fde53 100644
  description = "Two simultaneous players. Assign controllers or keyboard in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
  default_enabled = false
  experimental = true
+@@ -71,6 +72,22 @@ label = "Mega Man"
+ value = "protoman"
+ label = "Proto Man"
+ 
++[[option]]
++feature = "coop"
++id = "checkpoint-respawn"
++label = "Respawn at checkpoints"
++description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
++type = "boolean"
++default = true
++
++[[option]]
++feature = "coop"
++id = "disable-fast-forward"
++label = "Disable fast forward"
++description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
++type = "boolean"
++default = true
++
+ [[option]]
+ feature = "coop"
+ id = "online-input"
 diff --git a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
 index 3a46395..503b067 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
@@ -78,10 +124,44 @@ index f833671..9692d87 100644
  
  [[plugin]]
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
-index c11edd0..fbe4dfb 100644
+index c11edd0..a23f7e5 100644
 --- a/src/mm5_coop.c
 +++ b/src/mm5_coop.c
-@@ -283,6 +283,7 @@ static int hooks(int enable) {
+@@ -48,12 +48,14 @@ typedef struct {
+ } HelperPlatform;
+ static HelperPlatform H;
+ static int s_on,s_requested,s_roster,s_scope,s_personal_bhv,s_view,s_wait_both;
++static int s_checkpoint_respawn=1; /* MMMulti: dead players rejoin when a survivor reaches a checkpoint */
++static int s_no_fast_forward=1;    /* MMMulti: neither player can fast-forward during co-op */
+ static uint16_t s_addr[PERSONAL_CAP],s_index[2048];
+ static int s_count;
+ static int checkpoint_at(int screen);
+ static void scene_tick(void);
+ static void follow_arrivals(void);
+-static void scene_shift(void);
++static void follow_body(void);
+ static void outro_tick(void);
+ static void finish_wait(void);
+ static int partner_present(int seat);
+@@ -85,12 +87,17 @@ void mm5_coop_wait_both_set(int enabled) {
+     if(mm5_net_locked())return;
+     s_wait_both=enabled!=0;if(!s_wait_both)finish_wait();
+ }
++int mm5_coop_checkpoint_respawn(void) {return s_checkpoint_respawn;}
++void mm5_coop_checkpoint_respawn_set(int enabled) {if(!mm5_net_locked())s_checkpoint_respawn=enabled!=0;}
++void mm5_coop_no_fast_forward_set(int enabled) {s_no_fast_forward=enabled!=0;}
++int mm5_coop_fast_forward_allowed(void) {return !(s_on && s_no_fast_forward);}
+ int mm5_coop_scene_locked(void) {
+     /* Story/ending scripts and Big Pets' IRQ-drawn body own the native
+      * camera and background. Keep activation and presentation on that view. */
+     return C.scene_active || C.follow || C.outro ||
+         (s_on && C.initialized && (R(0x30)>=9 || R(0x23)==0x1D));
+ }
++int mm5_coop_scrolling(void) {return s_on && C.initialized && C.scene_active;}
+ int mm5_coop_menu_active(void) {return s_on && C.menu;}
+ int mm5_coop_menu_cursor(int seat) {return C.menu && seat>=0 && seat<2?(seat==C.current?R(0x50):C.menu_cursor[seat]):0;}
+ void mm5_coop_view_set(int mode) {
+@@ -283,6 +290,7 @@ static int hooks(int enable) {
              HookSetting *h=&s_hooks[i];nes_mod_function_hook_at(i,&h->id,NULL,&h->enabled,NULL);
              int allowed=!strncmp(h->id,"mm5.proto.",10) && strcmp(h->id,"mm5.proto.controller") && strcmp(h->id,"mm5.proto.shield");
              allowed|=!strcmp(h->id,"mm5.coop.personal-end");
@@ -89,7 +169,15 @@ index c11edd0..fbe4dfb 100644
              allowed|=!strncmp(h->id,"mm5.world.",10);
              if(h->enabled && !allowed)nes_mod_set_function_hook_enabled(h->id,0);
          }
-@@ -446,6 +447,22 @@ static int after_controller(uint16_t address) {
+@@ -336,6 +344,7 @@ static void limit_private_room(const uint8_t before[2048]) {
+     if(clamped!=x){P(0x330,clamped);P(0x348,clamped>>8);P(0x318,0);}
+ }
+ static int private_step(int seat) {
++    if(C.follow&(1u<<seat))return 1; /* MMMulti: the leader carries this body. */
+     Player *p=&C.player[seat];int state=personal(p,0x30);
+     if(p->teleport==TELE_OUT && personal(p,0x390)) {
+         p->teleport=TELE_HIDDEN;set_personal(p,0x528,0);return 1;
+@@ -446,6 +455,22 @@ static int after_controller(uint16_t address) {
          limit_shared();capture(&C.player[C.anchor]);C.updates[C.anchor]++;C.last_step[C.anchor]=cyc_ring_frame;
      }return 0;
  }
@@ -112,7 +200,79 @@ index c11edd0..fbe4dfb 100644
  /* Match the cartridge's DEDF..DEF1 position history at its exact tail.
   * The private controller does not execute this shared main-loop code. */
  static int previous_point(uint16_t address) {
-@@ -874,9 +891,18 @@ static int scene_camera(int page) {
+@@ -750,16 +775,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
+     p->dead=0;p->teleport=TELE_IN;p->arrival_follow=0;p->arrival_floor=(uint8_t)y;p->previous=C.raw[seat];C.revive_pending&=(uint8_t)~(1u<<seat);
+     reset_select();
+ }
+-static void depart_player(int seat,int withdraw) {
++static void withdraw_player(int seat) {
+     Player *p=&C.player[seat];
+     for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
+     set_personal(p,0x30,0x10);set_personal(p,0x558,0x13);set_personal(p,0x540,4);set_personal(p,0x570,0);
+     set_personal(p,0x3D8,0);set_personal(p,0x3F0,8);set_personal(p,0x38,0);set_personal(p,0x34,0);set_personal(p,0x33,0);
+     p->teleport=TELE_OUT;reset_select();
+-    if(withdraw) {
+-        C.withdrawn|=(uint8_t)(1u<<seat);C.withdrawals[seat]++;
+-        if(seat==C.anchor){C.anchor=C.current=(uint8_t)(seat^1);project(&C.player[C.anchor]);P(0x18,255);C.handoffs++;}
+-    }
++    C.withdrawn|=(uint8_t)(1u<<seat);C.withdrawals[seat]++;
++    if(seat==C.anchor){C.anchor=C.current=(uint8_t)(seat^1);project(&C.player[C.anchor]);P(0x18,255);C.handoffs++;}
+     sound(0x35);
+ }
+ static int scene_changed(void) {
+@@ -767,26 +790,35 @@ static int scene_changed(void) {
+ }
+ static void scene_start(void) {
+     C.scene_active=1;C.transitions++;reset_select();
+-    int seat=C.anchor^1;
+-    if(!C.player[seat].dead && !(C.withdrawn&(1u<<seat))) {
+-        C.follow|=(uint8_t)(1u<<seat);depart_player(seat,0);C.last_step[seat]=cyc_ring_frame;
+-        if(C.scene_vertical)set_personal(&C.player[seat],0x348,R(0xF9));
+-    }
+-}
+-static void scene_shift(void) {
+-    if(!C.scene_active || !C.scene_vertical)return;
+-    int delta=R(0xFA)-C.scene_scroll_y;if(delta>120)delta-=240;if(delta< -120)delta+=240;
+-    C.scene_scroll_y=R(0xFA);
+-    for(int seat=0;seat<2;seat++)if((C.follow&(1u<<seat)) && C.player[seat].teleport==TELE_OUT) {
+-        Player *p=&C.player[seat];int y=personal(p,0x378)-delta;
+-        if(y<0){set_personal(p,0x378,y+240);set_personal(p,0x390,255);}
+-        else if(y>=240){set_personal(p,0x378,y-240);set_personal(p,0x390,1);}
+-        else set_personal(p,0x378,y);
++    /* MMMulti: the partner joins the leader at once and rides the scroll, as
++     * in Mega Man 2. They used to beam out here and back in afterwards. */
++    int seat=C.anchor^1;Player *p=&C.player[seat];
++    if(p->dead)return;
++    if(C.withdrawn&(1u<<seat)) {
++        if(p->teleport!=TELE_IN)return;
++        /* Already on the way back: finish the return on the leader. */
++        C.withdrawn&=(uint8_t)~(1u<<seat);C.rejoins[seat]++;
+     }
++    for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++    C.follow|=(uint8_t)(1u<<seat);follow_body();
++}
++/* MMMulti: carry the partner with the leader's body and script state. Health,
++ * weapon ($32), buster charge ($38), damage blink ($05B8), energy and colors
++ * stay personal, and so does the shooting pose ($33/$34). */
++static void follow_body(void) {
++    int seat=C.anchor^1,lead=C.anchor;Player *p=&C.player[seat];
++    if(!(C.follow&(1u<<seat)) || p->dead || C.player[lead].dead ||
++        mm5_coop_read(lead,0x30)==7 || !(mm5_coop_read(lead,0xB0)&31))return;
++    for(int base=0x300;base<0x5B8;base+=24)set_personal(p,base,mm5_coop_read(lead,(uint16_t)base));
++    for(int a=0x30;a<=0x3F;a++)if(a!=0x32 && a!=0x33 && a!=0x34 && a!=0x38)set_personal(p,a,mm5_coop_read(lead,(uint16_t)a));
++    set_personal(p,0x558,mm5_coop_read(lead,0x558)-mm5_coop_read(lead,0x34));set_personal(p,0x33,0);set_personal(p,0x34,0);
++    set_personal(p,0xAF,mm5_coop_read(lead,0xAF));
++    p->teleport=TELE_NONE;p->arrival_follow=0;p->previous=C.raw[seat];
+ }
+ static int before_scroll(uint16_t address) {
+     if(!s_on || !C.initialized || R(0x26)!=C.stage || C.menu || C.ai_active || C.wiping || C.scene_active || C.outro || cyc_mod_isolated())return 0;
+-    C.scene_vertical=(uint8_t)(address==0xCE82);C.scene_scroll_y=R(0xFA);scene_start();return 0;
++    C.scene_vertical=(uint8_t)(address==0xCE82);C.scene_scroll_y=R(0xFA);
++    capture(&C.player[C.current]);scene_start();return 0;
+ }
+ /* Match C9DD's authored exit tests against the initiating body. The native
+  * camera script still accepts the exit and owns every progression write. */
+@@ -874,9 +906,18 @@ static int scene_camera(int page) {
          ciram[base+y*32+x]=tile.tile;ciram[at]=(uint8_t)((ciram[at]&~(3<<shift))|(tile.palette<<shift));
      }
      if(!cyc_mod_ciram_upload(0,ciram,sizeof ciram)){C.failures++;return 0;}
@@ -133,7 +293,70 @@ index c11edd0..fbe4dfb 100644
      int cursor=mm5_cart_prg(C.stage,0xAC00+page);P(0xAD,cursor);P(0xAE,cursor);
      C.scene_page=(uint8_t)page;return 1;
  }
-@@ -1046,6 +1072,8 @@ void mm5_coop_build(void) {
+@@ -913,18 +954,17 @@ static void scene_tick(void) {
+     if(!C.scene_active && scene_changed()) {
+         C.scene_vertical=(uint8_t)(R(0x28)>=4);C.scene_scroll_y=0;scene_start();
+     }
+-    scene_shift();
++    follow_body();
+     C.scene_page=R(0xF9);
+ }
+ static void follow_arrivals(void) {
+-    int state=R(0x30),ride=R(0x26)==1 && state==4;
+-    if(C.scene_active || !C.follow || (state>3 && !ride) || R(0x390) || R(0x378)>=240)return;
+-    int x=(R(0x348)<<8)|R(0x330),y=R(0x378);
++    if(C.scene_active || !C.follow)return;
++    /* The leader died on the way in: the partner carries on from here. */
++    int state=R(0x30),ride=R(0x26)==1 && state==4,lost=C.player[C.anchor].dead || state==7 || (C.follow&(1u<<C.anchor));
++    if(!lost && ((state>3 && !ride) || R(0x390) || R(0x378)>=240))return;
++    follow_body();
+     for(int seat=0;seat<2;seat++)if(C.follow&(1u<<seat)) {
+-        if(!C.player[seat].dead && !(C.withdrawn&(1u<<seat))) {
+-            start_arrival(seat,x,y,0);Player *p=&C.player[seat];p->arrival_follow=1;
+-            p->entry_state=R(0x30);p->entry_subtype=(uint8_t)(R(0x558)-R(0x34));p->entry_ladder=R(0x35);p->entry_phase=R(0x540);p->entry_flags=R(0x528);
+-        }
++        if(!C.player[seat].dead)C.arrivals[seat]++;
+         C.follow&=(uint8_t)~(1u<<seat);
+     }
+ }
+@@ -979,14 +1019,14 @@ static void select_tick(void) {
+         if(C.withdrawn&(1u<<seat)) {
+             int x,y;if((C.fresh[seat]&32) && C.select_armed[seat] && safe_position(&x,&y))start_arrival(seat,x,y,0);
+         } else if(held && C.select_armed[seat] && personal(p,0x30)<=3 && ++C.select_hold[seat]>=90) {
+-            depart_player(seat,1);
++            withdraw_player(seat);
+         }
+     }
+     if(!gameplay)return;
+     int checkpoint=checkpoint_at(R(0x69));
+     if(checkpoint>C.checkpoint) {
+         C.checkpoint=(uint8_t)checkpoint;
+-        for(int seat=0;seat<2;seat++)if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
++        if(s_checkpoint_respawn)for(int seat=0;seat<2;seat++)if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
+     }
+     int x,y;if(C.revive_pending && safe_position(&x,&y))for(int seat=0;seat<2;seat++)
+         if((C.revive_pending&(1u<<seat)) && C.player[seat].dead)start_arrival(seat,x,y,1);
+@@ -1018,11 +1058,15 @@ void mm5_coop_build(void) {
+     outro_tick();
+     if(!mm5_hud_capture())C.failures++;
+     int seat=C.current^1,owner=C.current;
+-    scene_shift();
+-    if(C.scene_active && C.player[seat].teleport==TELE_OUT && C.last_step[seat]!=cyc_ring_frame)
+-        if(!private_step(seat))C.failures++;
++    follow_body();
+     if(C.player[seat].dead || C.player[seat].teleport==TELE_HIDDEN || !cyc_mod_isolate_begin())return;
+-    C.build.camera=(uint16_t)((R(0xF9)<<8)|R(0xFC));C.current=(uint8_t)seat;project(&C.player[seat]);int camera=center_camera();
++    C.build.camera=(uint16_t)((R(0xF9)<<8)|R(0xFC));C.current=(uint8_t)seat;project(&C.player[seat]);
++    int camera=C.build.camera;
++    if(C.follow&(1u<<seat)) {
++        /* MMMulti: a scroll puts the bodies in the next room's page before the
++         * camera gets there. Native sprites wrap; place this body the same way. */
++        int x=camera+((((R(0x348)<<8)|R(0x330))-camera)&255);P(0x330,x);P(0x348,x>>8);
++    } else camera=center_camera();
+     /* Native rendering also owns the upper/lower-screen pit checks. */
+     if(C.player[seat].teleport!=TELE_NONE){P(0xAF,0);P(0x528,R(0x528)&0xBF);}
+     P(0x9F,4);for(int i=0;i<256;i+=4)P(0x200+i,248);P(0xEC,255);P(0xEE,255);P(0xEF,255);
+@@ -1046,6 +1090,8 @@ void mm5_coop_build(void) {
          if(end==256)break;
      }
      uint8_t banks[6];for(int i=0;i<6;i++)banks[i]=R(0xEA+i);
@@ -142,7 +365,7 @@ index c11edd0..fbe4dfb 100644
      int end=R(0x9F);if(!end)end=256;
      for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
          int top=R(0x200+offset)+1;if(top>=240)continue;
-@@ -1080,7 +1108,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -1080,7 +1126,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
      }
  }
  void mm5_coop_power(void) { memset(&C,0,sizeof C);memset(&H,0,sizeof H);C.pending_pause=255;s_scope=s_personal_bhv=0;addresses();mm5_hud_reset();mm5_menu_reset();mm5_pool_reset(); }
@@ -151,7 +374,7 @@ index c11edd0..fbe4dfb 100644
  void mm5_coop_set(int enabled,int roster) {
      if(mm5_net_locked())return;
      if(!enabled)helper_end();
-@@ -1142,6 +1170,7 @@ void mm5_coop_register(void) {
+@@ -1142,6 +1188,7 @@ void mm5_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[13],0x80A3,menu_idle);
      nes_mod_register_function_entry_plugin(HOOKS[14],0xCA03,vehicle_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[15],0xDEF3,previous_point);
@@ -159,6 +382,155 @@ index c11edd0..fbe4dfb 100644
      nes_mod_register_savestate_hook("mm5.coop",get,set);nes_mod_register_savestate_validator("mm5.coop",valid);
      nes_mod_register_savestate_hook("mm5.coop-helper",helper_get,helper_set);nes_mod_register_savestate_validator("mm5.coop-helper",helper_valid);
  }
+diff --git a/src/mm5_coop.h b/src/mm5_coop.h
+index 53c4f23..bac14f5 100644
+--- a/src/mm5_coop.h
++++ b/src/mm5_coop.h
+@@ -21,8 +21,13 @@ int mm5_coop_independent(void);
+ void mm5_coop_view_set(int mode);
+ int mm5_coop_wait_both(void);
+ void mm5_coop_wait_both_set(int enabled);
++int mm5_coop_checkpoint_respawn(void);
++void mm5_coop_checkpoint_respawn_set(int enabled);
++void mm5_coop_no_fast_forward_set(int enabled);
++int mm5_coop_fast_forward_allowed(void);
+ int mm5_coop_view_rects(int left[2]);
+ int mm5_coop_scene_locked(void);
++int mm5_coop_scrolling(void);
+ int mm5_coop_menu_active(void);
+ int mm5_coop_menu_cursor(int seat);
+ int mm5_coop_shared_left(int proposed,int width,int lo,int hi);
+diff --git a/src/mm5_host.c b/src/mm5_host.c
+index 14db452..9647aca 100644
+--- a/src/mm5_host.c
++++ b/src/mm5_host.c
+@@ -31,17 +31,17 @@ static void activate_slowdown(void) {if(!mm5_net_locked())timing(262);}
+ static void activate_noflicker(void) {if(!mm5_net_locked())mm5_no_flicker_set(1);}
+ static void loaded(void *ctx) {(void)ctx;timing(s_extra_lines);}
+ Mm5Settings mm5_host_settings(void) {
+-    Mm5Settings c={mm5_coop_enabled(),mm5_coop_independent(),s_coop_roster,s_proto_on,s_proto_mode,mm5_weapons_enabled(),mm5_wide_enabled(),mm5_no_flicker_enabled(),(int)s_extra_lines,mm5_coop_wait_both()};return c;
++    Mm5Settings c={mm5_coop_enabled(),mm5_coop_independent(),s_coop_roster,s_proto_on,s_proto_mode,mm5_weapons_enabled(),mm5_wide_enabled(),mm5_no_flicker_enabled(),(int)s_extra_lines,mm5_coop_wait_both(),mm5_coop_checkpoint_respawn()};return c;
+ }
+ int mm5_host_apply_settings(Mm5Settings c,int local_seat) {
+     s_proto_on=c.proto;s_proto_mode=c.mode;s_proto_start=1;s_coop_roster=c.roster;
+     if(!mm5_proto_set(c.proto,c.mode,1))return 0;
+     mm5_weapons_set(c.weapons);mm5_wide_set(c.wide,"fit");mm5_no_flicker_set(c.flicker);timing((unsigned)c.lines);
+-    int view=mm5_coop_view_mode();mm5_coop_set(c.coop,c.roster);mm5_coop_wait_both_set(c.wait_both);
++    int view=mm5_coop_view_mode();mm5_coop_set(c.coop,c.roster);mm5_coop_wait_both_set(c.wait_both);mm5_coop_checkpoint_respawn_set(c.respawn);
+     mm5_coop_view_set(c.independent?(view?view:(local_seat==1?3:2)):0);return 1;
+ }
+ 
+-static void reset(void) {if(mm5_net_locked())return;mm5_coop_set(0,s_coop_roster);mm5_coop_wait_both_set(0);mm5_weapons_set(0);s_proto_on=0;mm5_proto_set(0,s_proto_mode,s_proto_start);mm5_wide_set(0,"fit");mm5_no_flicker_set(0);timing(0); }
++static void reset(void) {if(mm5_net_locked())return;mm5_coop_set(0,s_coop_roster);mm5_coop_wait_both_set(0);mm5_coop_checkpoint_respawn_set(1);mm5_coop_no_fast_forward_set(1);mm5_weapons_set(0);s_proto_on=0;mm5_proto_set(0,s_proto_mode,s_proto_start);mm5_wide_set(0,"fit");mm5_no_flicker_set(0);timing(0); }
+ /* Mega Man 5's projection on the engine's Widescreen mod (cyc_widescreen.h). */
+ static void engine_widescreen(void *ctx,bool on,const char *aspect) {
+     (void)ctx;if(mm5_net_locked())return;
+@@ -60,13 +60,16 @@ static void activate_proto(void) {
+ }
+ static void activate_coop(void) {
+     if(mm5_net_locked())return;
+-    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off";
++    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off",respawn[16]="true",no_ff[16]="true";
+     nes_mod_option_value(package,"coop","player-one",roster,sizeof roster);
+     nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
+     nes_mod_option_value(package,"coop","wait-for-both",wait,sizeof wait);
++    nes_mod_option_value(package,"coop","checkpoint-respawn",respawn,sizeof respawn);
++    nes_mod_option_value(package,"coop","disable-fast-forward",no_ff,sizeof no_ff);
+     activate_proto();s_coop_roster=!strcmp(roster,"protoman");mm5_coop_set(1,s_coop_roster);
+     mm5_coop_view_set(!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0);
+     mm5_coop_wait_both_set(!strcmp(wait,"on"));
++    mm5_coop_checkpoint_respawn_set(!strcmp(respawn,"true"));mm5_coop_no_fast_forward_set(!strcmp(no_ff,"true"));
+ }
+ NES_MOD_CONSTRUCTOR(register_mm5) {
+     mm5_weapons_register();
+@@ -117,6 +120,12 @@ static bool option(void *ctx, const char *name, const char *value) {
+         if(strcmp(value,"on") && strcmp(value,"off"))return false;
+         mm5_coop_wait_both_set(!strcmp(value,"on"));return true;
+     }
++    if(!strcmp(name,"--coop-checkpoint-respawn") || !strcmp(name,"--coop-no-fast-forward")) {
++        if(strcmp(value,"on") && strcmp(value,"off"))return false;
++        if(!strcmp(name,"--coop-no-fast-forward"))mm5_coop_no_fast_forward_set(!strcmp(value,"on"));
++        else mm5_coop_checkpoint_respawn_set(!strcmp(value,"on"));
++        return true;
++    }
+     if(!strcmp(name,"--coop-view")) {
+         int mode=!strcmp(value,"shared")?0:!strcmp(value,"split")?1:!strcmp(value,"p1")?2:!strcmp(value,"p2")?3:-1;
+         if(mode<0)return false;mm5_coop_view_set(mode);return true;
+@@ -205,6 +214,7 @@ static const RecompRuntimeUiItem menu_items[]={
+ };
+ static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
+ #endif
++static bool fast_forward_allowed(void *ctx) {(void)ctx;return mm5_coop_fast_forward_allowed()!=0;}
+ const CycHostExtras *cyc_host_extras(void) {
+     static const CycInputProfile profile = {
+         .id = "megaman-weapons-1", .game_label = {"Previous weapon (L)", "Next weapon (R)"},
+@@ -226,9 +236,11 @@ const CycHostExtras *cyc_host_extras(void) {
+         {"--no-flicker", true, "on|off: retain complete actors beyond scanline and OAM limits"},
+         {"--coop-view", true, "shared|split|p1|p2: co-op display and independent native cameras"},
+         {"--coop-wait-both", true, "on|off: wait for both players at room exits (default off)"},
++        {"--coop-checkpoint-respawn", true, "on|off: dead players rejoin at the next checkpoint (default on)"},
++        {"--coop-no-fast-forward", true, "on|off: ignore Fast-forward for both players during co-op (default on)"},
+     };
+     static const CycHostExtras extras = {
+-        .power_on = power, .state_loaded = loaded, .input = input, .frame_end = end, .tcp_setup = tcp,
++        .power_on = power, .state_loaded = loaded, .input = input, .frame_end = end, .tcp_setup = tcp, .fast_forward_allowed = fast_forward_allowed,
+         .option = option, .options = options, .option_count = sizeof options/sizeof options[0], .input_profile = &profile,
+ #ifdef CYC_WITH_RECOMP_UI
+         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof menu_items[0],.menu_callbacks=&menu_callbacks,
+diff --git a/src/mm5_net.c b/src/mm5_net.c
+index 2cf986b..ad391f4 100644
+--- a/src/mm5_net.c
++++ b/src/mm5_net.c
+@@ -14,7 +14,7 @@ static unsigned s_cli;
+ int mm5_net_locked(void) {return s_sealed && !s_applying;}
+ int mm5_net_simulation_width(int local) {return s_sealed?s_width:local;}
+ void mm5_net_note_option(const char *name) {
+-    if(!strcmp(name,"--coop") || !strcmp(name,"--coop-view") || !strcmp(name,"--coop-roster") || !strcmp(name,"--coop-wait-both"))s_cli|=1;
++    if(!strcmp(name,"--coop") || !strcmp(name,"--coop-view") || !strcmp(name,"--coop-roster") || !strcmp(name,"--coop-wait-both") || !strcmp(name,"--coop-checkpoint-respawn"))s_cli|=1;
+     if(!strcmp(name,"--protoman") || !strcmp(name,"--proto-mode"))s_cli|=2;
+     if(!strcmp(name,"--weapon-cycle"))s_cli|=4;
+     if(!strcmp(name,"--widescreen"))s_cli|=8;
+@@ -39,7 +39,7 @@ static int option_is(const char *id,const char *feature,const char *key,const ch
+ static Mm5Settings offer(void) {
+     Mm5Settings c=mm5_host_settings();if(!cyc_session_mods_enabled())return c;
+     const char *proto="mega-man-5-usa.character.protoman",*coop="mega-man-5-usa.coop";
+-    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");}
++    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");}
+     if(!(s_cli&2)){c.proto=selected(proto,"protoman") || c.coop;c.mode=option_is(proto,"protoman","mode","protoman","protoman");}
+     if(!(s_cli&4))c.weapons=selected("mega-man-5-usa.enhancement.weapons","weapons");
+     if(!(s_cli&8))c.wide=selected(CYC_WIDESCREEN_PACKAGE,"widescreen");
+@@ -48,16 +48,16 @@ static Mm5Settings offer(void) {
+     return c;
+ }
+ static int describe(Mm5Settings c,char *out,int cap) {
+-    return snprintf(out,cap,"2:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.mode,c.weapons,c.wide,c.flicker,c.lines,c.wait_both);
++    return snprintf(out,cap,"3:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.mode,c.weapons,c.wide,c.flicker,c.lines,c.wait_both,c.respawn);
+ }
+ static int settings_get(char *out,int cap) {return describe(mm5_host_settings(),out,cap);}
+ static int settings_offer(char *out,int cap) {s_offer=offer();return describe(s_offer,out,cap);}
+ static int settings_apply(const char *value) {
+     Mm5Settings c;int version,n=0;
+     if((s_cli&64))return 0;
+-    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.mode,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait_both,&n)!=11 || value[n] || version!=2)return 0;
++    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.mode,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait_both,&c.respawn,&n)!=12 || value[n] || version!=3)return 0;
+     if(c.coop!=1 || c.proto!=1 || c.independent<0 || c.independent>1 || c.roster<0 || c.roster>1 || c.mode<0 || c.mode>1 ||
+-        c.weapons<0 || c.weapons>1 || c.wide<0 || c.wide>1 || c.flicker<0 || c.flicker>1 || c.wait_both<0 || c.wait_both>1 || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
++        c.weapons<0 || c.weapons>1 || c.wide<0 || c.wide>1 || c.flicker<0 || c.flicker>1 || c.wait_both<0 || c.wait_both>1 || c.respawn<0 || c.respawn>1 || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
+     /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
+     if(!nes_netplay_seat_point_enter("mega-man-5-usa.coop","coop",2))return 0;
+     if(!s_saved){s_offline=mm5_host_settings();s_offline_offer=offer();s_offline_view=mm5_coop_view_mode();s_offline_video=cyc_video_mode();s_offline_width=cyc_video_width();s_saved=1;}
+diff --git a/src/mm5_net.h b/src/mm5_net.h
+index 9207bfa..ff95072 100644
+--- a/src/mm5_net.h
++++ b/src/mm5_net.h
+@@ -1,6 +1,6 @@
+ #pragma once
+ #include <stdint.h>
+-typedef struct {int coop,independent,roster,proto,mode,weapons,wide,flicker,lines,wait_both;} Mm5Settings;
++typedef struct {int coop,independent,roster,proto,mode,weapons,wide,flicker,lines,wait_both,respawn;} Mm5Settings;
+ int mm5_net_locked(void);
+ int mm5_net_simulation_width(int local_width);
+ void mm5_net_note_option(const char *name);
 diff --git a/src/mm5_view.c b/src/mm5_view.c
 index 77ffb1d..c1dd350 100644
 --- a/src/mm5_view.c
@@ -192,10 +564,20 @@ index 77ffb1d..c1dd350 100644
              if (s_claimed[at]) continue;
              s_claimed[at] = 1;
 diff --git a/src/mm5_wide.c b/src/mm5_wide.c
-index 0a479f2..d5ec7a9 100644
+index 0a479f2..6e27d06 100644
 --- a/src/mm5_wide.c
 +++ b/src/mm5_wide.c
-@@ -105,6 +105,10 @@ static int capture_actor(int slot,int owner,int extra) {
+@@ -46,6 +46,9 @@ static int geometry(int width, int *camera, int *left, int *lo, int *hi) {
+     int independent=mm5_coop_independent(),coop=mm5_coop_enabled();
+     if ((!s_on && !coop) || (!coop && width<=256) || width > CYC_VIDEO_MAX_WIDTH || R(0x26) >= 16 || R(0x59) || R(0x1B) ||
+         !(R(0x29) & 32) || R(0xFA)) return 0;
++    /* MMMulti: a sideways room change scrolls past this room's edge. Show the
++     * native camera's picture; clamping to the room held it still. */
++    if (coop && !independent && width<=256 && mm5_coop_scrolling()) return 0;
+     int page = R(0xF9), start = page - R(0x2B);
+     if (page>=0x4F || start < 0 || R(0x2A) > 31) return 0;
+     *camera = page * 256 + R(0xFC); *lo = start * 256; *hi = (start + R(0x2A) + 1) * 256;
+@@ -105,6 +108,10 @@ static int capture_actor(int slot,int owner,int extra) {
      uint8_t fields[30],banks[6];
      for (int base=0x300;base<=0x5B8;base+=0x18) fields[n++]=R(base+slot);
      for (int i=0;i<6;i++) banks[i]=R(0xEA+i);
@@ -206,7 +588,7 @@ index 0a479f2..d5ec7a9 100644
      if(complete && !slot) {
          mm5_proto_body(&S.build.body);S.build.body.x+=(int16_t)(camera-S.build.camera);
      }
-@@ -200,8 +204,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -200,8 +207,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
      uint8_t valid_tiles[CYC_VIDEO_MAX_WIDTH/8+2];
      int cache_x=-100000,cache_y=-1,tile_count=width/8+2;
      for (int y=0;y<240;y++) {
@@ -221,7 +603,7 @@ index 0a479f2..d5ec7a9 100644
          int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
          if (cache_x!=first_tile || cache_y!=sy/8) {
              cache_x=first_tile;cache_y=sy/8;
-@@ -217,7 +225,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -217,7 +228,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
          }
          for (int x=0;x<width;x++) {
              int nx=x-*origin,wx=actual+nx,value=0;
@@ -250,3 +632,95 @@ index bbda0ba..0e564a4 100644
          for (int x = 0; x < 256; ++x) {
              int wx = actual + x; Mm5WorldTile t;
              if (wx < 0 || !mm5_world_tile(wx / 256, wx & 255, sy, &t)) continue;
+diff --git a/tests/coop/room_change.py b/tests/coop/room_change.py
+new file mode 100644
+index 0000000..b18587c
+--- /dev/null
++++ b/tests/coop/room_change.py
+@@ -0,0 +1,86 @@
++"""Co-op room changes and the respawn option, through the original scripts.
++
++Either player leads Napalm Man's first drop or a sideways exit while the other
++stands across the room. From the change's first frame both bodies must share
++one place, the picture must follow the game's camera, and both must keep a held
++charge. Also: a waiting partner, a leader who dies on the way in, and a dead
++player staying out past a checkpoint when respawning is off.
++The fixture only places bodies and the source room; it never writes results.
++"""
++import argparse,json,os,pathlib,subprocess
++from concurrent.futures import ThreadPoolExecutor
++
++BOOT=['300 START','302 -','600 START','602 -','900 START','902 -','1500 RIGHT','1550 -','1570 A','1590 -','1620 B','1622 -','2350 HOLD 0308-0317 00']
++DOWN={0x29:0x20,0x2A:3,0x2B:3,0x28:1,0xFC:0,0xF9:3}
++RIGHT={0x29:0x23,0x2A:2,0x2B:2,0x28:1,0xFC:0,0xF9:8}
++STILL={0x390:0,0x360:0,0x3D8:0,0x3F0:0,0x37:0}
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
++    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
++    def run(name,lines,flags,frames):
++        route=a.out/(name+'.txt');route.write_text('\n'.join(sorted(lines,key=lambda s:int(s.split()[0])))+'\n')
++        with (a.out/(name+'.log')).open('w') as log:
++            subprocess.run([str(a.exe),str(a.rom),'--no-save','--config',str(a.out/(name+'.ini')),'--frames',str(frames),'--input',str(route),
++                '--coop','on','--mm5-log',str(a.out/(name+'.jsonl')),*flags],cwd=a.exe.parent,env=env,check=True,stdout=log,stderr=subprocess.STDOUT,
++                creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
++        return [json.loads(l) for l in (a.out/(name+'.jsonl')).read_text().splitlines()]
++    def pokes(frame,bodies):
++        return [x for s,b in bodies.items() for k,v in b.items() for x in ('--coop-test-poke',f'{frame}:{s}:{k:X}:{v:X}')]
++    def change(job):
++        link,seat,view,extra=job;name='-'.join([link,str(seat+1),view,*(['extra'] if extra else [])]);down=link=='down'
++        at=2400 if down else 2430;page=3 if down else 8;keys=('','2:');me,peer=keys[seat],keys[seat^1]
++        lead={0x30:1 if down else 0,0x330:0xD0 if down else 0xE0,0x348:page,0x378:0xE8 if down else 0xB4,**STILL}
++        away={0x30:0,0x330:0x40,0x348:page,0x378:0xB4,**STILL}
++        lines=BOOT+[f'2400 POKE {k:04X} {v:02X}' for k,v in (DOWN if down else RIGHT).items()]
++        # Both hold B from before the change until just after it: too soon for a
++        # lost charge to build up again (a full shot is type 112).
++        drop=at+(68 if down else 86);lines+=['2200 B','2200 2:B',f'{drop} -',f'{drop} 2:-']
++        if not down:lines+=[f'{at+1} {me}RIGHT+B',f'{at+80} {me}B']
++        rows=run(name,lines,['--coop-view',view,'--no-flicker','on',*pokes(at,{seat:lead,seat^1:away})],at+260)
++        coop=lambda r:r['coop']
++        scroll=[r for r in rows if r['frame']>=at and coop(r)['scene'][0]]
++        # The room fixture itself can start a change before the bodies are placed.
++        begin=scroll[0]['frame'];end=scroll[-1]['frame'];body=lambda r,s:(coop(r)['pages'][s],*coop(r)['players'][s][:2])
++        apart=[(r['frame'],body(r,0),body(r,1)) for r in scroll if body(r,0)!=body(r,1)]
++        still=[(r['frame'],r['wide']['left'],r['wide']['camera']) for r in scroll if view=='shared' and r['wide']['left']!=r['wide']['camera']]
++        after=rows[-1];moved=len({r['wide']['camera'] for r in scroll})
++        shots=[sorted({t for r in rows if r['frame']>end for t in coop(r)['shots'][s] if t}) for s in (0,1)]
++        early=[(r['frame'],coop(r)['shots']) for r in rows if begin<=r['frame']<drop and any(map(any,coop(r)['shots']))]
++        res=dict(begin=begin,end=end,apart=apart[:1],still=still[:1],camera_steps=moved,anchor=coop(after)['anchor'],shots=shots,early=early[:1],
++            failed=coop(after)['failed'],transport=coop(after)['transport'],follow=coop(after)['scene'][1])
++        ok=end-begin>=50 and not apart and not still and (down or moved>40) and res['anchor']==seat and not res['failed'] and not res['follow'] and not early and shots==[[112],[112]]
++        return name,ok,res
++    def waiting(seat):
++        # The first player to the drop is hidden; when the partner follows, the
++        # change starts and both arrive together.
++        me=pokes(2400,{seat:{0x30:1,0x330:0xD0,0x348:3,0x378:0xE8,**STILL},seat^1:{0x30:0,0x330:0x40,0x348:3,0x378:0xB4,**STILL}})
++        late=pokes(2460,{seat^1:{0x30:1,0x330:0xD0,0x348:3,0x378:0xE8,**STILL}})
++        rows=run(f'wait-{seat+1}',BOOT+[f'2400 POKE {k:04X} {v:02X}' for k,v in DOWN.items()],['--coop-wait-both','on',*me,*late],2600)
++        held=[r['frame'] for r in rows if r['coop']['waiting']];scroll=[r for r in rows if r['frame']>2400 and r['coop']['scene'][0]];last=rows[-1]['coop']
++        res=dict(waited=len(held),begin=scroll[0]['frame'] if scroll else None,players=last['players'],transport=last['transport'],failed=last['failed'])
++        ok=len(held)>50 and scroll and scroll[0]['frame']>=2460 and all(r['coop']['players'][0][:2]==r['coop']['players'][1][:2] for r in scroll) and last['pages']==[4,4] and not last['failed'] and last['transport'][1:3]==[0,0]
++        return f'wait-{seat+1}',bool(ok),res
++    def lost(seat):
++        # The leader's own pit death lands during the change: the partner lives.
++        body=pokes(2400,{seat:{0x30:1,0x330:0xD0,0x348:3,0x378:0xE8,**STILL},seat^1:{0x30:0,0x330:0x40,0x348:3,0x378:0xB4,**STILL}})
++        rows=run(f'lost-{seat+1}',BOOT+[f'2400 POKE {k:04X} {v:02X}' for k,v in DOWN.items()],[*body,*pokes(2430,{seat:{0xB0:0x80}})],2700)
++        last=rows[-1]['coop'];res=dict(deaths=last['deaths'],anchor=last['anchor'],players=last['players'],wipes=last['wipes'],follow=last['scene'][1],failed=last['failed'])
++        ok=last['deaths'][seat]==1 and last['deaths'][seat^1]==0 and last['anchor']==seat^1 and not last['wipes'] and not last['scene'][1] and not last['failed'] and last['players'][seat^1][4]<=3
++        return f'lost-{seat+1}',ok,res
++    def respawn(on):
++        route=pathlib.Path(__file__).resolve().parents[1]/'routes/coop-checkpoint.input'
++        rows=run(f'respawn-{"on" if on else "off"}',[l for l in route.read_text().splitlines() if l and not l.startswith('#')],
++            ['--coop-checkpoint-respawn','on' if on else 'off'],3000)
++        last=rows[-1]['coop'];res=dict(deaths=last['deaths'],revivals=last['revivals'],checkpoint=last['transport'][3])
++        return f'respawn-{"on" if on else "off"}',last['deaths'][0]==1 and last['transport'][3]>0 and last['revivals'][0]==int(on),res
++    jobs=[(change,(link,seat,view,0)) for link in ('down','right') for seat in (0,1) for view in ('shared','split')]
++    jobs+=[(waiting,0),(waiting,1),(lost,0),(lost,1),(respawn,True),(respawn,False)]
++    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
++    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
++    assert all(ok for _,ok,_ in done)
++    (a.out/'summary.json').write_text(json.dumps(dict(result='pass',cases={n:r for n,_,r in done}),indent=2)+'\n')
++
++if __name__=='__main__':main()
