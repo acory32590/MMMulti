@@ -1,12 +1,14 @@
 diff --git a/README.md b/README.md
-index 14faa9b..1d91bb2 100644
+index 14faa9b..fa0dcf8 100644
 --- a/README.md
 +++ b/README.md
-@@ -218,6 +218,14 @@ retains native sliding, and uses MM4's half/full charge timing and sound driver.
+@@ -218,6 +218,16 @@ retains native sliding, and uses MM4's half/full charge timing and sound driver.
  The source image is not included. Proto Man also has his own portrait in the
  native pause menu; the original life and E-Tank counters remain in place.
  
-+In the shared view neither player can leave the other behind. The camera sits
++In the shared view each player has their own health and weapon bars at the left,
++player 2's below player 1's, with Proto Man's health tinted red and the boss's
++bar at the right. Neither player can leave the other behind. The camera sits
 +midway between them, and a player who gets 208 pixels ahead stops until the
 +partner follows. When a player leaves by a ladder or a drop while the camera is
 +elsewhere, both wait the moment it takes to scroll there. Each player keeps
@@ -112,7 +114,7 @@ index cb41f43..1e35fed 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..5e1f010 100644
+index da3d2dc..0aba111 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
 @@ -88,9 +88,12 @@ static uint8_t s_coil_stack;
@@ -341,7 +343,17 @@ index da3d2dc..5e1f010 100644
  void mm3_coop_frame_begin(void)
  {
      L.advanced = 0;
-@@ -1196,9 +1310,14 @@ bool mm3_coop_option(const char *name, const char *value)
+@@ -1041,6 +1155,9 @@ void mm3_coop_primary_done(void)
+ int mm3_coop_primary_seen(void) { return P.seen; }
+ static int picture_owner(void)
+ { return P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown) ? P.shown_owner : C.anchor; }
++int mm3_coop_playing(int seat) { return available(seat); }
++int mm3_coop_picture_current(void)
++{ return s_on && C.initialized && P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown); }
+ int mm3_coop_insert_slot(void)
+ {
+     int owner = picture_owner();
+@@ -1196,9 +1313,14 @@ bool mm3_coop_option(const char *name, const char *value)
          if (strcmp(value,"on") && strcmp(value,"off")) return false;
          s_wait_both = !strcmp(value,"on");return true;
      }
@@ -357,7 +369,7 @@ index da3d2dc..5e1f010 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,14 +1455,17 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,14 +1458,17 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -378,7 +390,7 @@ index da3d2dc..5e1f010 100644
      mm3_coop_option("--coop","on");mm3_coop_option("--coop-view",view);
  }
 diff --git a/mm3_coop.h b/mm3_coop.h
-index f6d2992..2841314 100644
+index f6d2992..554891d 100644
 --- a/mm3_coop.h
 +++ b/mm3_coop.h
 @@ -6,6 +6,8 @@ int mm3_coop_scene_active(void);
@@ -390,6 +402,15 @@ index f6d2992..2841314 100644
  int mm3_coop_test_pokes(void);
  int mm3_coop_view_locked(void);
  void mm3_coop_view_policy(void);
+@@ -15,6 +17,8 @@ int mm3_coop_nearest(int world_x, int world_y);
+ int mm3_coop_spawn_project(int seat);
+ int mm3_coop_seat(void);
+ int mm3_coop_character(int seat);
++int mm3_coop_playing(int seat); /* not defeated: their health bar shows their energy */
++int mm3_coop_picture_current(void); /* the captured picture is the one on screen */
+ int mm3_coop_read(int seat, unsigned address);
+ int mm3_coop_world_slot(unsigned slot);
+ int mm3_coop_helper_slot(unsigned slot);
 diff --git a/mm3_net.c b/mm3_net.c
 index 023a9ba..8e60a78 100644
 --- a/mm3_net.c
@@ -447,11 +468,112 @@ index 30a89cb..68e9cc0 100644
      int proto, real, start, weapons;
      int charge, sound, flash, wide, lines, flicker;
  } Mm3Settings;
+diff --git a/mm3_proto.c b/mm3_proto.c
+index 6ed28f1..38e9cf8 100644
+--- a/mm3_proto.c
++++ b/mm3_proto.c
+@@ -194,7 +194,10 @@ static int body_pose(int native_definition)
+     int throwing = firing && ram(0xA0) == 0x0A;
+     if (S.teleport) return CYC_PROTO_TELEPORT;
+     if (state == 0x0E || state == 0x07) return -1; /* retain native death effects */
+-    if (state == 6) return native_definition == 0x0D ? -1 : CYC_PROTO_HURT;
++    /* A hit alternates the hurt body with a white burst. Only the burst stays
++     * native: $0E on foot, $79 and the closing $7E (bank $1B) in Rush Marine. */
++    if (state == 6) return (animation == 0x11 && native_definition == 0x0E) ||
++        (animation == 0xB1 && (native_definition == 0x79 || native_definition == 0x7E)) ? -1 : CYC_PROTO_HURT;
+     if (state == 2) return CYC_PROTO_SLIDE;
+     if (state == 4 || state == 0x0D || state == 0x11 || state == 0x12 || state == 0x13) {
+         if (native_definition == 0x13) return CYC_PROTO_TELEPORT_PARTIAL;
 diff --git a/mm3_widescreen.c b/mm3_widescreen.c
-index 9763e9b..f74884d 100644
+index 9763e9b..70fd5fa 100644
 --- a/mm3_widescreen.c
 +++ b/mm3_widescreen.c
-@@ -637,16 +637,7 @@ static int panels_set(const uint8_t *in,int size)
+@@ -264,7 +264,7 @@ typedef struct {
+     uint8_t x,y,tile,attr,pattern[16],palette[4];
+ } PanelHud;
+ typedef struct {
+-    uint8_t active,native_scene,stage,hud_count[2],reserved[3];
++    uint8_t active,native_scene,stage,hud_count[2],shared_hud,reserved[2];
+     int16_t left[2],camera;
+     uint8_t tiles[2][30][33],palettes[2][30][33];
+     uint64_t hud_mask;
+@@ -570,12 +570,15 @@ static int hud_part(uint16_t address)
+     }
+     return 0;
+ }
+-static void panel_hud(int seat)
++static void panel_hud(int seat, int live)
+ {
+     if (!cyc_mod_isolate_begin()) return;
+-    for (int a = 0xA0; a <= 0xAD; a++) cyc_mod_poke((uint16_t)a,(uint8_t)mm3_coop_read(seat,a));
+-    cyc_mod_poke(0xB1,(uint8_t)mm3_coop_read(seat,0xB1));
+-    cyc_mod_poke(0xEB,(uint8_t)mm3_coop_read(seat,0xEB));
++    if (!live) {
++        for (int a = 0xA0; a <= 0xAD; a++) cyc_mod_poke((uint16_t)a,(uint8_t)mm3_coop_read(seat,a));
++        cyc_mod_poke(0xB1,(uint8_t)mm3_coop_read(seat,0xB1));
++        cyc_mod_poke(0xEB,(uint8_t)mm3_coop_read(seat,0xEB));
++    }
++    if (!live && s_panel_build.shared_hud && !mm3_coop_playing(seat)) cyc_mod_poke(0xA2,0x80);
+     cyc_mod_poke(0x97,4); cyc_mod_poke(0xF7,0);
+     CycModRegs r = {0}; cyc_mod_regs(&r);
+     int ok = cyc_mod_call(0xFF45,&r) && cyc_mod_call(0xF298,&r);
+@@ -586,14 +589,35 @@ static void panel_hud(int seat)
+             p->x = ram(0x203+at); p->y = ram(0x200+at); p->tile = ram(0x201+at); p->attr = ram(0x202+at);
+             unsigned pattern = (ram(0xFF)&8 ? 0x1000 : 0)+p->tile*16;
+             for (int b = 0; b < 16; b++) p->pattern[b] = cyc_render_chr((uint16_t)(pattern+b));
+-            for (int c = 0; c < 4; c++) p->palette[c] = (uint8_t)(c ?
+-                mm3_coop_read(seat,0x630+(p->attr&3)*4+c)&63 : ram(0x630+(p->attr&3)*4));
++            for (int c = 0; c < 4; c++) {
++                int entry = 0x630+(p->attr&3)*4+c;
++                p->palette[c] = (uint8_t)((c && !live ? mm3_coop_read(seat,(unsigned)entry) : ram((uint16_t)entry))&63);
++            }
+         }
+     }
+     cyc_mod_isolate_end();
+ }
++/* Shared view: both meters, held in place while the players beam in (co-op has
++ * not taken over yet: both start with the native player's energy) and out. */
++static void shared_hud_build(void)
++{
++    if (mm3_coop_scene_active() || ram(0x30) == 4 || !s_panel_build.shared_hud) {
++        memset(&s_panel_build,0,sizeof s_panel_build);
++        s_panel_build.shared_hud = 1;
++        for (int seat = 0; seat < 2; seat++) panel_hud(seat,!mm3_coop_scene_active());
++        return;
++    }
++    s_panel_build.hud_mask = 0;
++    if (!(ram(0xB3)&0x80)) for (int seat = 0; seat < 2; seat++) {
++        int kept = 0; /* the boss's meter leaves when the original drops it */
++        for (int i = 0; i < s_panel_build.hud_count[seat]; i++)
++            if (s_panel_build.hud[seat][i].x != 0x28) s_panel_build.hud[seat][kept++] = s_panel_build.hud[seat][i];
++        s_panel_build.hud_count[seat] = (uint8_t)kept;
++    }
++}
+ static void panels_build(void)
+ {
++    if (mm3_coop_enabled() && !mm3_coop_independent() && (ram(0xB2)&0x80)) { shared_hud_build(); return; }
+     memset(&s_panel_build,0,sizeof s_panel_build);
+     if (!mm3_coop_independent() || !mm3_coop_scene_active() || s_stage != ram(0x22)) return;
+     int left[2]; if (!mm3_coop_view_rects(left)) return;
+@@ -603,7 +627,7 @@ static void panels_build(void)
+         s_panel_build.left[seat] = (int16_t)left[seat];
+         for (int y = 0; y < 30; y++) for (int x = 0; x < 33; x++)
+             level_tile(((left[seat]&~7)+x*8)/8,y,&s_panel_build.tiles[seat][y][x],&s_panel_build.palettes[seat][y][x]);
+-        panel_hud(seat);
++        panel_hud(seat,0);
+     }
+ }
+ typedef struct { char magic[4]; PanelFrame build,shown; } PanelState;
+@@ -620,7 +644,7 @@ static int panels_valid(const uint8_t *in,int size)
+     if (memcmp(n.magic,"VP02",4)) return 0;
+     const PanelFrame *f[] = {&n.build,&n.shown};
+     for (int k = 0; k < 2; k++) {
+-        if (f[k]->active > 1 || f[k]->native_scene > 1 || (f[k]->active && f[k]->stage >= STAGE_COUNT)) return 0;
++        if (f[k]->active > 1 || f[k]->shared_hud > 1 || f[k]->native_scene > 1 || (f[k]->active && f[k]->stage >= STAGE_COUNT)) return 0;
+         for (int seat = 0; seat < 2; seat++) {
+             if (f[k]->hud_count[seat] > 21 || (f[k]->active && f[k]->left[seat] < 0)) return 0;
+             for (int y = 0; y < 30; y++) for (int x = 0; x < 33; x++) if (f[k]->palettes[seat][y][x] > 3) return 0;
+@@ -637,16 +661,7 @@ static int panels_set(const uint8_t *in,int size)
      return 1;
  }
  
@@ -469,6 +591,74 @@ index 9763e9b..f74884d 100644
  {
      /* Before the host validates hook sites (cyc_session_start). */
      if (!nes_mod_register_function_entry_plugin(HOOK_SPAWN, 0x9C11, spawn_edges) ||
+@@ -859,6 +874,36 @@ static int sprite_place(int slot, int x, int y, int *out_x, void *user)
+     if (mm3_coop_independent()) return 1; /* both personal packets are private */
+     return mm3_proto_place_sprite(slot,p->body,p->out,p->width,p->origin,p->opaque);
+ }
++/* One 8x8 part of a personal meter; red marks Proto Man's health. */
++static void hud_part_paint(uint32_t *out,int width,const PanelHud *p,int dx,int dy,int red,const uint8_t *opaque)
++{
++    for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
++        int py = p->y+1+y+dy,px = p->x+x+dx;
++        if (py < 0 || py >= 240 || px < 0 || px >= width || !(cyc_render_line_mask(py)&16)) continue;
++        int row = p->attr&128 ? 7-y : y,bit = p->attr&64 ? x : 7-x;
++        int v = ((p->pattern[row]>>bit)&1)|(((p->pattern[row+8]>>bit)&1)<<1);
++        if (!v || ((p->attr&32) && opaque && opaque[py*width+px])) continue;
++        uint32_t c = cyc_render_color_value(p->palette[v]);
++        if (red && (c&0xFFFFFFu)) {
++            unsigned r = c>>16&255,g = c>>8&255,b = c&255;
++            c = 0xFF000000u|((r*3+255)/4<<16)|((g*3+64)/4<<8)|(b*3+64)/4;
++        }
++        out[py*width+px] = c;
++    }
++}
++/* Both players' meters, one above the other at the left, and the boss's at the
++ * right: the same places as in the other games. */
++static void shared_hud_paint(uint32_t *out,int width)
++{
++    for (int seat = 0; seat < 2; seat++) for (int i = s_panel_frame.hud_count[seat]-1; i >= 0; i--) {
++        const PanelHud *p = &s_panel_frame.hud[seat][i];
++        if (p->x == 0x28) { if (!seat) hud_part_paint(out,width,p,width-16-0x28,-5,0,NULL); }
++        else {
++            int life = p->x == 0x18;
++            hud_part_paint(out,width,p,life ? 8-0x18 : 24-0x10,-5+seat*76,life && mm3_coop_character(seat),NULL);
++        }
++    }
++}
+ static void combined_sprites(uint32_t *out, int width, int origin, const uint8_t *opaque, int wide)
+ {
+     uint64_t hud = 0;
+@@ -868,24 +913,18 @@ static void combined_sprites(uint32_t *out, int width, int origin, const uint8_t
+     int ready=1;
+     for(int i=0;i<5;i++)if(oam[i*4]!=0x80 || oam[i*4+1]!=0x40+i || oam[i*4+2] || oam[i*4+3]!=0x6C+i*8)ready=0;
+     int intro=ready || (ram(0xEA)==0x74 && ram(0xEB)==0x75 && ram(0x611)==0x30);
+-    uint64_t skip = mm3_coop_independent() && s_panel_frame.active ? hud : 0;
++    int shared = mm3_coop_enabled() && !mm3_coop_independent() && s_panel_frame.shared_hud &&
++        ram(0xF8) != 1 && (hud || mm3_coop_picture_current());
++    uint64_t skip = shared || (mm3_coop_independent() && s_panel_frame.active) ? hud : 0;
+     SpritePaint p = {out,opaque,intro?0:mm3_proto_picture_mask(),skip,wide ? hud : 0,ready?31:0,width,origin,intro?-1:mm3_coop_insert_slot(),wide && !intro ? s_wide_n[s_wide_shown]-1 : -1};
+     cyc_render_sprites(out,width,240,origin,opaque,sprite_place,&p);
+     paint_events(&p,-1);
++    if (shared) shared_hud_paint(out,width);
+ }
+ static void panel_hud_paint(uint32_t *out,int seat)
+ {
+-    for (int i = s_panel_frame.hud_count[seat]-1; i >= 0; i--) {
+-        const PanelHud *p = &s_panel_frame.hud[seat][i];
+-        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+-            int py = p->y+1+y,px = p->x+x;
+-            if (py >= 240 || px >= 256 || !(cyc_render_line_mask(py)&16)) continue;
+-            int row = p->attr&128 ? 7-y : y,bit = p->attr&64 ? x : 7-x;
+-            int v = ((p->pattern[row]>>bit)&1)|(((p->pattern[row+8]>>bit)&1)<<1);
+-            if (v && (!(p->attr&32) || !s_panel_opaque[py*256+px]))
+-                out[py*256+px] = cyc_render_color_value(p->palette[v]);
+-        }
+-    }
++    for (int i = s_panel_frame.hud_count[seat]-1; i >= 0; i--)
++        hud_part_paint(out,256,&s_panel_frame.hud[seat][i],0,0,0,s_panel_opaque);
+ }
+ static void panel_scene(uint32_t *out,int seat)
+ {
 diff --git a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
 index 2495b24..100c434 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
@@ -643,6 +833,80 @@ index 0000000..eb5d5a6
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)
 +    (run.out/'summary.json').write_text(json.dumps(dict(result='pass',cases={n:r for n,_,r in done}),indent=2)+'\n')
++if __name__=='__main__':main()
+diff --git a/tests/coop/pictures.py b/tests/coop/pictures.py
+new file mode 100644
+index 0000000..9213f7b
+--- /dev/null
++++ b/tests/coop/pictures.py
+@@ -0,0 +1,68 @@
++#!/usr/bin/env python3
++"""What the shared view shows: a health bar for each player, and Proto Man staying himself when hit.
++
++Reads the program's own pictures. Both bars are checked while beaming in, with
++different energy, and with either player defeated; the hit is checked in every
++frame for both characters as player 1 and in every view.
++"""
++import argparse,concurrent.futures,json,pathlib,struct,zlib
++import coop_run as T
++
++def read(path):
++    data=path.read_bytes();at=8;packed=b''
++    while at<len(data):
++        size,kind=struct.unpack('>I4s',data[at:at+8]);body=data[at+8:at+8+size];at+=12+size
++        if kind==b'IHDR':width,height,_,color=struct.unpack('>IIBB',body[:10])
++        if kind==b'IDAT':packed+=body
++    raw=zlib.decompress(packed);step={2:3,6:4}[color];span=width*step;last=bytearray(span);rows=[]
++    for y in range(height):
++        how=raw[y*(span+1)];line=bytearray(raw[y*(span+1)+1:(y+1)*(span+1)])
++        for x in range(span if how else 0):
++            a=line[x-step] if x>=step else 0;b=last[x];c=last[x-step] if x>=step else 0
++            p=a+b-c;near=min((abs(p-a),0,a),(abs(p-b),1,b),(abs(p-c),2,c))[2]
++            line[x]=(line[x]+(0,a,b,(a+b)//2,near)[how])&255
++        last=line;rows.append([tuple(line[x:x+3]) for x in range(0,span,step)])
++    return rows
++def meter(rows,seat):
++    """Lit lines of a player's bar: one for each unit of energy; None when no bar is drawn."""
++    part=[[rows[y][x] for x in range(8,16)] for y in range(20+76*seat,76+76*seat)]
++    lit=[r for r in part if r.count((0,0,0))<4]
++    return len(lit) if all(r.count((0,0,0))>=2 for r in part) else None
++def blue(rows,x,y):
++    """Pixels in Mega Man's two blues around a player."""
++    return sum(b>200 and r<100 for row in rows[max(0,y-20):y+16] for r,_,b in row[max(0,x-16):x+16])
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for n in ('rom','exe','out'):p.add_argument('--'+n,type=pathlib.Path,required=True)
++    a=p.parse_args();R=T.Runner(a)
++    # Pictures are large, so each setup boots once and the cases start from saves.
++    setups={'shared':(),'proto1':('--coop-p1','protoman'),'view2':('--coop-view','p2')}
++    def boot(key):
++        d,_=R.play('boot-'+key,T.BOOT,setups[key],7301,(6985,7300))
++        return {f:d/f'{f}.cycstate' for f in (6985,7300)}
++    with concurrent.futures.ThreadPoolExecutor(3) as pool:states=dict(zip(setups,pool.map(boot,setups)))
++    def shots(name,pokes,frames,setup='shared',start=7300):
++        d,r=R.play(name,[f'{start} -'],['--load-state',str(states[setup][start]),*setups[setup],
++            '--present-out',str(R.out/name/'p.png'),'--present-every','1',*pokes],max(frames)+2)
++        return {f:(read(d/f'p_{f:05d}.png'),r[f]) for f in frames}
++    def bars(name,want,pokes=(),frames=(7330,),start=7300):
++        got={f:[meter(v[0],0),meter(v[0],1)] for f,v in shots(name,pokes,frames,start=start).items()}
++        return name,all(g==want for g in got.values()),{'want':want,'got':got}
++    def health(seat,value):return ['--coop-test-poke',f'7310:{seat+1}:A2:{0x80|value:X}']
++    def hit(name,seat,mega,setup='shared'):
++        # Only this player is hit; the other stands well clear.
++        pokes=T.place(7302,seat^1,200,180)+T.place(7302,seat,60,180)+T.poke(7310,seat,state=6);got=[]
++        for rows,r in shots(name,pokes,range(7311,7330),setup).values():
++            q=r['players'][seat]
++            if q['state']==6:got.append(blue(rows,q['x']-(r['camera'] if setup!='view2' else 0),q['y']))
++        return name,len(got)>8 and (max(got)>40 if mega else max(got)<12),{'mega_man':mega,'blue':got}
++    jobs=[(bars,'bars-full',[28,28]),(bars,'bars-beam-in',[28,28],(),(6995,7005,7016),6985),(bars,'bars-energy',[10,20],health(0,10)+health(1,20)),
++        (bars,'bars-player-1-out',[0,28],health(0,0)),(bars,'bars-player-2-out',[28,0],health(1,0)),
++        (hit,'hit-proto-as-2',1,False),(hit,'hit-mega-as-1',0,True),(hit,'hit-proto-as-1',0,False,'proto1'),(hit,'hit-proto-view-2',1,False,'view2')]
++    ok=True
++    with concurrent.futures.ThreadPoolExecutor(3) as pool:
++        for work in [pool.submit(*j) for j in jobs]:
++            name,good,detail=work.result();ok&=good;print('ok  ' if good else 'FAIL',name,json.dumps(detail),flush=True)
++    raise SystemExit(not ok)
 +if __name__=='__main__':main()
 diff --git a/tests/coop/shared_screen.py b/tests/coop/shared_screen.py
 new file mode 100644
