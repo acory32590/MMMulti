@@ -103,10 +103,10 @@ MM1, MM2, MM4, MM5 and MM6 in about 20 seconds; MM3 keeps its own check.
 | Both health bars drawn, each showing its player's energy | Pass | Pass | Pass | Pass | Pass |
 | A defeated player's bar is empty | Pass | Pass | Pass | Pass | Pass |
 | Proto Man never shown as Mega Man when hit | Pass | Pass | Pass | Pass | Pass |
-| The white burst flashes when Proto Man is hit | **Missing** | Pass | Pass | Pass | **Missing** |
+| The white burst flashes when Proto Man is hit | Fixed | Pass | Pass | Pass | Fixed |
 
-- **To fix, one pull request each:** when Proto Man is hit in MM1 and MM6 he
-  holds his hurt pose without the white burst that Mega Man has. The tool exits
-  with an error until both are fixed.
+- **Fixed, one pull request each:** in MM1 and MM6 Proto Man held his hurt pose
+  without the white burst that Mega Man has. In MM6's Power and Jet suits his
+  head covered the burst; the tool now checks the suits too.
 - MM1's `coop/controls` passes after the change in goal 3.
 - Not covered: hits in the split and single-player views.

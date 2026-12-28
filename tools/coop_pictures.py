@@ -13,6 +13,8 @@ hit    An enemy hits one player. If that is Proto Man, no frame may show Mega
        Man, and the white burst must flash as it does for Mega Man. The same
        hit on Mega Man is the reference: it must show his blue and the burst,
        or the check sees nothing.
+suit   Mega Man 6 only: the same in the Power and Jet suits, where only Proto
+       Man's head is drawn. It must not cover the burst.
 out    The same hit at the last unit of energy: that player's bar goes empty
        and the other player's stays full.
 
@@ -36,6 +38,8 @@ sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'ports/MegaMan2NESRecomp/tools')
 import qa_route  # noqa: E402
 from port_checks import GAMES, ROMS, env  # noqa: E402
 
+# Mega Man 6: suit, its weapon and its fuel, for no suit, Power and Jet.
+SUIT = ({}, {0x9B: 1, 0x699: 1, 0x9C: 27}, {0x9B: 2, 0x699: 7, 0x9C: 27})
 CONTACT = 6     # frames the enemy stays: it must be gone before the pictures count
 
 
@@ -191,10 +195,10 @@ def check(game, exe, out):
         want = [(v & 0x1F) + base for v in energy]
         return name, got == want, {'want': want, 'got': got}
 
-    def hit(seat, first):
-        name = f'hit-{"proto" if seat != first else "mega"}-as-{seat + 1}'
+    def hit(seat, first, suit=0):
+        name = f'{("hit", "suit-power", "suit-jet")[suit]}-{"proto" if seat != first else "mega"}-as-{seat + 1}'
         x, place = s['at'][0], s['ready'] + 5
-        pokes = poke(place, seat, {s['x']: s['at'][0], **s['pose']}) + poke(place, seat ^ 1, {s['x']: s['at'][1]})
+        pokes = poke(place, seat, {s['x']: s['at'][0], **s['pose'], **SUIT[suit]}) + poke(place, seat ^ 1, {s['x']: s['at'][1]})
         pictures = shots(name, first, [*s['foe'](hit_at, x), f'{hit_at + CONTACT} POKE {s["gone"]:04X} 00'], pokes,
                          range(hit_at + CONTACT + 2, hit_at + 34))
         return name, *([count(p, x, test) for p in pictures] for test in (blue, red, white))
@@ -214,6 +218,8 @@ def check(game, exe, out):
                 *(pool.submit(defeat, seat) for seat in (0, 1))]
         # first: who is player 1 (0 Mega Man, 1 Proto Man)
         hits = {(seat, first): pool.submit(hit, seat, first) for seat in (0, 1) for first in (0, 1)}
+        suits = {(suit, seat, first): pool.submit(hit, seat, first, suit)
+                 for suit in (1, 2) for seat in (0, 1) for first in (0, 1)} if game == 'mm6' else {}
         results += [w.result() for w in work]
         for seat in (0, 1):
             _, seen, _, burst = hits[seat, seat].result()              # Mega Man in this seat
@@ -225,6 +231,11 @@ def check(game, exe, out):
             results.append((name, ok, {'mega_blue': seen, 'proto_blue': blues, 'proto_red': reds}))
             flash, own = max(burst) - min(burst), max(whites) - min(whites)
             results.append((name.replace('hit', 'burst'), flash > 100 and own > flash * 0.7,
+                            {'mega_white': burst, 'proto_white': whites}))
+        for suit, seat in sorted({k[:2] for k in suits}):
+            _, _, _, burst = suits[suit, seat, seat].result()
+            name, _, _, whites = suits[suit, seat, seat ^ 1].result()
+            results.append((name, max(burst) - min(burst) > 100 and abs(max(whites) - max(burst)) < 12,
                             {'mega_white': burst, 'proto_white': whites}))
     return results
 

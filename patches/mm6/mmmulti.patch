@@ -501,6 +501,21 @@ index 8e03d1b..3716c22 100644
  int mm6_net_locked(void);
  int mm6_net_view_allowed(int mode);
  int mm6_net_simulation_width(int local_width);
+diff --git a/src/mm6_proto.c b/src/mm6_proto.c
+index bc256bd..e94d79c 100644
+--- a/src/mm6_proto.c
++++ b/src/mm6_proto.c
+@@ -179,6 +179,10 @@ void mm6_proto_body(Mm6ProtoBody *b) {
+         int known=a<=4 || a==7 || a==8 || a==10 || a==12 || a==14 || a==15 || a==24;
+         if(b->form)b->active=(uint8_t)(b->active?2:0);
+         else if(!known)b->active=0;
++        /* MMMulti: the hurt sequence (plain, Power suit, Jet suit) alternates
++         * the body with a white burst, its second frame. That stays native. */
++        int sequence=(R(0x527)<<8)|R(0x53E);
++        if((sequence==0xB6EA || sequence==0xB78B || sequence==0xB80C) && R(0x510)==2)b->active=0;
+     }
+ }
+ void mm6_proto_power(void) {memset(s_players,0,sizeof s_players);for(int i=0;i<2;i++){s_players[i].selected=(uint8_t)s_start;s_players[i].native_animation=255;}mm6_view_power();}
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
 index 0000000..1bdd340
