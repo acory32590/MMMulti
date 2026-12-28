@@ -114,11 +114,15 @@ index cb41f43..1e35fed 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..0aba111 100644
+index da3d2dc..90b7c33 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
-@@ -88,9 +88,12 @@ static uint8_t s_coil_stack;
- static uint8_t s_checkpoints[23][8];
+@@ -85,12 +85,15 @@ typedef struct {
+ static HelperPlatform H;
+ static int s_coil_prefix,s_coil_stopped;
+ static uint8_t s_coil_stack;
+-static uint8_t s_checkpoints[23][8];
++static uint8_t s_checkpoints[23][8],s_doors[23][16];
  static int s_checkpoint_tables;
  static int s_on, s_roster, s_view, s_wait_both, s_inside, s_projectiles;
 +static int s_checkpoint_respawn = 1; /* MMMulti: dead players rejoin when a survivor reaches a checkpoint */
@@ -263,7 +267,15 @@ index da3d2dc..0aba111 100644
      int old = ram(0xF9)*256+ram(0xFC),x = ram(0x360)+ram(0x380)*256;
      if (x >= old && x < old+256) return blocked;
      int next = x-128;
-@@ -442,7 +530,7 @@ static int transition_begin(uint16_t address)
+@@ -434,6 +522,7 @@ static int before_camera(uint16_t address)
+     if (next+256 > hi) next = hi-256;
+     source_camera(next);return blocked;
+ }
++static int first_boss_door(void);
+ static int transition_begin(uint16_t address)
+ {
+     if (!s_on || !C.initialized || s_inside || C.scope || C.ai || cyc_mod_isolated() || T.active) return 0;
+@@ -442,7 +531,7 @@ static int transition_begin(uint16_t address)
      wait_finish(0);
      capture(&C.players[C.anchor]);
      for (int seat = 0; seat < 2; seat++) {
@@ -272,7 +284,47 @@ index da3d2dc..0aba111 100644
          for (int slot = 1; slot < 16; slot++) if (!mm3_coop_world_slot(slot)) poke(0x300+slot,0);
          poke(0x5B,0);poke(0x5C,0);poke(0x32,0); poke(0xB5,0); capture(&C.players[seat]);
      }
-@@ -677,6 +765,7 @@ int mm3_coop_dispatch(void)
+@@ -451,6 +540,10 @@ static int transition_begin(uint16_t address)
+     T.banks[0] = ram(0xF4); T.banks[1] = ram(0xF5);
+     memcpy(T.scratch,cyc_cpu_ram(),sizeof T.scratch);
+     if (address == 0xE2A5) T.horizontal++; else T.vertical++;
++    /* Passing it brings a dead partner back, as in Mega Man 2. Most of these
++     * doors lead to a checkpoint; the first Doc Robots' and Wily's don't. */
++    if (address == 0xE2A5 && s_checkpoint_respawn && first_boss_door())
++        for (int seat = 0; seat < 2; seat++) if (!(L.withdrawn & (1u << seat)) && !simulation_alive(seat)) L.revive |= (uint8_t)(1u << seat);
+     follow_partner();
+     /* The native shutter waits reuse old OAM. Publish the paired entry pose
+      * before them, then restore the native PRG mapping and entry temporaries.
+@@ -482,7 +575,10 @@ static int checkpoint(void)
+         if (!bytes || size < 0x40000 || cyc_mod_copy_cart_payload(bytes,size) != size) {
+             free(bytes); s_checkpoint_tables = -1; C.failures++; return -1;
+         }
+-        for (int stage = 0; stage < 23; stage++) memcpy(s_checkpoints[stage],bytes + stage*8192 + 0xAF8,8);
++        for (int stage = 0; stage < 23; stage++) {
++            memcpy(s_checkpoints[stage],bytes + stage*8192 + 0xAF8,8);
++            memcpy(s_doors[stage],bytes + stage*8192 + 0xA30,16);
++        }
+         free(bytes); s_checkpoint_tables = 1;
+     }
+     if (s_checkpoint_tables < 0 || ram(0x22) >= 23) return -1;
+@@ -493,6 +589,16 @@ static int checkpoint(void)
+     }
+     return index;
+ }
++/* MMMulti: is the room change now starting the first of a pair of boss doors?
++ * E2A5's caller finds a door from the screen being left: $AA31 from screen
++ * $AA30 on, and from three screens later $AA39, counted from $AA38. */
++static int first_boss_door(void)
++{
++    checkpoint();
++    if (s_checkpoint_tables < 0 || ram(0x22) >= 23) return 0;
++    const uint8_t *door = s_doors[ram(0x22)];int screen = ram(0xF9);
++    return screen == door[0] ? door[1] != 0 : screen >= door[0]+3 && screen == door[8] && door[9];
++}
+ static void initialize(void)
+ {
+     memset(&E,0,sizeof E);
+@@ -677,6 +783,7 @@ int mm3_coop_dispatch(void)
      /* Preserve the parked ladder/fall pose until the real native camera can
       * consume it. A released Up button must not detach an orphan survivor. */
      if (E.resume&(1u<<C.anchor)) return 1;
@@ -280,7 +332,7 @@ index da3d2dc..0aba111 100644
      int guest = C.anchor ^ 1;
      if ((E.waiting|E.resume)&(1u<<guest)) return 0;
      CycModRegs original = {0}, r; cyc_mod_regs(&original); r = original;
-@@ -695,6 +784,7 @@ int mm3_coop_dispatch(void)
+@@ -695,6 +802,7 @@ int mm3_coop_dispatch(void)
          }
          poke(0x3C0, y);
      } else if (teleport != TELE_HIDDEN) ok = native_call(0xCD34, &r, 0);
@@ -288,7 +340,7 @@ index da3d2dc..0aba111 100644
      if (ok && teleport == TELE_OUT && ram(0x3E0)) {
          L.teleport[guest] = TELE_HIDDEN; poke(0x300, 0);
      } else if (ok && teleport == TELE_OPEN && !ram(0x30)) {
-@@ -883,7 +973,7 @@ static void select_tick(void)
+@@ -883,21 +991,45 @@ static void select_tick(void)
          int next = checkpoint();
          if (next > L.checkpoint) {
              L.checkpoint = (int8_t)next;
@@ -297,7 +349,8 @@ index da3d2dc..0aba111 100644
          }
          for (int seat = 0; seat < 2; seat++) if ((L.revive & (1u << seat)) && !L.teleport[seat]) {
              int x,y;
-@@ -891,13 +981,36 @@ static void select_tick(void)
++            if (available(seat)) { L.revive &= (uint8_t)~(1u << seat); continue; }
+             if (safe_rejoin(seat ^ 1,&x,&y)) { transport(seat,1,x,y,1); L.revive &= (uint8_t)~(1u << seat); }
          }
      }
  }
@@ -335,7 +388,7 @@ index da3d2dc..0aba111 100644
      if (!alive(C.anchor) && alive(C.anchor ^ 1)) {
          change_anchor(C.anchor^1);
          poke(0x14, 0); poke(0x16, C.players[C.anchor].held);
-@@ -905,6 +1018,7 @@ void mm3_coop_frame_end(void)
+@@ -905,6 +1037,7 @@ void mm3_coop_frame_end(void)
      poke(0x15, 0); poke(0x17, 0); poke(0x98, 0);
      for (int i = 0; i < 2; i++) C.players[i].previous = C.players[i].held;
  }
@@ -343,7 +396,7 @@ index da3d2dc..0aba111 100644
  void mm3_coop_frame_begin(void)
  {
      L.advanced = 0;
-@@ -1041,6 +1155,9 @@ void mm3_coop_primary_done(void)
+@@ -1041,6 +1174,9 @@ void mm3_coop_primary_done(void)
  int mm3_coop_primary_seen(void) { return P.seen; }
  static int picture_owner(void)
  { return P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown) ? P.shown_owner : C.anchor; }
@@ -353,7 +406,7 @@ index da3d2dc..0aba111 100644
  int mm3_coop_insert_slot(void)
  {
      int owner = picture_owner();
-@@ -1196,9 +1313,14 @@ bool mm3_coop_option(const char *name, const char *value)
+@@ -1196,9 +1332,14 @@ bool mm3_coop_option(const char *name, const char *value)
          if (strcmp(value,"on") && strcmp(value,"off")) return false;
          s_wait_both = !strcmp(value,"on");return true;
      }
@@ -369,7 +422,7 @@ index da3d2dc..0aba111 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,14 +1458,17 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,14 +1477,17 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -730,7 +783,7 @@ index eb813c4..f266c31 100644
  [[plugin]]
 diff --git a/tests/coop/coop_run.py b/tests/coop/coop_run.py
 new file mode 100644
-index 0000000..46bd1ee
+index 0000000..5170cb2
 --- /dev/null
 +++ b/tests/coop/coop_run.py
 @@ -0,0 +1,38 @@
@@ -745,7 +798,7 @@ index 0000000..46bd1ee
 +BOOT=['0 -','6000 START','6010 -','6200 UP','6210 -','6400 START','6410 -']
 +PERSONAL=dict(x=0x360,page=0x380,y=0x3C0,high=0x3E0,state=0x30,hurt=0x39,climb=0x440,climb_page=0x460,pose=0x5C0,active=0x300)
 +# room: number, last screen, scroll flags, screens after the first
-+FIRST=(0,3,0x23,3);PIPES=(3,7,0x20,1);BEFORE_DOOR=(11,23,0xA0,4)
++FIRST=(0,3,0x23,3);PIPES=(3,7,0x20,1);BEFORE_DOOR=(11,23,0xA0,4);DOC_DOOR=(4,8,0xA0,0)
 +
 +class Runner:
 +    def __init__(self,a):
@@ -760,8 +813,8 @@ index 0000000..46bd1ee
 +        with (d/'run.log').open('w') as log:
 +            subprocess.run(cmd,cwd=self.exe.parent,env=self.env,check=True,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
 +        return d,{r['frame']:r for r in map(json.loads,(d/'frames.jsonl').read_text().splitlines())}
-+    def boot(self,key,options):
-+        d,_=self.play('boot-'+key,BOOT,options,READY+1,[READY]);self.states[key]=(d/f'{READY}.cycstate',options)
++    def boot(self,key,options,lines=()):
++        d,_=self.play('boot-'+key,BOOT+list(lines),options,READY+1,[READY]);self.states[key]=(d/f'{READY}.cycstate',options)
 +    def case(self,name,key,room,lines,pokes,frames,extra=(),saves=()):
 +        state,options=self.states[key];number,screen,flags,length=room;at=READY+5
 +        where=[f'{at} POKE {k} {v:02X}' for k,v in (('F9',screen),('FC',0),('2A',flags),('2B',number),('2C',length),('2D',length))]
@@ -774,15 +827,18 @@ index 0000000..46bd1ee
 +def where(row):return [p['x'] for p in row['players']]
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..eb5d5a6
+index 0000000..6118066
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,69 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in the pit before Snake Man's last checkpoint and
 +the other walks through the door to it, with "Respawn at checkpoints" on and
 +off. The fall and the checkpoint are the game's own.
++Boss doors (Needle Man's Doc Robot stage, which has no checkpoint there): one player is out and the other walks through both doors. The
++partner must return in the corridor between them, and only with the option on.
++Someone defeated in that corridor stays out through the second door.
 +Charges (Charged Mega Buster): both, only the leader, or only the partner hold
 +B through a ladder and a door, each player leading, also with "Wait for both".
 +Whoever holds must keep the charge, fire nothing on the way, and fire a full
@@ -803,6 +859,16 @@ index 0000000..eb5d5a6
 +        died=any(rows[f]['players'][leader^1]['state']==14 for f in range(7350,7460));last=rows[7798];gone=last['players'][leader^1]['state']==14
 +        res=dict(died=died,room=last['room'],still_out=gone,hp=[q['hp'] for q in last['players']],failures=last['failures'])
 +        return name,died and last['room']==12 and gone==(not on) and not last['failures'],res
++    def doors(job):
++        leader,when=job;name=f'boss-doors-{when}-{leader+1}';me=pad(leader)
++        pokes=place(7347,leader^1,8*256+40,60)+place(7347,leader,8*256+200,100)+poke(7640 if when=='late' else 7400,leader^1,high=1,y=20)
++        for f in range(7347,8000,60):pokes+=poke(f,leader,hurt=127)
++        _,rows=run.case(name,'doc',DOC_DOOR,[f'7460 {me}RIGHT',f'8000 {me}-'],pokes,8000,['--coop-checkpoint-respawn','off' if when=='off' else 'on'])
++        page=lambda f:rows[f]['players'][leader]['x']>>8;out=lambda f:rows[f]['players'][leader^1]['state']==14
++        corridor=[f for f in rows if f>=7460 and page(f)==9];last=rows[7998]
++        res=dict(start=[out(7455),page(7455)],corridor=out(corridor[-1]) if corridor else None,end=[out(7998),page(7998)],failures=last['failures'])
++        ok=page(7455)==8 and page(7998)==10 and out(7455)==(when!='late') and out(corridor[-1])==out(7998)==(when!='on')
++        return name,ok and last['players'][leader]['state']!=14 and not last['failures'],res
 +    def charge(job):
 +        link,leader,who,wait=job;name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '')
 +        me,peer=pad(leader),pad(leader^1);mine='+B' if who!='partner' else '';theirs='+B' if who!='leader' else ''
@@ -826,8 +892,8 @@ index 0000000..eb5d5a6
 +        ok=rooms[1]==rooms[0]+1 and not any(early) and not any(lemons) and not res['failures']
 +        return name,ok and all((kept[s]>=0x5C and full[s] and plain[s]==1) if holding[s] else (not kept[s] and not plain[s]) for s in (0,1)),res
 +    mm4=['--charge','on','--mm4-donor',str(a.donor.resolve())]
-+    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]
++    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]
 +    jobs+=[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))

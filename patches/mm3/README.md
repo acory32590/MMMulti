@@ -37,11 +37,16 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Players too far apart for the shared view are brought together:** after switching from separate views, or in an old save state, the partner beams in beside the leader. | `shared_reunite` in `mm3_coop.c` | Pulling them together by position could put a player inside a wall. |
 | **Each player has a health bar in the shared view.** Player 1's is at the top left and player 2's below it, each with its weapon bar beside it, and the boss's is at the right, as in the other games. Proto Man's is tinted red, and a defeated player's is empty. Before, only one player's bar was drawn. | `shared_hud_build` and `shared_hud_paint` in `mm3_widescreen.c` | The original draws one player's bars; only the split view drew a second set. The bars still come from the original's own routine (`$F298`), run once for each player. |
 | **Proto Man stays Proto Man when hit,** in co-op and solo. Before, he flickered between himself and Mega Man. | `body_pose` in `mm3_proto.c` | A hit alternates the hurt body (`$0D`) with a white burst (`$0E`). The code had them the wrong way round: it kept Mega Man's body and drew Proto Man over the burst. Rush Marine's hit had the same mix-up. |
+| **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. It already worked where the corridor is a checkpoint; the first Doc Robot of each Doc Robot stage and the Wily stages have none there. | `first_boss_door`, used by `transition_begin` in `mm3_coop.c` | Which screens have a first door comes from the cartridge's door table (`$AA30`). A player defeated between the doors stays out at the second one. |
 
 `--mm3-coop-log FILE` writes the co-op state of every frame, for the tests.
 
 ## Testing (2026-12-28)
 
+- **Boss doors:** `tests/coop/options.py` walks each player through both doors of
+  Needle Man's Doc Robot stage with the partner out: option on, off, and
+  defeated between the doors. The two "on" cases fail on the previous build.
+  Snake Man and Wily stage 1 were run once with a one-off script.
 - **New tests,** also run by `tools/port_checks.py`: `tests/coop/options.py`
   (respawn on and off; held charges through a ladder and a door with each
   player leading, with both, only the leader or only the partner charging, and
