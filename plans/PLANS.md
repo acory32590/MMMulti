@@ -15,7 +15,7 @@ it when a plan's status changes or a new item appears.
 | 4 | [Co-op and launcher survey, all six games](plan-04-2026-12-21-coop-and-launcher-survey.md) | Done: 3 fixes needed in every game (checkpoint-respawn option, fast forward, menu order); maturity rated below; one recomp-ui for all six |
 | 5 | [One program: six games in one executable](plan-05-2026-12-21-integration-design.md) | Done: design written, built in plan 5b |
 | 5b | [Build the one program](plan-05b-2026-12-22-build-one-program.md) | Done: all six games in one program; automated and by-hand tests pass |
-| 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | In progress: mod names, order and removals done; respawn and fast-forward options done in MM1, MM5 and MM4, MM6 next |
+| 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | In progress: mod names, order and removals done; respawn and fast-forward options done in MM1, MM5, MM4 and MM6, MM3 next |
 | 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Draft 2026-12-22, waiting for review; after plan 5b |
 | 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5b |
 | 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5b and 6 |
