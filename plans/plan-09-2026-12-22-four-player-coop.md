@@ -1,8 +1,8 @@
 # 2026-12-22 — Four-player co-op design
 
 **Status:** Draft, 2026-12-22. Split from plan 5 (goals 4 and 5). Starts
-after plan 5b (the combined program) and plan 6 (the co-op rules in every
-game).
+after plan 5b (the combined program), plan 6 (the co-op rules in every
+game) and plan 8b (Proto Man's Rush suits in MM6).
 
 Every port has 2-player co-op of the same design (plan 4): each player has a
 personal copy of the player-owned RAM, the game's world code runs once per
