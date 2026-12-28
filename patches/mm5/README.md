@@ -4,7 +4,8 @@ This patch holds MMMulti's changes to
 [MegaMan5NESRecomp](https://github.com/mstan/MegaMan5NESRecomp): a locally
 made cycle seed file, so MM5 runs fully compiled like the other five ports
 (plan `plans/plan-02b-2026-12-21-mm5-cycle-seeds.md`), and fixes from the first MM5
-co-op playtest (2026-12-21). They are MMMulti's own changes and are not sent
+co-op playtest (2026-12-21), plus the co-op options and room change of plan 6.
+They are MMMulti's own changes and are not sent
 upstream.
 
 | Patch | Applies to | Base commit |
@@ -78,9 +79,47 @@ come from the seeds.
 | **No black strip or broken terrain in the shared co-op view:** a box around P1's area, visible as Proto Man pulled the camera. | `mm5_wide.c`, `mm5_view.c`, `mm5_world.c` | The shared view centres between the players and places the console's 256-pixel picture (which follows P1) inside terrain rebuilt from the level map. Two causes. (1) MM5 hides its leftmost 8 columns (PPUMASK) while it draws the next scroll column there; placed mid-screen, that column showed as a black strip with half-drawn tiles. It is now rebuilt from the level map like the margins, and the sprite clip for those columns applies only at the real left edge, so sprites (Proto Man included) are no longer cut there. (2) The rebuild placed the level map by comparing the picture's scroll with the camera over 512 pixels, as if the scroll's nametable bit followed the page. MM5 scrolls inside one 256-pixel nametable (it keeps that bit 0), so on every odd page the rebuilt sides came from one screen to the left: the wrong terrain, or black outside the room. The comparison is now modulo 256 (also in the terrain audit, which had the same mistake). |
 | **The level stays right after climbing between screens:** later in Star Man's stage, spikes went unseen and enemies stood on nothing. | `mm5_coop.c` | When a player heads for a room exit, co-op re-centres the camera (`scene_camera`) and rebuilds MM5's scroll position `$24`/`$25` as an unsigned column. In vertical rooms MM5 leaves `$25` = `$FF` (−1), so `$24` came out 7 screens ahead; MM5's climb then drew that screen's rows (screen 20) into the visible nametable while the game, its collision and its enemies were on screen 13. Until the next room change, the picture showed the wrong room. Co-op now leaves `$24`/`$25` alone when the camera doesn't move, and reads `$25` as signed when it does. This one changes game state, so the recording diverges at the climb (frame 7425); the replay of that segment then shows the right room. |
 
+## Co-op options
+
+Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
+
+| Option | Where | Notes |
+|--------|-------|-------|
+| **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm5_coop.c`, `mm5_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
+| **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm5_coop.c`, `mm5_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+
+## Co-op room changes
+
+As in MM2 (decided 2026-12-27).
+
+| Change | Where | Notes |
+|--------|-------|-------|
+| **The partner joins the leader as soon as a room change starts** and scrolls along, whoever leads. Before, they beamed out and beamed back in afterwards. Holding Select to leave or rejoin still uses the beam. | `scene_start`, `follow_body`, `follow_arrivals` and `mm5_coop_build` in `mm5_coop.c` | The partner copies the leader's body and script state until the leader has control again. Health, weapon, energy and colors stay their own. A partner who left with Select stays out; one on the way back joins the leader. If the leader dies on the way in, the partner carries on. |
+| **Both players keep a held charge** into the next room. Before, the partner lost theirs. | `follow_body` | The buster charge (`$38`) isn't copied from the leader. |
+| **The shared view follows a sideways room change.** Before, it stood still at the edge of the old room while the players walked out of the picture, then jumped to the new one. | `geometry` in `mm5_wide.c`, `mm5_coop_scrolling` | The view was kept inside the old room. While the room scrolls it now shows the console's own picture. |
+
 The co-op state layout is unchanged, so existing save states still load. The
 new hook changes the game's mod identity, so recordings and online sessions
 are per build, as usual.
+
+## Testing (2026-12-27): options and room changes
+
+- **New test:** `tests/coop/room_change.py`, also run by `tools/port_checks.py`.
+  A drop and a sideways exit, each player leading, in shared and split view:
+  the players stay together, the view follows the camera, and both held
+  charges fire in the next room with no extra shot. Also "Wait for both
+  players", a leader who dies on the way in, and respawn on and off. The room
+  change cases fail on the previous build.
+- **MM5 checks:** all 22 pass. Of the 21 older ones, 17 match the previous run
+  and 4 differ from the frame a room change starts, as intended (`coop-boss`,
+  `coop-horizontal`, `coop-lead-right`, `coop-room`).
+- Tried with scripts, each player leading: climbing up, and a leftward exit,
+  whose movement and camera match a solo player's. Also a boss door.
+- Leaving with Select before a room change, and being on the way back when it
+  starts.
+- Both options saved in the mod settings; a boss cleared with player 1 out and
+  respawn off; two copies online on one PC, which used the host's setting with
+  no desync; a co-op save state from the previous build.
 
 ## Testing (2026-12-21)
 
