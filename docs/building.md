@@ -102,10 +102,13 @@ Save states from a game's separate port build also work: copy them into
 ```
 python tools/port_checks.py run --game mm4 --exe build/mmmulti/MMMulti.exe --out build/port-checks/mm4 --jobs 6
 python tools/port_checks.py compare <earlier run> build/port-checks/mm4
+python tools/coop_pictures.py --exe build/mmmulti/MMMulti.exe --out build/coop-pictures
 python tools/one_process_check.py --exe build/mmmulti/MMMulti.exe --out build/one-process
 ```
 
 The first runs a game's own automated checks, the second compares two runs
-frame by frame, and the third plays all six games in a row in one process.
+frame by frame, the third checks what co-op's shared view shows in every game
+but Mega Man 3 (whose own checks cover it), and the fourth plays all six games
+in a row in one process.
 Eleven of MM1's 59 checks don't pass or don't run; `plans/PLANS.md` lists
 them ("MM1 test failures from plan 2").

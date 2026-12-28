@@ -686,6 +686,23 @@ index 0000000..3bfcdf7
 +    (a.out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
 +
 +if __name__=='__main__':main()
+diff --git a/tests/coop/controls.py b/tests/coop/controls.py
+index 2cc48ff..f40c02b 100644
+--- a/tests/coop/controls.py
++++ b/tests/coop/controls.py
+@@ -34,7 +34,11 @@ def main():
+     assert (a.out/'native.png').read_bytes()==(a.out/'resume.png').read_bytes()
+     idle=run('idle',boot)
+     assert (a.out/'native.frames').read_bytes()==(a.out/'idle.frames').read_bytes()
+-    assert (a.out/'native.hash').read_bytes()==(a.out/'idle.hash').read_bytes()
++    # The trace field covers the code that ran, and the partner's own update runs
++    # different code when it walks. Memory, registers, timing and hardware must match.
++    state_of=lambda name:[[f for f in s.split() if not f.startswith('trace=')]
++                          for s in (a.out/(name+'.hash')).read_text().splitlines()]
++    assert state_of('native')==state_of('idle') and len(state_of('native'))==1480
+     assert idle[1480]['x'][1]==rows[1410]['x'][1],(idle[1480],rows[1410])
+     assert (a.out/'native.png').read_bytes()!=(a.out/'idle.png').read_bytes()
+     summary=dict(result='pass',independent_native_movement=True,controller_failures=0,
 diff --git a/tests/coop/lifecycle_edges.py b/tests/coop/lifecycle_edges.py
 index e20e9e6..8a6da72 100644
 --- a/tests/coop/lifecycle_edges.py
