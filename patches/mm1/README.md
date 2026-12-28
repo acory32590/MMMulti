@@ -39,6 +39,7 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 | **Both players keep their charge through a co-op room change,** whoever leads, and also while waiting at an exit with "Wait for both players". Before, the player carried along lost theirs, and so did player 2 when leading. Shots already in flight are still cleared. | `clear_for_room`, `mm1_coop_lead_pending` and `mm1_coop_room_blocked` in `mm1_coop.c`; `mm1_charge_room_enter` and `mm1_charge_dispatch` in `mm1_charge.c` | The carried or waiting player's combat state was reset, charge included. For a leading player 2, the room change is already flagged when their turn comes round again in the same frame, and the charge code cancels outside normal gameplay; it now skips that second turn. MM2 has the same fix. |
 | **The partner joins the leader as soon as a room change starts,** at ladders, drops and boss doors, and scrolls along with them, as in MM2. Before, they stayed in their old spot on screen while the room scrolled, then jumped to the leader. | `room_begin`, `mm1_coop_draw_begin` and `mm1_coop_video_latch` in `mm1_coop.c`; `mm1_sprites_room_enter` in `mm1_sprites.c` | The partner's picture is redrawn in the co-op world step, which stops during a room change. It is now redrawn when the change starts and on each scroll frame. Split view and "No flicker" keep their own copies, which are refreshed too. |
 | **Players stay visible while a room scrolls.** Proto Man vanished during the scroll, in solo too, and in split view both players did. | `mm1_coop_room_changing` in `mm1_coop.c`, `mm1_proto_pose_begin` in `mm1_proto_video.c`, `room_wrap` in `mm1_sprites.c` | During a scroll the player is already in the next room's 256-pixel page while the camera is still in the old one. The NES's own sprites wrap at 256; these replacement sprites didn't, so they were drawn off screen. |
+| **The white burst flashes when Proto Man is hit,** as it does for Mega Man, solo and co-op. He held his hurt pose instead. | `mm1_proto_pose_begin` in `mm1_proto_video.c` | The hit animation alternates the body (frame `$0F`) with the burst (`$1A`). The code meant to leave the burst alone, but looked for frame `$19`, which isn't in that animation. |
 
 **Co-op options (plan 6),** both on by default and the same as Mega Man 2's:
 
@@ -95,4 +96,6 @@ Abilities"). Only `manifest.toml` files change.
   a run where player 2 walks with one where they stand still. The hash's code
   trace includes player 2's own update, so it can't match. The test now leaves
   the trace out and still compares memory, registers, timing and hardware.
+- **Hit burst:** `tools/coop_pictures.py` in this repository passes for MM1 and
+  fails on the build before the fix. Solo was checked by picture.
 - **Retest by hand:** all these fixes, in co-op and (for the charge) solo.
