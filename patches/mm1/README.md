@@ -91,4 +91,8 @@ Abilities"). Only `manifest.toml` files change.
   (`build/diagnostics_backup/2026-12-27-mm1-coop-charge`, local): the carried
   player's charge was lost at frames 11548 (player 2) and 11760 (player 1); both
   now keep it. Every other part plays back exactly as recorded.
+- **`tests/coop/controls.py` (test only):** it compared the whole frame hash of
+  a run where player 2 walks with one where they stand still. The hash's code
+  trace includes player 2's own update, so it can't match. The test now leaves
+  the trace out and still compares memory, registers, timing and hardware.
 - **Retest by hand:** all these fixes, in co-op and (for the charge) solo.

@@ -1,7 +1,7 @@
 # 2026-12-22 — Open co-op checks
 
-**Status:** Draft, 2026-12-22. Split from plan 5 (goal 7). Starts after
-plan 5b, so its runs use the combined program.
+**Status:** In progress. Reviewed after plan 6 and questions answered
+2026-12-28. Split from plan 5 (goal 7).
 
 Plan 4 settled most cells of its two fix tables by reading code, plus one
 short run. The cells left "unknown" need longer runs. This plan runs them,
@@ -14,10 +14,10 @@ fixes what turns out to need fixing, and updates MM1's one outdated test.
    | Cell | Games | What the run shows |
    |------|-------|--------------------|
    | Instant room loading | MM1, MM6 | Whether a room transition pauses before scrolling (MM1's up/down transitions "scroll a whole room in with rendering held", ENGINE.md §10; MM6 has no notes). |
-   | Leftward transitions | MM4 | Whether any MM4 stage has a leftward exit; MM4 shares MM5's engine, but its co-op handles only right and vertical exits (`mm4_coop.c:686–700`). |
-   | Camera re-centring keeps the scroll state | MM3 | Whether moving the camera in a vertical room keeps the column cursor (MM3 rewrites it, `mm3_coop.c:321–335`, as MM5 did before its fix). |
-   | Shared view terrain | MM6 | Whether the rebuilt sides match on odd screens (MM6 uses the 512-pixel comparison that broke MM5, `mm6_world.c:69`, `:98`). |
-   | Partner revives after a stage clear | MM2–MM6 | Whether a partner who was dead at the boss can move in the next stage (MM1's bug: a leftover animation timer). |
+   | Exit back to an earlier screen | MM4 | Replaces "leftward transitions", which can't happen: a room's left edge is a wall, and only the right edge looks for an exit. Stage 11 (`$22` = `$0B`) has one right-side exit, on screen 22, that leads back to screen 12. Whether co-op takes both players through it. |
+   | Camera re-centring keeps the scroll state | MM3 | Whether moving the camera keeps the column cursor (MM3 rewrites it, `source_camera` in `mm3_coop.c`, as MM5 did before its fix). Plan 6's ladder and drop runs looked right; the cursor itself wasn't measured. |
+   | Split view terrain | MM6 | Replaces "shared view terrain", which only applied to widescreen: at the normal width the shared view shows the game's own picture. The split and single-player views do redraw the level (`panels_build` in `mm6_view.c`); whether they match it. |
+   | Partner revives after a stage clear | MM2–MM6 | Whether a player who was dead at the boss can move in the next stage (MM1's bug: a leftover animation timer). Each player in turn. Plan 6 saw player 1 arrive in MM3, MM4 and MM6, and move in MM4. |
 
 2. **Fix what needs fixing,** as MMMulti patches, with a check that shows
    the fix. A cell that is "not possible" or already handled just gets its
@@ -26,6 +26,18 @@ fixes what turns out to need fixing, and updates MM1's one outdated test.
    hashes without the execution-trace field, so it checks what it means to
    (P2 moves, the game state doesn't change), and record it in
    `patches/mm1/`.
+4. **Picture checks in the other five games,** like MM3's
+   `tests/coop/pictures.py`: a health bar for each player, and Proto Man
+   staying himself when hit. The developer found both MM3 bugs by hand,
+   because the game ran correctly and only the picture was wrong.
+5. **Plan 6's leftover checks,** run with scripts: MM3's Rush Jet and Rush
+   Marine at the edge of the shared screen; MM6's ladders and drops with the
+   partner far behind, and held charges with the Jet suit and in the final
+   boss rematches.
+6. **Permanent boss-clear tests.** Plan 6's were temporary scripts.
+7. **Bring `PLANS.md` up to date:** the co-op ratings and the MM5 retest
+   list. Then list each game's remaining "experimental" labels for the
+   developer to review.
 
 ## Non-goals
 
@@ -36,10 +48,9 @@ fixes what turns out to need fixing, and updates MM1's one outdated test.
 ## Approach
 
 1. **Routes:** write a short input route per cell, as plan 4 did for MM4's
-   terrain (`build/plan4/mm4/`), using each port's `qa_route.py`. Where a
-   cell needs a state deep in a game (a boss clear with the partner dead),
-   start from a save state recorded once by hand, kept local (save states
-   are ROM-derived).
+   terrain (`build/plan4/mm4/`). Reach deep places the way plan 6 did, with
+   the test options that move the players and camera, so no recorded save
+   states are needed.
 2. **Measure, don't eyeball:** each run records a number that decides the
    cell (frames between exit and scroll; the camera column cursor; MM6's
    `--world-audit`-style comparison if it has one, otherwise a picture
@@ -47,32 +58,55 @@ fixes what turns out to need fixing, and updates MM1's one outdated test.
 3. **Record** the result in plan 4's tables (with a note that plan 7
    settled it) and in this plan's Outcome.
 
+4. **Chunks,** in this order:
+   1. Picture checks (goal 4) and MM1's test (goal 3).
+   2. Boss clears (goal 6 and the revival cell).
+   3. The other cells in goal 1.
+   4. Plan 6's leftovers (goal 5), then goal 7.
+5. **Pull requests:** one for this plan and the new tests, and one more for
+   each game that needs a fix.
+
 ## Open questions
 
-1. **Save states for the boss-clear runs:** five games need a boss fight
-   reached with the partner dead. *Options:* (a) you record one save state
-   per game before a boss, kept local; (b) I write routes that play there
-   from the stage start, which is slower to write and to run.
-   *Recommendation:* (a), about five minutes per game for you. States load
-   across builds (plan 5b, Risks), so they keep working after a fix unless
-   the fix changes what co-op saves.
-2. **MM1's test lives in the port.** Updating it means an MMMulti patch to
-   MM1's tests. *Recommendation:* yes, in `patches/mm1/`; nothing goes
-   upstream.
+All answered by the developer, 2026-12-28.
+
+1. **Save states for the boss-clear runs?** Not needed; scripts reach the
+   bosses.
+2. **Update MM1's test in an MMMulti patch?** Yes, in `patches/mm1/`; nothing
+   goes upstream.
+3. **Add goals 4–7?** Yes.
+4. **When does an "experimental" label come off?** After this plan, list the
+   labels each game still has; the developer then decides which to remove.
 
 ## Affected games
 
-All six: MM1 (room loading, test 4), MM2–MM6 (partner revival), MM3, MM4,
-MM6 (their cells).
+All six. Goal 1's cells name theirs; goal 4 is MM1, MM2, MM4, MM5 and MM6;
+goal 5 is MM3 and MM6.
 
 ## Testing
 
-- Each cell's run is repeatable from its route (and save state), and its
+- Each cell's run is repeatable from its route, and its
   measured value is recorded.
 - Each fix: the same run before and after, plus the game's port checks
   unchanged apart from the fix.
 - MM1's `coop/controls` passes.
+- By hand: a few minutes of co-op per game, since scripts can't tell whether
+  something feels right.
 
 ## Outcome
 
-(Filled in afterwards.)
+**Chunk 1, 2026-12-28.** `tools/coop_pictures.py` checks the shared view in
+MM1, MM2, MM4, MM5 and MM6 in about 20 seconds; MM3 keeps its own check.
+
+| Check, with each player in turn | MM1 | MM2 | MM4 | MM5 | MM6 |
+|---|---|---|---|---|---|
+| Both health bars drawn, each showing its player's energy | Pass | Pass | Pass | Pass | Pass |
+| A defeated player's bar is empty | Pass | Pass | Pass | Pass | Pass |
+| Proto Man never shown as Mega Man when hit | Pass | Pass | Pass | Pass | Pass |
+| The white burst flashes when Proto Man is hit | **Missing** | Pass | Pass | Pass | **Missing** |
+
+- **To fix, one pull request each:** when Proto Man is hit in MM1 and MM6 he
+  holds his hurt pose without the white burst that Mega Man has. The tool exits
+  with an error until both are fixed.
+- MM1's `coop/controls` passes after the change in goal 3.
+- Not covered: hits in the split and single-player views.
