@@ -1,5 +1,5 @@
 diff --git a/mm1_charge.c b/mm1_charge.c
-index e91d4a9..8b3b144 100644
+index e91d4a9..b1d9598 100644
 --- a/mm1_charge.c
 +++ b/mm1_charge.c
 @@ -21,7 +21,7 @@ enum {HALF=1,FULL=2,HALF_AT=32,FULL_AT=92,LOOP_AT=100};
@@ -20,7 +20,16 @@ index e91d4a9..8b3b144 100644
      normal_palette();cyc_mm4_audio_stop(0x22);cyc_mm4_audio_stop(0x27);
  }
  void mm1_charge_weapon_changed(void) {
-@@ -116,6 +116,9 @@ void mm1_charge_dispatch(void) {
+@@ -109,14 +109,21 @@ static void steer(void) {
+     }
+ }
+ void mm1_charge_dispatch(void) {
+-    if(!enabled)return;
++    /* MMMulti: the player who just led a room change already had this frame's update. */
++    if(!enabled||mm1_coop_lead_pending())return;
+     if(mm1_weapon_identity()!=0||!mm1_controls_gameplay()||!R(0x6A)||mm1_proto_teleporting()||mm1_coop_seat_blocked(mm1_coop_seat())) {
+         if(mm1_weapon_identity()!=0)C.flashing=0;mm1_charge_cancel();steer();return;
+     }
      /* Ordinary recoil preserves the charge without advancing it. */
      if((R(0x420)&15)==3){steer();return;}
      int held=(R(0x14)&2)!=0,fresh=(R(0x18)&2)!=0;
@@ -28,9 +37,13 @@ index e91d4a9..8b3b144 100644
 +       held for one frame. Keep the charge through it instead of firing. */
 +    if(C.refill_gap){C.refill_gap=0;if(!held){steer();return;}}
      if(C.counter&&held) {
++        /* MMMulti: a room change or refill clears the buttons, so a B held through it looks newly pressed.
++           It is still the same hold: no regular shot. */
++        if(fresh)W(0x18,R(0x18)&~2);
          if(++C.counter>=LOOP_AT)C.counter=FULL_AT;flash();
          if(C.counter==0x32&&C.last_counter!=0x32)cyc_mm4_audio_play(0x22);
-@@ -198,6 +201,7 @@ static void frame_end(void *ctx) {
+         if(C.counter==FULL_AT&&C.last_counter==LOOP_AT-1)cyc_mm4_audio_play(0x27);
+@@ -198,6 +205,7 @@ static void frame_end(void *ctx) {
      (void)ctx;cyc_mm4_audio_frame_end();
      for(int seat=0;seat<(mm1_coop_available()?2:1);seat++) {
          Charge *n=&charges[seat];
@@ -38,7 +51,7 @@ index e91d4a9..8b3b144 100644
          for(int i=16;i<32;i++)if(R(0x600+i)==248||!(R(0x420+i)&128))n->full_hits&=~(1u<<i);
          if(report)fprintf(report,"{\"frame\":%llu,\"seat\":%d,\"counter\":%u,\"flash\":%u,\"hurt\":%u,\"half\":%llu,\"full\":%llu,\"passes\":%llu,\"kinds\":[%u,%u,%u]}\n",
              (unsigned long long)cyc_ring_frame,seat,n->counter,n->flashing,(mm1_coop_read(seat,0x420)&15)==3,
-@@ -212,7 +216,7 @@ static int get(uint8_t *out,int cap) {
+@@ -212,7 +220,7 @@ static int get(uint8_t *out,int cap) {
      memcpy(out,charges,sizeof charges);return sizeof charges;
  }
  static int valid_record(Charge n) {
@@ -48,7 +61,7 @@ index e91d4a9..8b3b144 100644
      if(n.keep&&(n.keep_slot<2||n.keep_slot>4))return 0;
      for(int i=0;i<3;i++)if(n.shot[i].kind>FULL||n.shot[i].animation>2||n.shot[i].right>1||
 diff --git a/mm1_coop.c b/mm1_coop.c
-index 6fa528b..79ad76a 100644
+index 6fa528b..9be3396 100644
 --- a/mm1_coop.c
 +++ b/mm1_coop.c
 @@ -56,6 +56,8 @@ typedef struct {
@@ -60,16 +73,17 @@ index 6fa528b..79ad76a 100644
  static uint16_t addresses[MAX_PERSONAL],indices[2048];
  static int address_count;
  static FILE *report;
-@@ -88,6 +90,8 @@ int mm1_coop_draw_camera(void){return C.drawing==2?private_camera:R(0x1B)*256+R(
+@@ -88,6 +90,9 @@ int mm1_coop_draw_camera(void){return C.drawing==2?private_camera:R(0x1B)*256+R(
  int mm1_coop_view_mode(void){return view_mode;}
  int mm1_coop_roster(void){return roster;}
  int mm1_coop_wait_both(void){return wait_both;}
++int mm1_coop_lead_pending(void){return enabled&&C.skip_controller;}
 +int mm1_coop_checkpoint_respawn(void){return checkpoint_respawn;}
 +static bool fast_forward_allowed(void *ctx){(void)ctx;return !(enabled&&no_fast_forward);}
  int mm1_coop_view_can_set(int mode) {
      return mode>=0&&mode<=3&&((!C.initialized&&!mm1_net_locked())||((mode!=0)==mm1_coop_independent()));
  }
-@@ -268,6 +272,11 @@ static void initialize(void) {
+@@ -268,6 +273,11 @@ static void initialize(void) {
      if(retain)C.retries++;else C.checkpoint=0;
      int x=R(0x460)*256+R(0x480),left=R(0x1B)*256+R(0x1A);x-=24;if(x<left+16)x=left+16;
      personal(&C.players[1],0x460,x>>8);personal(&C.players[1],0x480,x);personal(&C.players[1],0x4A0,0);
@@ -81,7 +95,7 @@ index 6fa528b..79ad76a 100644
      for(int slot=2;slot<16;slot++)personal(&C.players[1],0x600+slot,248);
      C.initialized=1;C.art_valid=0;C.stage=R(0x31);C.building.mask=0;if(!C.intro_picture)C.shown.mask=0;C.pair_ready=0;C.intro_picture=0;
      C.build_owner=C.shown_owner=0;C.building_guest_owner=C.shown_guest_owner=1;
-@@ -783,7 +792,7 @@ static int world_next(uint16_t address) {
+@@ -783,7 +793,7 @@ static int world_next(uint16_t address) {
              int screen=mm1_coop_read(seat,0x460),y=mm1_coop_read(seat,0x600);
              if(screen<R(0x27)||screen>R(0x28)||y<16||y>222)continue;
              int at=screen>=R(0xC2E0+R(0x31))?2:screen>=R(0xC2D4+R(0x31))?1:0;
@@ -90,7 +104,7 @@ index 6fa528b..79ad76a 100644
          }
      }return 0;
  }
-@@ -1126,6 +1135,8 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -1126,6 +1136,8 @@ static bool option(void *ctx,const char *name,const char *value) {
      (void)ctx;if(mm1_net_locked()&&strcmp(name,"--coop-view"))return false;
      if(!strcmp(name,"--coop-report")){report=fopen(value,"w");return report!=NULL;}
      if(!strcmp(name,"--coop-wait-both")){if(strcmp(value,"on")&&strcmp(value,"off"))return false;wait_both=!strcmp(value,"on");return true;}
@@ -99,7 +113,7 @@ index 6fa528b..79ad76a 100644
      if(!strcmp(name,"--coop-view")) {
          if(strcmp(value,"shared")&&strcmp(value,"split")&&strcmp(value,"p1")&&strcmp(value,"p2"))return false;
          int next=!strcmp(value,"split")?1:!strcmp(value,"p1")?2:!strcmp(value,"p2")?3:0;
-@@ -1149,13 +1160,15 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -1149,13 +1161,15 @@ static bool option(void *ctx,const char *name,const char *value) {
      if(strcmp(name,"--coop"))return false;if(strcmp(value,"on")&&strcmp(value,"off"))return false;
      set_enabled(!strcmp(value,"on"));return enabled==!strcmp(value,"on");
  }
@@ -116,7 +130,7 @@ index 6fa528b..79ad76a 100644
      set_enabled(1);
  }
  static void tcp_view(int id,const char *line) {
-@@ -1170,10 +1183,13 @@ const CycHostExtras *mm1_coop_extras(void) {
+@@ -1170,10 +1184,13 @@ const CycHostExtras *mm1_coop_extras(void) {
          {"--coop-p1",true,"megaman|protoman: complementary character roster"},
          {"--coop-view",true,"shared|split|p1|p2: co-op view"},
          {"--coop-wait-both",true,"on|off: wait for both players at native room links (default off)"},
@@ -132,13 +146,14 @@ index 6fa528b..79ad76a 100644
  NES_MOD_CONSTRUCTOR(register_mm1_coop) {
  #ifdef MM1_PROFILE_USA
 diff --git a/mm1_coop.h b/mm1_coop.h
-index 8632f57..61ef819 100644
+index 8632f57..6e92be1 100644
 --- a/mm1_coop.h
 +++ b/mm1_coop.h
-@@ -25,6 +25,7 @@ int mm1_coop_independent_scene(void);
+@@ -25,6 +25,8 @@ int mm1_coop_independent_scene(void);
  int mm1_coop_view_mode(void);
  int mm1_coop_roster(void);
  int mm1_coop_wait_both(void);
++int mm1_coop_lead_pending(void);
 +int mm1_coop_checkpoint_respawn(void);
  int mm1_coop_view_can_set(int mode);
  int mm1_coop_view_locked(void);
@@ -401,6 +416,62 @@ index 4bff734..d941abb 100644
  default_enabled = true
  
  [[plugin]]
+diff --git a/tests/charge/held.py b/tests/charge/held.py
+new file mode 100644
+index 0000000..0a7d5af
+--- /dev/null
++++ b/tests/charge/held.py
+@@ -0,0 +1,50 @@
++"""A charge held through a room change or an energy refill stays charged and fires no extra shot.
++
++MM1 clears the held buttons at both, so B looks newly pressed on the next frame.
++"""
++import argparse,json,os,pathlib,subprocess,sys
++sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent.parent/'coop'))
++from views import records
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ('rom','donor','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    a=p.parse_args();a.exe=a.exe.resolve();a.out.mkdir(parents=True,exist_ok=True)
++    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
++    results={}
++    for name,seat,refill in (('solo-room',0,False),('coop-room-1',1,False),('coop-room-2',2,False),('solo-refill',0,True)):
++        key='2:' if seat==2 else ''
++        lines=['0 -','0 2:-','180 START','181 -','360 START','361 -',f'1380 {key}B']
++        lines+=[f'1490 POKE {0x600+slot:04X} F8' for slot in range(16,32)]
++        pokes=[]
++        if refill:lines+=['1490 POKE 006A 10','1490 POKE 00AD 04']
++        else:
++            # Cut Man's first ladder link: the bounds and body are placed, then real Up input takes the exit.
++            lines+=['1490 POKE 001A 00','1490 POKE 001B 03',f'1491 {key}B+UP',f'1520 {key}B']
++            body={0x460:3,0x480:216,0x600:8,0x400:21,0x420:80,0x440:0,0x640:0,0x680:0,0x660:0,0x4A0:0,0x620:0,0x30:12,0x55:255}
++            if seat:
++                for s in (1,2):
++                    values=body if s==seat else {**body,0x600:180,0x400:0,0x420:64,0x30:0}
++                    for addr,value in values.items():pokes+=['--coop-test-poke',f'1490:{s}:{addr:X}:{value:X}']
++            else:lines+=[f'1490 POKE {addr:04X} {value:02X}' for addr,value in body.items()]
++        lines.append(f'1700 {key}-')
++        route=a.out/(name+'.txt');route.write_text('\n'.join(sorted(lines,key=lambda s:int(s.split()[0])))+'\n')
++        with (a.out/(name+'.log')).open('w') as log:
++            subprocess.run([str(a.exe),str(a.rom.resolve()),'--frames','1710','--input',str(route),'--mm4-rom',str(a.donor.resolve()),
++                '--charge','on','--slide','off','--protoman','off','--coop','on' if seat else 'off','--widescreen','off','--no-save',
++                '--config',str(a.out/'test.ini'),*pokes,'--charge-report',str(a.out/(name+'.jsonl')),
++                '--frame-log',str(a.out/(name+'.frames')),'--frame-log-frames','1480:1709'],cwd=a.exe.parent,env=env,check=True,
++                stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
++        rows={r['frame']:r for r in map(json.loads,(a.out/(name+'.jsonl')).read_text().splitlines()) if r['seat']==max(seat-1,0)}
++        memory={f:v[0] for f,v in records(a.out/(name+'.frames'),True).items()}
++        shots=[f for f,m in memory.items() if f<1699 and any(m[0x600+s]!=248 for s in (2,3,4))]
++        results[name]=dict(room=memory[1690][0x1B],hp=memory[1690][0x6A],shot_frames=len(shots),first=shots[0] if shots else None,
++            charge_kept=min(rows[f]['counter'] for f in range(1495,1695)),full=rows[1710]['full'],half=rows[1710]['half'])
++    print(json.dumps(results,indent=1))
++    for name,r in results.items():
++        assert r['hp']==20 if name=='solo-refill' else r['room']==4,(name,r)
++        assert r['shot_frames']==0 and r['charge_kept']>=92 and r['full']==1 and r['half']==0,(name,r)
++    summary=dict(result='pass',cases=results)
++    (a.out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
++
++if __name__=='__main__':main()
 diff --git a/tests/coop/lifecycle_edges.py b/tests/coop/lifecycle_edges.py
 index e20e9e6..8a6da72 100644
 --- a/tests/coop/lifecycle_edges.py
