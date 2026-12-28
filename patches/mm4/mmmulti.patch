@@ -83,7 +83,7 @@ index fa8c919..6c4c4f0 100644
  
  [[plugin]]
 diff --git a/src/mm4_coop.c b/src/mm4_coop.c
-index 83a4b27..9d0affa 100644
+index 83a4b27..5fca4dd 100644
 --- a/src/mm4_coop.c
 +++ b/src/mm4_coop.c
 @@ -50,6 +50,8 @@ static Effects E={{0},0,{0},-1};
@@ -127,7 +127,26 @@ index 83a4b27..9d0affa 100644
      int x=(R(0x348)<<8)|R(0x330),local=x-((R(0xF9)<<8)|R(0xFC));
      x+=local<48?16:-16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
-@@ -419,7 +430,7 @@ static void checkpoint_recovery(void) {
+@@ -382,6 +393,9 @@ static void initialize(void) {
+     set_personal(&C.player[1],0x330,x);set_personal(&C.player[1],0x348,x>>8);
+     for(int seat=0;seat<2;seat++)C.player[seat].previous=C.raw[seat];
+ }
++/* MMMulti: a body fits in open air or in water ($60). Dive Man's boss corridor
++ * is flooded, and no one could return there. */
++static int open_class(int x,int y) {int c=mm4_world_class(x,y);return c==0 || c==0x60;}
+ static int safe_arrival(int *x,int *y) {
+     if(R(0x30)!=0 || R(0x390))return 0;
+     static const int offsets[]={24,-24,0,8,-8,16,-16,32,-32};
+@@ -391,7 +405,7 @@ static int safe_arrival(int *x,int *y) {
+     if(R(0x2B)&0xC0){lo=R(0x348)*256+8;hi=lo+239;}
+     for(unsigned i=0;i<sizeof offsets/sizeof *offsets;i++) {
+         int xx=base+offsets[i];if(xx<lo || xx>hi)continue;
+-        if(mm4_world_class(xx-7,yy-12)==0 && mm4_world_class(xx+7,yy-12)==0 && mm4_world_class(xx,yy)==0 &&
++        if(open_class(xx-7,yy-12) && open_class(xx+7,yy-12) && open_class(xx,yy) &&
+            mm4_world_class(xx-6,yy+12)==0x10 && mm4_world_class(xx+6,yy+12)==0x10){*x=xx;*y=yy;return 1;}
+     }
+     return 0;
+@@ -419,7 +433,7 @@ static void checkpoint_recovery(void) {
      if(checkpoint!=C.checkpoint){
          /* Observe the original C7B2 checkpoint result. The survivor must
           * actually reach it; positioning never supplies a recovery flag. */
@@ -136,7 +155,7 @@ index 83a4b27..9d0affa 100644
              if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
          C.checkpoint=(uint8_t)checkpoint;
      }
-@@ -633,7 +644,9 @@ static void scene_follow(void) {
+@@ -633,7 +647,9 @@ static void scene_follow(void) {
       * clock, including intermediate vertical/door animation frames. */
      C.current=C.anchor;capture(&C.player[C.anchor]);
      for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
@@ -147,7 +166,7 @@ index 83a4b27..9d0affa 100644
      int x=(R(0x348)<<8)|R(0x330);if(C.scene_active==1)x-=16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
      set_personal(p,0x3C,60);set_personal(p,0x5B8,60);
-@@ -810,7 +823,14 @@ static int after_horizontal_scroll(uint16_t address) {
+@@ -810,7 +826,14 @@ static int after_horizontal_scroll(uint16_t address) {
      CycModRegs r;cyc_mod_regs(&r);if(r.s!=C.scene_stack)return 0;
      /* The original 128-frame door script moved the real player and camera.
       * Bring the partner into that completed destination, retaining inventory. */
@@ -326,10 +345,10 @@ index 1e5802d..55cdc12 100644
  void mm4_host_view_set(int mode);
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..c23ee44
+index 0000000..f99fefa
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,103 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: the actual pit death and checkpoint corridor from
@@ -337,6 +356,7 @@ index 0000000..c23ee44
 +Boss doors (first Dr. Cossack stage, which has no checkpoint there): one player is out and the other walks through both doors. The
 +partner must return in the corridor between them, and only with the option on.
 +Someone defeated in that corridor stays out through the second door.
++Flooded corridor (Dive Man): the partner must also return under water.
 +Charges: both players hold B into a ladder exit and a boss door, each player
 +leading. Both must keep the charge, fire nothing on the way, and fire a
 +charged shot when they let go. Only positions and health are set up; no death,
@@ -388,6 +408,16 @@ index 0000000..c23ee44
 +        res=dict(start=[out(2590),page(2590)],corridor=out(corridor[-1]) if corridor else None,end=[out(3299),page(3299)],lives=last['lives'],failed=last['failed'])
 +        ok=page(2590)==16 and page(3299)==18 and out(2590)==(when!='late') and out(corridor[-1])==out(3299)==(when!='on')
 +        return name,ok and not last['dead'][leader] and not last['failed'],res
++    def flooded(leader):
++        name=f'flooded-corridor-{leader+1}';pad='2:' if leader else ''
++        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 POKE 002E 01',f'2600 {pad}RIGHT']
++        for f in range(2640,2790,50):lines+=[f'{f} {pad}RIGHT+A',f'{f+25} {pad}RIGHT']
++        lines+=[f'2800 {pad}-'];stand={0x378:180,0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:60}
++        flags=['--mm4-qa-entry','6,22,9,0,0,1']+poke(2390,leader,{0x330:200,**stand})+poke(2390,leader^1,{0x330:100,**stand})+poke(2450,leader^1,{0x378:250,0x30:1,0x3F0:0xFC})
++        for f in range(2500,2990,60):flags+=poke(f,leader,{0xB0:0x9C})
++        _,rows=run(name,lines,flags,3000,[]);last=rows[2999]['coop'];a,b=last['players'][leader],last['players'][leader^1]
++        res=dict(out=rows[2590]['coop']['dead'][leader^1],dead=last['dead'],pages=[a[5],b[5]],y=[a[1],b[1]],failed=last['failed'])
++        return name,res['out']>0 and last['dead']==[0,0] and res['pages']==[23,23] and res['y']==[180,180] and not last['failed'],res
 +    def charge(job):
 +        link,leader,who,wait=job;up=link=='ladder'
 +        name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '');me,peer=('2:','') if leader else ('','2:')
@@ -416,7 +446,7 @@ index 0000000..c23ee44
 +        # A charged shot starts as type 32. A player who never held B must have none.
 +        ok=pages[1]>pages[0] and not early and not res['failed'] and all((min(kept[s])>=90 and 32 in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(flooded,l) for l in (0,1)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)

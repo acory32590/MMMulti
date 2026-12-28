@@ -27,6 +27,7 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Each player keeps their own charge through a room change,** and through the teleporters to the boss rematches. Before, the partner got the leader's: they lost their own if the leader wasn't charging, or fired a full charge they never held if the leader was. | `scene_follow` and `warp_follow` in `mm4_coop.c` | The partner is carried by copying the leader's script state (`$30`–`$3F`), which includes the charge counter (`$35`) and release flash (`$36`). Both now stay personal. |
 | **The host's co-op settings apply online again,** and stay locked during the session. | `register_mm4_net` in `mm4_net.c` | v0.3.0 (commit `f68a03d`) removed the line that registers them, while the code behind it stayed. MM2, MM5 and MM6 still register theirs. |
 | **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. It already worked where the corridor is a checkpoint; the Dr. Cossack and Dr. Wily stages have none there, and two robot master stages have it one screen too early. | `after_horizontal_scroll` in `mm4_coop.c` | The cartridge's room list marks the corridor and boss room (`$10`). A player defeated between the doors stays out at the second one. |
+| **A player can return under water.** In Dive Man's flooded boss corridor a defeated player never came back, and Select couldn't bring one back either. | `open_class`, used by `safe_arrival` in `mm4_coop.c` | The check for standing room accepted only open air (`$00`), not water (`$60`). |
 | **Both players can walk on the ice in the first Dr. Cossack stage.** Before, a player standing still kept the other from getting going. | `addresses` in `mm4_coop.c` | The speed carried over ice (`$A3`–`$A8`) was shared; each player now has their own. Save states keep their size. |
 
 ## Testing (2026-12-27)
@@ -35,7 +36,9 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
   both doors of the first Dr. Cossack stage with the partner out: option on,
   off, and defeated between the doors. On the previous build the two "on" cases
   fail, and so does the last one with player 2 leading, because of the ice.
-  Four other stages were run once with a one-off script.
+  Dive Man's flooded corridor has its own case, which fails without the fix.
+  A one-off script then ran the first boss door of stages 0 to 13 with each
+  player leading: the partner always landed on the corridor's floor.
 - **New test:** `tests/coop/options.py`, also run by `tools/port_checks.py`:
   respawn on and off with each player surviving, and held charges through a
   ladder and a boss door with each player leading, with both, only the leader
