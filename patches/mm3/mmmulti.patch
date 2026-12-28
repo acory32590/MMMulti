@@ -114,7 +114,7 @@ index cb41f43..1e35fed 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..90b7c33 100644
+index da3d2dc..aeec556 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
 @@ -85,12 +85,15 @@ typedef struct {
@@ -275,16 +275,22 @@ index da3d2dc..90b7c33 100644
  static int transition_begin(uint16_t address)
  {
      if (!s_on || !C.initialized || s_inside || C.scope || C.ai || cyc_mod_isolated() || T.active) return 0;
-@@ -442,7 +531,7 @@ static int transition_begin(uint16_t address)
+@@ -441,8 +530,13 @@ static int transition_begin(uint16_t address)
+     if (r.s < 6) { C.failures++; return 0; }
      wait_finish(0);
      capture(&C.players[C.anchor]);
++    /* MMMulti: a partner still beaming in arrives with the leader; the floor
++     * they were landing on belongs to the room being left. */
++    if (L.teleport[C.anchor^1] >= TELE_IN) {
++        L.teleport[C.anchor^1] = TELE_NONE; L.withdrawn &= (uint8_t)~(1u << (C.anchor^1));
++    }
      for (int seat = 0; seat < 2; seat++) {
 -        C.current = (uint8_t)seat; project(&C.players[seat]); mm3_charge_cancel();
 +        C.current = (uint8_t)seat; project(&C.players[seat]); mm3_charge_keep();
          for (int slot = 1; slot < 16; slot++) if (!mm3_coop_world_slot(slot)) poke(0x300+slot,0);
          poke(0x5B,0);poke(0x5C,0);poke(0x32,0); poke(0xB5,0); capture(&C.players[seat]);
      }
-@@ -451,6 +540,10 @@ static int transition_begin(uint16_t address)
+@@ -451,6 +545,10 @@ static int transition_begin(uint16_t address)
      T.banks[0] = ram(0xF4); T.banks[1] = ram(0xF5);
      memcpy(T.scratch,cyc_cpu_ram(),sizeof T.scratch);
      if (address == 0xE2A5) T.horizontal++; else T.vertical++;
@@ -295,7 +301,7 @@ index da3d2dc..90b7c33 100644
      follow_partner();
      /* The native shutter waits reuse old OAM. Publish the paired entry pose
       * before them, then restore the native PRG mapping and entry temporaries.
-@@ -482,7 +575,10 @@ static int checkpoint(void)
+@@ -482,7 +580,10 @@ static int checkpoint(void)
          if (!bytes || size < 0x40000 || cyc_mod_copy_cart_payload(bytes,size) != size) {
              free(bytes); s_checkpoint_tables = -1; C.failures++; return -1;
          }
@@ -307,7 +313,7 @@ index da3d2dc..90b7c33 100644
          free(bytes); s_checkpoint_tables = 1;
      }
      if (s_checkpoint_tables < 0 || ram(0x22) >= 23) return -1;
-@@ -493,6 +589,16 @@ static int checkpoint(void)
+@@ -493,6 +594,16 @@ static int checkpoint(void)
      }
      return index;
  }
@@ -324,7 +330,25 @@ index da3d2dc..90b7c33 100644
  static void initialize(void)
  {
      memset(&E,0,sizeof E);
-@@ -677,6 +783,7 @@ int mm3_coop_dispatch(void)
+@@ -667,16 +778,21 @@ int mm3_coop_dispatch(void)
+          * both controllers instead of following until a stage exit. */
+         follow_partner();T.active = 0;
+     }
+-    if (ram(0x30) == 9) {
+-        C.players[C.anchor^1].previous = C.players[C.anchor^1].held;
+-        return 0;
++    /* MMMulti: during a boss's entrance the leader only falls and stands
++     * ($D929). The partner does the same, or finishes beaming in. */
++    int intro = ram(0x30) == 9;
++    if (intro) {
++        int seat = C.anchor^1, beam = L.teleport[seat];
++        C.players[seat].previous = C.players[seat].held;
++        if (beam ? beam < TELE_IN : !alive(seat) || mm3_coop_read(seat,0x30) > 1) return 0;
+     }
+-    L.advanced = 1;
++    L.advanced = !intro;
+     capture(&C.players[C.anchor]);
+     if (!s_wait_both && E.waiting) wait_finish(1);
      /* Preserve the parked ladder/fall pose until the real native camera can
       * consume it. A released Up button must not detach an orphan survivor. */
      if (E.resume&(1u<<C.anchor)) return 1;
@@ -332,7 +356,29 @@ index da3d2dc..90b7c33 100644
      int guest = C.anchor ^ 1;
      if ((E.waiting|E.resume)&(1u<<guest)) return 0;
      CycModRegs original = {0}, r; cyc_mod_regs(&original); r = original;
-@@ -695,6 +802,7 @@ int mm3_coop_dispatch(void)
+@@ -685,16 +801,26 @@ int mm3_coop_dispatch(void)
+     s_inside = 1; C.current = (uint8_t)guest; project(&C.players[guest]); controls(&C.players[guest]);
+     int teleport = L.teleport[guest];
+     if (teleport) { poke(0x14, 0); poke(0x16, 0); poke(0x39, 2); }
+-    else mm3_mods_personal_dispatch();
++    else if (!intro) mm3_mods_personal_dispatch();
+     int ok = 1;
+-    if (teleport == TELE_IN) {
++    if (intro && !teleport) {
++        unsigned gravity = ram(0x99); /* $40 for players, $55 for the rest */
++        poke(0x99, 0x40); r.x = r.y = 0; ok = native_call(0xF67C, &r, 0); poke(0x99, gravity);
++        poke(0x30, r.p & 1 ? 0 : 1);
++        if (ok && (r.p & 1) && ram(0x5C0) != 1) { poke(0x5C0, 1); poke(0x5E0, 0); poke(0x5A0, 0); }
++    } else if (teleport == TELE_IN) {
+         int y = ram(0x3C0) + 16;
+         if (y >= L.floor[guest]) {
+             y = L.floor[guest]; L.teleport[guest] = TELE_OPEN;
+-            poke(0x5A0, 0); poke(0x5E0, 0); sound(0x34);
++            /* MMMulti: start the landing here. From step 0 the original keeps
++             * falling, without looking for ground, down to $68 (Shadow Man:
++             * $30). On a higher floor that left the partner stuck inside it.
++             * Step 1 plays the landing sound itself. */
++            poke(0x5A0, 1); poke(0x5E0, 0);
          }
          poke(0x3C0, y);
      } else if (teleport != TELE_HIDDEN) ok = native_call(0xCD34, &r, 0);
@@ -340,13 +386,30 @@ index da3d2dc..90b7c33 100644
      if (ok && teleport == TELE_OUT && ram(0x3E0)) {
          L.teleport[guest] = TELE_HIDDEN; poke(0x300, 0);
      } else if (ok && teleport == TELE_OPEN && !ram(0x30)) {
-@@ -883,21 +991,45 @@ static void select_tick(void)
-         int next = checkpoint();
+@@ -706,7 +832,7 @@ int mm3_coop_dispatch(void)
+         poke(0x30, ram(0x3D)); poke(0x3D, 0);
+         if (ram(0x30) == 0x0E) { if (!alive(C.anchor)) sound(0xF2); sound(0x17); }
+     }
+-    if (ok && teleport != TELE_HIDDEN) ok = native_call(0x800C, &r, 1);
++    if (ok && !intro && teleport != TELE_HIDDEN) ok = native_call(0x800C, &r, 1);
+     if (ok) { capture(&C.players[guest]); C.updates++; } else C.failures++;
+     C.current = C.anchor; project(&C.players[C.anchor]); s_inside = 0;
+     for (unsigned i = 0; i < 4; i++) poke(0x14 + i, input[i]);
+@@ -879,25 +1005,51 @@ static void select_tick(void)
+             transport(seat,0,0,0,0); L.hold[seat] = 0; L.armed[seat] = 0;
+         }
+     }
+-    if (gameplay && !ram(0x5A)) {
+-        int next = checkpoint();
++    if (gameplay) {
++        int next = ram(0x5A) ? L.checkpoint : checkpoint();
          if (next > L.checkpoint) {
              L.checkpoint = (int8_t)next;
 -            for (int seat = 0; seat < 2; seat++) if (!(L.withdrawn & (1u << seat)) && !available(seat)) L.revive |= (uint8_t)(1u << seat);
 +            if (s_checkpoint_respawn) for (int seat = 0; seat < 2; seat++) if (!(L.withdrawn & (1u << seat)) && !available(seat)) L.revive |= (uint8_t)(1u << seat);
          }
++        /* MMMulti: also during a boss. Wily 2's door opens straight into the
++         * boss room, so a partner it brings back can only arrive there. */
          for (int seat = 0; seat < 2; seat++) if ((L.revive & (1u << seat)) && !L.teleport[seat]) {
              int x,y;
 +            if (available(seat)) { L.revive &= (uint8_t)~(1u << seat); continue; }
@@ -375,7 +438,7 @@ index da3d2dc..90b7c33 100644
 +            mm3_coop_read(seat,0x360)+mm3_coop_read(seat,0x380)*256,mm3_coop_read(seat,0x3C0),mm3_coop_read(seat,0x3E0),mm3_coop_read(seat,0x30),
 +            mm3_coop_read(seat,0xA2)&31,L.teleport[seat],mm3_charge_seat_counter(seat),shots,mm3_charge_seat_shots(seat));
 +    }
-+    fputs("]}\n",s_log);
++    fprintf(s_log,"],\"pose\":%d}\n",mm3_proto_pose());
 +}
 +static void frame_end(void)
  {
@@ -388,7 +451,7 @@ index da3d2dc..90b7c33 100644
      if (!alive(C.anchor) && alive(C.anchor ^ 1)) {
          change_anchor(C.anchor^1);
          poke(0x14, 0); poke(0x16, C.players[C.anchor].held);
-@@ -905,6 +1037,7 @@ void mm3_coop_frame_end(void)
+@@ -905,6 +1057,7 @@ void mm3_coop_frame_end(void)
      poke(0x15, 0); poke(0x17, 0); poke(0x98, 0);
      for (int i = 0; i < 2; i++) C.players[i].previous = C.players[i].held;
  }
@@ -396,7 +459,7 @@ index da3d2dc..90b7c33 100644
  void mm3_coop_frame_begin(void)
  {
      L.advanced = 0;
-@@ -1041,6 +1174,9 @@ void mm3_coop_primary_done(void)
+@@ -1041,6 +1194,9 @@ void mm3_coop_primary_done(void)
  int mm3_coop_primary_seen(void) { return P.seen; }
  static int picture_owner(void)
  { return P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown) ? P.shown_owner : C.anchor; }
@@ -406,7 +469,7 @@ index da3d2dc..90b7c33 100644
  int mm3_coop_insert_slot(void)
  {
      int owner = picture_owner();
-@@ -1196,9 +1332,14 @@ bool mm3_coop_option(const char *name, const char *value)
+@@ -1196,9 +1352,14 @@ bool mm3_coop_option(const char *name, const char *value)
          if (strcmp(value,"on") && strcmp(value,"off")) return false;
          s_wait_both = !strcmp(value,"on");return true;
      }
@@ -422,7 +485,7 @@ index da3d2dc..90b7c33 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,14 +1477,17 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,14 +1497,17 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -522,10 +585,10 @@ index 30a89cb..68e9cc0 100644
      int charge, sound, flash, wide, lines, flicker;
  } Mm3Settings;
 diff --git a/mm3_proto.c b/mm3_proto.c
-index 6ed28f1..38e9cf8 100644
+index 6ed28f1..3e8d3ec 100644
 --- a/mm3_proto.c
 +++ b/mm3_proto.c
-@@ -194,7 +194,10 @@ static int body_pose(int native_definition)
+@@ -194,9 +194,14 @@ static int body_pose(int native_definition)
      int throwing = firing && ram(0xA0) == 0x0A;
      if (S.teleport) return CYC_PROTO_TELEPORT;
      if (state == 0x0E || state == 0x07) return -1; /* retain native death effects */
@@ -535,8 +598,42 @@ index 6ed28f1..38e9cf8 100644
 +    if (state == 6) return (animation == 0x11 && native_definition == 0x0E) ||
 +        (animation == 0xB1 && (native_definition == 0x79 || native_definition == 0x7E)) ? -1 : CYC_PROTO_HURT;
      if (state == 2) return CYC_PROTO_SLIDE;
-     if (state == 4 || state == 0x0D || state == 0x11 || state == 0x12 || state == 0x13) {
+-    if (state == 4 || state == 0x0D || state == 0x11 || state == 0x12 || state == 0x13) {
++    /* MMMulti: these states also land, stand and walk, before leaving a boss
++     * room and through the new weapon scene. Only animation $13 is the beam. */
++    if (animation == 0x13 && (state == 4 || state == 0x0D || state == 0x11 || state == 0x12 || state == 0x13)) {
          if (native_definition == 0x13) return CYC_PROTO_TELEPORT_PARTIAL;
+         if (native_definition == 0x14) return CYC_PROTO_TELEPORT_FULL;
+         return CYC_PROTO_TELEPORT;
+@@ -206,7 +211,7 @@ static int body_pose(int native_definition)
+         return CYC_PROTO_LADDER0;
+     }
+     if (animation >= 0x14 && animation <= 0x16) return CYC_PROTO_LADDER_TOP0;
+-    if (state == 1 || state == 0x0A)
++    if (state == 1 || state == 0x0A || (state >= 0x0C && animation == 7))
+         return firing ? (throwing ? CYC_PROTO_THROW_JUMP : CYC_PROTO_JUMP_FIRE) :
+             shield_up() ? CYC_PROTO_JUMP_GUARD : CYC_PROTO_JUMP_OPEN;
+     if (animation >= 0x0D && animation <= 0x0F)
+@@ -764,6 +769,7 @@ static void tcp_proto(int id, const char *line)
+     cyc_tcp_ok(id, fields);
+ }
+ #endif
++int mm3_proto_pose(void) { return S.shown.pose; }
+ void mm3_proto_tcp_setup(void)
+ {
+ #ifdef CYC_WITH_SDL
+diff --git a/mm3_proto.h b/mm3_proto.h
+index fbd5df5..c03ca4b 100644
+--- a/mm3_proto.h
++++ b/mm3_proto.h
+@@ -5,6 +5,7 @@ int mm3_proto_available(void);
+ int mm3_proto_real(void);
+ int mm3_proto_start(void);
+ int mm3_proto_selected(void);
++int mm3_proto_pose(void); /* MMMulti: the pose last drawn, for the test log */
+ int mm3_proto_teleporting(void);
+ /* The native slot3 collision belongs to a reflected Buster during this scope. */
+ int mm3_proto_reflecting(void);
 diff --git a/mm3_widescreen.c b/mm3_widescreen.c
 index 9763e9b..70fd5fa 100644
 --- a/mm3_widescreen.c
@@ -783,7 +880,7 @@ index eb813c4..f266c31 100644
  [[plugin]]
 diff --git a/tests/coop/coop_run.py b/tests/coop/coop_run.py
 new file mode 100644
-index 0000000..5170cb2
+index 0000000..8e4f459
 --- /dev/null
 +++ b/tests/coop/coop_run.py
 @@ -0,0 +1,38 @@
@@ -798,7 +895,7 @@ index 0000000..5170cb2
 +BOOT=['0 -','6000 START','6010 -','6200 UP','6210 -','6400 START','6410 -']
 +PERSONAL=dict(x=0x360,page=0x380,y=0x3C0,high=0x3E0,state=0x30,hurt=0x39,climb=0x440,climb_page=0x460,pose=0x5C0,active=0x300)
 +# room: number, last screen, scroll flags, screens after the first
-+FIRST=(0,3,0x23,3);PIPES=(3,7,0x20,1);BEFORE_DOOR=(11,23,0xA0,4);DOC_DOOR=(4,8,0xA0,0)
++FIRST=(0,3,0x23,3);PIPES=(3,7,0x20,1);BEFORE_DOOR=(11,23,0xA0,4);DOC_DOOR=(4,8,0xA0,0);MAGNET_DOOR=(9,18,0xA0,0);WILY2_DOOR=(3,9,0xA0,0)
 +
 +class Runner:
 +    def __init__(self,a):
@@ -827,10 +924,10 @@ index 0000000..5170cb2
 +def where(row):return [p['x'] for p in row['players']]
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..6118066
+index 0000000..1456529
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,99 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in the pit before Snake Man's last checkpoint and
@@ -839,6 +936,12 @@ index 0000000..6118066
 +Boss doors (Needle Man's Doc Robot stage, which has no checkpoint there): one player is out and the other walks through both doors. The
 +partner must return in the corridor between them, and only with the option on.
 +Someone defeated in that corridor stays out through the second door.
++High floor (Magnet Man, whose corridor is above the height where the original
++starts looking for ground): the partner must land beside the leader and be able
++to walk, and both must fall into the boss room together.
++No corridor (Wily stage 2): the door opens on the boss, and the partner must
++still arrive.
++Leaving: Proto Man must stand while the boss-clear state waits, then beam out.
 +Charges (Charged Mega Buster): both, only the leader, or only the partner hold
 +B through a ladder and a door, each player leading, also with "Wait for both".
 +Whoever holds must keep the charge, fire nothing on the way, and fire a full
@@ -869,6 +972,30 @@ index 0000000..6118066
 +        res=dict(start=[out(7455),page(7455)],corridor=out(corridor[-1]) if corridor else None,end=[out(7998),page(7998)],failures=last['failures'])
 +        ok=page(7455)==8 and page(7998)==10 and out(7455)==(when!='late') and out(corridor[-1])==out(7998)==(when!='on')
 +        return name,ok and last['players'][leader]['state']!=14 and not last['failures'],res
++    def floor(leader):
++        name=f'high-floor-{leader+1}';me,peer=pad(leader),pad(leader^1);partner=leader^1
++        pokes=place(7347,0,18*256+200,84)+place(7347,1,18*256+200,84)+poke(7400,partner,high=1,y=20)
++        for f in range(7347,8000,60):pokes+=poke(f,leader,hurt=127)
++        lines=[f'7460 {me}RIGHT',f'7660 {me}-',f'7660 {peer}LEFT',f'7680 {peer}RIGHT',f'7720 {peer}-',f'7722 {me}RIGHT+A',f'7740 {me}RIGHT',f'7760 {me}RIGHT+A',f'7790 {me}RIGHT']
++        _,rows=run.case(name,'magnet',MAGNET_DOOR,lines,pokes,8100);p=lambda f,s:rows[f]['players'][s]
++        back=next((f for f in rows if p(f,partner)['beam']>=3),None);boss=[f for f in rows if p(f,leader)['state']==9]
++        stand=[(p(f,partner)['state'],p(f,partner)['y']) for f in range(back+30,7660)] if back else []
++        walk=[p(f,partner)['x'] for f in range(7662,7720)];gap=max((abs(p(f,0)['y']-p(f,1)['y']) for f in boss),default=None)
++        res=dict(back=back,standing=sorted(set(stand)),walked=max(walk)-min(walk),boss=len(boss),gap=gap,fell=[p(f,partner)['y'] for f in (boss[0],boss[-1])] if boss else None,failures=rows[8098]['failures'])
++        return name,set(stand)=={(0,84)} and res['walked']>30 and bool(boss) and gap<=1 and res['fell']==[84,180] and not res['failures'],res
++    def direct(leader):
++        name=f'no-corridor-{leader+1}';me=pad(leader);partner=leader^1
++        pokes=place(7347,0,9*256+226,176)+place(7347,1,9*256+226,176)+poke(7400,partner,high=1,y=20)
++        for f in range(7347,8100,60):pokes+=poke(f,leader,hurt=127)
++        _,rows=run.case(name,'wily2',WILY2_DOOR,[f'7460 {me}RIGHT',f'7722 {me}RIGHT+A',f'7740 {me}RIGHT',f'7760 {me}RIGHT+A',f'7790 {me}RIGHT',f'7850 {me}-'],pokes,8100)
++        a,b=rows[8098]['players'][leader],rows[8098]['players'][partner]
++        res=dict(pages=[a['x']>>8,b['x']>>8],state=b['state'],beam=b['beam'],y=[a['y'],b['y']],failures=rows[8098]['failures'])
++        return name,res['pages']==[10,10] and b['state']!=14 and not b['beam'] and a['y']==b['y'] and not res['failures'],res
++    def leaving(_):
++        _,rows=run.case('leaving','plain',FIRST,[],place(7347,0,200,60)+place(7347,1,232,60)+poke(7400,0,high=1,y=20)+[x for f in range(7347,7600,60) for x in poke(f,1,hurt=127)]+poke(7500,1,state=13,active=0x80),7600)
++        shown=lambda a,b:{rows[f]['pose'] for f in range(a,b)}
++        res=dict(standing=sorted(shown(7460,7498)),waiting=sorted(shown(7504,7558)),beaming=sorted(shown(7568,7590)),y=[rows[f]['players'][1]['y'] for f in (7498,7598)])
++        return 'leaving',shown(7504,7558)<=shown(7460,7498) and not shown(7568,7590)&shown(7460,7498),res
 +    def charge(job):
 +        link,leader,who,wait=job;name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '')
 +        me,peer=pad(leader),pad(leader^1);mine='+B' if who!='partner' else '';theirs='+B' if who!='leader' else ''
@@ -892,8 +1019,8 @@ index 0000000..6118066
 +        ok=rooms[1]==rooms[0]+1 and not any(early) and not any(lemons) and not res['failures']
 +        return name,ok and all((kept[s]>=0x5C and full[s] and plain[s]==1) if holding[s] else (not kept[s] and not plain[s]) for s in (0,1)),res
 +    mm4=['--charge','on','--mm4-donor',str(a.donor.resolve())]
-+    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]
++    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('magnet',[],['6800 HOLD 0022 01']),('wily2',[],['6405 HOLD 0022 0D']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(f,l) for f in (floor,direct) for l in (0,1)]+[(leaving,0)]
 +    jobs+=[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
