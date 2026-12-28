@@ -34,6 +34,21 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 |-----|-------|-------|
 | **A refill keeps a held charge:** picking up energy while charging no longer fires the charged shot when the refill ends. | `mm1_charge.c` | At the end of a refill MM1 clears the held buttons (`refill_done` stores 0 in `controller_1`, `$14`), so for one frame B looks released. The charge code read that as a release and fired. The charge now notes a refill (`$AD`) while charging and keeps the charge through that one frame. Uses the spare byte in the charge record, so save states keep their format. |
 | **Partner revives properly after a stage clear:** a partner who was dead when the stage was cleared now arrives and can move at the next stage. They were frozen in the arrival pose until the other player died. | `initialize` in `mm1_coop.c` | At stage start the partner is cloned from P1's actor. After a boss clear MM1 can leave P1's slot-0 animation timer (`ent_timer`, `$6A0`) above zero. The game's main loop counts it down for P1, but the partner's update runs in isolation and never does, so the partner's teleport-in animation never finished. The partner's timer now starts at zero. |
+| **Walking continues after a slide:** Left or Right held through a slide keeps the player walking when it ends, as in MM2. They stood still until the direction was pressed again (found in the 2026-12-27 playtest; solo and co-op). | `after` in `mm1_slide.c` | MM1 starts its walk animation only on a new Left/Right press, and the walking speed comes from the animation. The slide ended in the standing pose with the direction already held, so the speed stayed at zero. It now ends in the walk cycle (animation 6) when a direction is held, as the game does on landing. |
+| **No extra shot when a charge is held into the next room:** holding B through a room change, or through an energy refill, keeps the charge and no longer fires a regular shot (found in the 2026-12-27 playtest; solo and co-op). | `mm1_charge_dispatch` in `mm1_charge.c` | MM1 clears the held buttons at the end of both (`controller_1`, and `p1_prev_buttons` after a room change), so B looked newly pressed on the next frame. While a charge is running, B can't be a new press, so that press is dropped. |
+| **Both players keep their charge through a co-op room change,** whoever leads, and also while waiting at an exit with "Wait for both players". Before, the player carried along lost theirs, and so did player 2 when leading. Shots already in flight are still cleared. | `clear_for_room`, `mm1_coop_lead_pending` and `mm1_coop_room_blocked` in `mm1_coop.c`; `mm1_charge_room_enter` and `mm1_charge_dispatch` in `mm1_charge.c` | The carried or waiting player's combat state was reset, charge included. For a leading player 2, the room change is already flagged when their turn comes round again in the same frame, and the charge code cancels outside normal gameplay; it now skips that second turn. MM2 has the same fix. |
+| **The partner joins the leader as soon as a room change starts,** at ladders, drops and boss doors, and scrolls along with them, as in MM2. Before, they stayed in their old spot on screen while the room scrolled, then jumped to the leader. | `room_begin`, `mm1_coop_draw_begin` and `mm1_coop_video_latch` in `mm1_coop.c`; `mm1_sprites_room_enter` in `mm1_sprites.c` | The partner's picture is redrawn in the co-op world step, which stops during a room change. It is now redrawn when the change starts and on each scroll frame. Split view and "No flicker" keep their own copies, which are refreshed too. |
+| **Players stay visible while a room scrolls.** Proto Man vanished during the scroll, in solo too, and in split view both players did. | `mm1_coop_room_changing` in `mm1_coop.c`, `mm1_proto_pose_begin` in `mm1_proto_video.c`, `room_wrap` in `mm1_sprites.c` | During a scroll the player is already in the next room's 256-pixel page while the camera is still in the old one. The NES's own sprites wrap at 256; these replacement sprites didn't, so they were drawn off screen. |
+
+**Co-op options (plan 6),** both on by default and the same as Mega Man 2's:
+
+| Option | Where | Notes |
+|--------|-------|-------|
+| **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm1_coop.c`, `mm1_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 2, so both players need the same build. |
+| **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm1_coop.c`, `mm1_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+
+Neither option is stored in save states, so co-op states made before them still
+load.
 
 **Mods page (plan 6):** the Gameplay mods are in the order agreed for every
 game, and mods have the same names as in the other games: "Slowdown reduction"
@@ -54,4 +69,26 @@ Abilities"). Only `manifest.toml` files change.
   co-op module, outside the console memory that replays compare, so a matching
   replay doesn't show the partner behaved the same. The partner check above
   used the co-op report instead.
-- **Retest by hand:** both fixes, in co-op and (for the charge) solo.
+- **Co-op options:** `tests/coop/lifecycle_edges.py` has two new cases, run by
+  `tools/port_checks.py`: with respawn off, a dead player stays out after the
+  survivor reaches a checkpoint, and both return after a shared retry. Also
+  checked with scripted runs: both settings saved from the Mods page; a boss
+  cleared with player 1 out, then both players at the next stage; Tab held in
+  co-op (60 fps with the option on, about 1,000 with it off) and solo; and two
+  copies online with different respawn settings, which used the host's.
+- **Walking after a slide:** `tests/slide/behavior.py` checks Right and Left held
+  with Down, Right held alone, and no direction held (the player stands still).
+  Both co-op players were checked with a scripted run.
+- **Charge held into a new room:** `tests/charge/held.py` holds a full charge
+  through a ladder room change and an energy refill: no extra shot, the charge
+  stays full, and releasing B fires it. In co-op both players charge, with each
+  one leading, with and without "Wait for both players".
+- **Partner's picture in a room change:** `tests/coop/room_picture.py` takes a
+  ladder and a boss door with each player leading, in shared and split view,
+  with and without "No flicker" (16 runs). It checks the pictures as well as the
+  reported positions, and fails on the build before the fix.
+- **Replay of the 2026-12-27 co-op session**
+  (`build/diagnostics_backup/2026-12-27-mm1-coop-charge`, local): the carried
+  player's charge was lost at frames 11548 (player 2) and 11760 (player 1); both
+  now keep it. Every other part plays back exactly as recorded.
+- **Retest by hand:** all these fixes, in co-op and (for the charge) solo.

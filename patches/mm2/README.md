@@ -48,6 +48,7 @@ build does not know the `order` field.
 | **Smooth transitions:** during a room transition the picture follows the game's scroll, not the players. It used to slow halfway, then jump. | `src/mm2_ws.c` | 3 |
 | **No jump ceiling:** jumps can go above the top of the screen, as in the original. A 16-pixel ceiling stopped them while both players were alive (Metal Man's large gap). | `limit_shared_player` | 3 (Metal Man) |
 | **Slide keeps a held charge:** holding B through a slide no longer fires a regular shot when the slide ends. The slide hid B from the game for the frame, and MM2 then took the next frame's "previous buttons" from that edited byte, so B looked newly pressed. The real buttons are now put back after each slide frame. | `src/mm2_bp_slide.c` | 4 (solo) |
+| **Both players keep their charge through a co-op room change,** whoever leads. Before, the player carried along lost theirs: their combat state was reset, charge included. Shots already in flight are still cleared, and dying, beaming out or changing weapon still drops the charge. | `clear_for_room` in `src/mm2_coop.c`, `mm2_charge_room_enter` in `src/mm2_bp_charge.c` | 2026-12-27 |
 | **Disable fast forward option:** in co-op, neither player can fast-forward (on by default). Solo play is unaffected; online play already blocked it. | `src/mm2_coop.c`, `src/mm2_coop.h`, `src/mm2_host.c`, `mods/coop_plugin.c`, the co-op `manifest.toml`; `cyc_host_extras.h` and `cyc_sdl.c` in the nesrecomp patch; command-line option `--coop-no-fast-forward on\|off` | 4 |
 | **Gameplay menu order:** Co-op, Charged Mega Buster, Slide, Proto Man, Quick weapon switching, Slowdown reduction. Features get an optional `order` number; features without one follow, sorted by name. | the six Gameplay `manifest.toml` files; `mod_runtime.cpp` in the nesrecomp patch; `recomp_launcher.h` and `launcher_imgui.cpp` in the recomp-ui patch | 4 |
 | **No longer experimental:** Proto Man, Slide and Charged Mega Buster; the package is now "Mega Man 4 Backports". | their `manifest.toml` files, `docs/BACKPORTS.md`, `docs/SPRITE_FLICKER.md` | 4 |
@@ -59,7 +60,7 @@ the others move onto that player and copy their climbing or falling.
 
 ## Testing
 
-- **Retested by hand:** every fix.
+- **Retested by hand:** every fix except keeping the charge through a room change.
   - Metal Man co-op run, 2026-12-19: the transition fixes and the jump fix.
   - Solo Metal Man clear, 2026-12-21: the respawn option is on the co-op menu,
     and transitions work with widescreen on.
@@ -71,6 +72,14 @@ the others move onto that player and copy their climbing or falling.
   only at the moments it targets. For the slide fix, all 12 recorded segments
   with a slide change at their first slide frame and the other 26 match
   exactly. The stray regular shot is gone, and the charged shots are the same.
+- **Charge through a room change:** `tests/charge/coop_room.py` (new). Both
+  players charge and drop into the next room in Bubble Man's stage, with each
+  one leading, with and without "Wait for both players". Both keep a full charge
+  and fire it on release, with no other shot. It fails on the build before the fix.
+  In the 2026-12-27 co-op session
+  (`build/diagnostics_backup/2026-12-27-mm2-coop`, local), player 1 lost a full
+  charge when player 2 led; they now keep it, and all 57 segments play back as
+  recorded.
 - **Not possible in MM2:** moving left into a room. When MM2 checks a
   leftward exit during a horizontal scroll, the mask is `$00`
   (`check_screen_transition` in the disassembly's bank $0E), so it never
