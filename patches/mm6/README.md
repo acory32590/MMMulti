@@ -21,13 +21,14 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm6_coop.c`, `mm6_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm6_coop.c`, `mm6_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
 
-## Co-op fix
+## Co-op fixes
 
 | Fix | Where | Cause |
 |-----|-------|-------|
 | **Each player keeps their own charge through a room change.** Before, the partner always lost theirs, and so did a player waiting at an exit with "Wait for both players" on. | `keep_charge`, used by `follow_room` and `room_check` in `mm6_coop.c` | Both places cleared the charge counter (`$9E`) and the Power suit's arm frame (`$A5`). They are now kept, unless `$9E` is above the suit's full charge (`$6AB`): that marks a Power punch in progress, which ends with the room change as before. |
+| **Neither player pulls the other along.** In the shared view the camera sits midway between the players, and a player 208 pixels from the partner stops until they follow, as in MM1, MM2, MM4 and MM5. Before, the camera followed only the player who led the last room change, and the screen edge pushed the other one. | `shared_camera` in `mm6_coop.c`, a new hook at `$8C09` (also listed in `game.toml`) | The original camera follows one player. The room script that runs ladder and drop exits only starts once the camera is on its page, so `leaving` and `pan_frame` scroll there first; the game pauses briefly for a drop. `hide_outside` hides a player beyond the edge during that scroll, whom the original would draw on the opposite side. Split and single-player views are unchanged. |
 
-## Testing (2026-12-27)
+## Testing (2026-12-28)
 
 - **New test:** `tests/coop/options.py`, also run by `tools/port_checks.py`:
   respawn on and off with each player surviving, and held charges through a
@@ -35,7 +36,14 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
   both, only the leader or only the partner charging, with "Wait for both
   players", and in the Power suit. On the previous build, every case where a
   partner or waiting player holds a charge goes wrong.
-- **MM6 checks:** all 25 pass, and the 24 older ones match the previous run.
+- **New test:** `tests/coop/shared_screen.py`: each player walking away left and
+  right and after either led a room change (the other never moves, the gap
+  stops at 208 pixels), ladders and drops with the partner far away, and the
+  camera returning to a lone survivor. On the previous build 18 of its 22
+  results fail.
+- **MM6 checks:** all 26 pass. Twelve co-op routes no longer match the older
+  run: the players start 24 pixels apart, so the centred camera starts 12
+  pixels further right. The rest match.
 - Both options saved in the mod settings; a boss cleared with player 1 out and
   respawn off, then the next stage; two copies online on one PC with different
   respawn settings, which used the host's; a co-op save state from the

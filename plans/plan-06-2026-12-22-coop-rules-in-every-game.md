@@ -34,6 +34,12 @@ Add to MM1, MM3, MM4, MM5 and MM6:
    partner out and back in. Fixed in each game's options PR.
    Each player also keeps their own held charge; MM4 gave the partner the
    leader's and MM6 cleared it. Check this in MM3 too.
+6. **Neither player pulls the other along** in the shared view (developer,
+   2026-12-28). MM1, MM2, MM4 and MM5 stop a player 208 pixels from the
+   partner and centre the camera between them. MM6 pushed the partner with
+   the screen edge; fixed in its options PR. MM3 has no limit: nobody is
+   pushed, but either player can walk off the screen and leave the other out
+   of sight. Give it the same rule in its options PR.
 
 ## Non-goals
 
