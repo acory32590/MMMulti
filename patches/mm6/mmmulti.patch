@@ -118,7 +118,7 @@ index 17689fc..f28458c 100644
  [[plugin]]
  feature = "weapons"
 diff --git a/src/mm6_coop.c b/src/mm6_coop.c
-index e722bb4..e110920 100644
+index e722bb4..6a092dc 100644
 --- a/src/mm6_coop.c
 +++ b/src/mm6_coop.c
 @@ -17,7 +17,7 @@
@@ -161,16 +161,73 @@ index e722bb4..e110920 100644
  /* Shared actors retain their native coroutine, slots, RNG and one update.
   * Only the body they observe is selected; friendly actors/ammo stay owned. */
  static int target_field(int a){
-@@ -283,7 +293,7 @@ static void depart(int seat){
+@@ -235,10 +245,16 @@ static int world_class(int x,int y){
+     int table=mm6_controls_prg(0x3E,0xDAFF+R(0x51));
+     return mm6_controls_prg(0x3E,0xDB0F+table*16+(tile.flags>>4));
+ }
+-static int safe_arrival(int *x,int *y){
+-    if(!mm6_coop_live(C.owner) || R(0x94)!=0 || R(0x96) || R(0x4B4))return 0;
++static int safe_arrival(int *x,int *y,int running){
++    if(!mm6_coop_live(C.owner) || R(0x94)>(running?2:0) || R(0x96) || R(0x4B4))return 0;
+     int yy=R(0x4CB),base=(R(0x46F)<<8)|R(0x486),lo,hi;
+-    if(yy<16 || yy>222 || !mm6_world_bounds(&lo,&hi))return 0;
++    if(yy<16 || yy>222)return 0;
++    /* MMMulti: boss rooms have no entry in the stage's list of rooms. They are
++     * one screen wide, so the camera's screen is the room. */
++    if(!mm6_world_bounds(&lo,&hi)){
++        if(R(0x51)>=16 || R(0x56) || R(0x46F)!=R(0x57))return 0;
++        lo=R(0x57)*256;hi=lo+256;
++    }
+     static const int offset[]={24,-24,0,8,-8,16,-16,32,-32};
+     for(unsigned i=0;i<sizeof offset/sizeof *offset;i++){
+         int xx=base+offset[i];if(xx<lo+8 || xx>hi-9)continue;
+@@ -254,6 +270,13 @@ static void start_arrival(int seat,int x,int y,int heal){
+      * HP, equipment and ammo belong to the returning personal record. */
+     for(int base=0x3A0;base<=0x63B;base+=23){put(p,base,R(base));for(int slot=1;slot<8;slot++)put(p,base+slot,0);}
+     for(int a=0x94;a<=0xAE;a++)if(a!=0xA9 && (a<0xAA || a>0xAC))put(p,a,R(a));
++    if(heal){
++        /* MMMulti: the survivor may be running through a boss corridor. Give
++         * the returning player the original's standing routine ($8055) and
++         * animation ($B6AE), as a standing survivor would. */
++        put(p,0x413,0x80);put(p,0x42A,0x55);for(int a=0x95;a<=0x99;a++)put(p,a,0);
++        put(p,0x527,0xB6);put(p,0x53E,0xAE);put(p,0x4F9,2);put(p,0x510,0);put(p,0x555,5);
++    }
+     put(p,0x3A0,4);put(p,0x3E5,heal?27:hp);put(p,0x9B,heal?0:form);put(p,0x699,heal?0:weapon);
+     put(p,0x9C,fuel);put(p,0x98,0);put(p,0x9D,0);put(p,0xA0,0);put(p,0xA1,0);
+     put(p,0x486,x);put(p,0x46F,x>>8);put(p,0x4CB,y);put(p,0x4B4,0);put(p,0x49D,0);put(p,0x4E2,0);
+@@ -280,12 +303,13 @@ static void depart(int seat){
+     put(p,0x69A,0);put(p,0x69B,0);
+     if(seat==C.owner)project(p);
+ }
++static void reach_checkpoint(int screen){
++    if(screen<=C.checkpoint)return;
++    C.checkpoint=(uint8_t)screen;
++    if(s_checkpoint_respawn)for(int seat=0;seat<2;seat++)if(C.dead[seat])C.revive_pending|=(uint8_t)(1u<<seat);
++}
  static void life_tick(void){
-     int checkpoint=R(0x684);
-     if(checkpoint!=C.checkpoint){
+-    int checkpoint=R(0x684);
+-    if(checkpoint!=C.checkpoint){
 -        if(checkpoint>C.checkpoint)for(int seat=0;seat<2;seat++)if(C.dead[seat])C.revive_pending|=(uint8_t)(1u<<seat);
-+        if(checkpoint>C.checkpoint && s_checkpoint_respawn)for(int seat=0;seat<2;seat++)if(C.dead[seat])C.revive_pending|=(uint8_t)(1u<<seat);
-         C.checkpoint=(uint8_t)checkpoint;
-     }
+-        C.checkpoint=(uint8_t)checkpoint;
+-    }
++    reach_checkpoint(R(0x684));
      if(C.scene || C.source_pending || C.target_active || (R(0x3B7)&2) || (R(0x22)&128) || R(0x47) || R(0x58) || R(0x59) || R(0x60))return;
-@@ -392,16 +402,17 @@ static void follow_room(void){
+     for(int seat=0;seat<2;seat++){
+         if(C.waiting&(1u<<seat)){C.select_hold[seat]=0;continue;}
+@@ -298,10 +322,10 @@ static void life_tick(void){
+             continue;
+         }
+         if((C.revive_pending&(1u<<seat)) && C.dead[seat] && mm6_coop_live(seat^1)){
+-            int x,y;if(safe_arrival(&x,&y))start_arrival(seat,x,y,1);
++            int x,y;if(safe_arrival(&x,&y,1))start_arrival(seat,x,y,1);
+         }else if(C.withdrawn&(1u<<seat)){
+             if(C.select_armed[seat] && (C.pending[seat]&0x20) && mm6_coop_live(seat^1)){
+-                int x,y;if(safe_arrival(&x,&y))start_arrival(seat,x,y,0);
++                int x,y;if(safe_arrival(&x,&y,0))start_arrival(seat,x,y,0);
+             }
+         }else if(mm6_coop_live(seat) && mm6_coop_live(seat^1) && (C.raw[seat]&0x20)){
+             if(C.select_hold[seat]<90 && ++C.select_hold[seat]==90)depart(seat);
+@@ -392,16 +416,17 @@ static void follow_room(void){
      if(!C.scene || C.scene==3 || C.dead[C.anchor^1] || ((C.withdrawn&(1u<<(C.anchor^1))) && !(C.arriving&(1u<<(C.anchor^1)))))return;
      Player *p=&C.player[C.anchor^1];
      /* The native controller's body/continuation follows the actual room
@@ -191,7 +248,7 @@ index e722bb4..e110920 100644
  }
  static int room_candidate(int seat,uint16_t address){
      if(!mm6_coop_live(seat))return 0;
-@@ -431,12 +442,62 @@ static int room_reject(uint16_t address){
+@@ -431,12 +456,62 @@ static int room_reject(uint16_t address){
      if(address!=0xD441){P(0x72,0);P(0x73,0);r.a=0;r.p=(uint8_t)((r.p&~128)|2);}
      cyc_mod_set_regs(&r);return 1;
  }
@@ -255,7 +312,7 @@ index e722bb4..e110920 100644
      if(C.waiting && C.wait_address==address){
          int waiter=C.waiting==1?0:1;
          if(C.wait_page==mm6_coop_read(waiter,0x46F) && peer_near(waiter,address)){finish_wait();seat=waiter;goto admitted;}
-@@ -449,14 +510,20 @@ static int room_check(uint16_t address){
+@@ -449,21 +524,32 @@ static int room_check(uint16_t address){
           * one, so at least one body always remains controllable. */
          finish_wait();C.waiting=(uint8_t)(1u<<seat);C.wait_address=address;C.wait_page=(uint8_t)mm6_coop_read(seat,0x46F);
          for(int slot=1;slot<8;slot++)put(&C.player[seat],0x3A0+slot,0);
@@ -278,7 +335,20 @@ index e722bb4..e110920 100644
      C.scene_leader=(uint8_t)seat;C.scene_stage=R(0x51);C.scene_page=R(0x57);C.transitions[seat]++;
      follow_room();return 0;
  }
-@@ -473,6 +540,42 @@ static int personal_camera(uint16_t address){
+ static int room_end(uint16_t address){
+     (void)address;
+     if(!s_on || !C.initialized || !C.scene || C.scene==3 || cyc_mod_isolated())return 0;
+-    follow_room();C.scene=0;return 0;
++    follow_room();
++    /* MMMulti: the corridor behind the first boss door counts as a checkpoint,
++     * as in Mega Man 2. The cartridge records that same screen only later, in
++     * the boss room. The second door leaves the corridor and doesn't count. */
++    if(C.scene==1 && C.room_address==0xD441 && C.scene_page!=C.checkpoint)reach_checkpoint(R(0x57));
++    C.scene=0;return 0;
+ }
+ static int personal_camera(uint16_t address){
+     (void)address;
+@@ -473,6 +559,42 @@ static int personal_camera(uint16_t address){
       * and changes the native director's destination-page calculation. */
      return s_on && C.initialized && C.owner!=C.anchor && !cyc_mod_isolated();
  }
@@ -321,7 +391,16 @@ index e722bb4..e110920 100644
  static uint8_t personal_camera_read(uint16_t pc,uint16_t address,uint8_t value){
      if((address!=0x56 && address!=0x57) || !s_on || !s_view || !C.initialized ||
          !C.guest_round || C.scene || (R(0x3B7)&2) || R(0x8F)>7 || R(0x58) || R(0x59) || R(0x642) || cyc_mod_isolated())return value;
-@@ -767,7 +870,7 @@ void mm6_coop_set(int enabled,int roster){
+@@ -557,7 +679,7 @@ static void initialize(void){
+      * put the partner in a pit or spikes before its first controller update.
+      * Share the original safe body position unless nearby ground is proven. */
+     int x=(R(0x46F)<<8)|R(0x486),safe_x,safe_y;
+-    if(safe_arrival(&safe_x,&safe_y))x=safe_x;
++    if(safe_arrival(&safe_x,&safe_y,0))x=safe_x;
+     put(&C.player[1],0x486,x);put(&C.player[1],0x46F,x>>8);
+     for(int slot=1;slot<8;slot++)put(&C.player[1],0x3A0+slot,0);
+     put(&C.player[1],0x9E,0);put(&C.player[1],0xA5,255);put(&C.player[1],0x22,0);
+@@ -767,7 +889,7 @@ void mm6_coop_set(int enabled,int roster){
      nes_mod_set_function_hook_enabled("mm6.coop.retry",s_on);
      nes_mod_set_function_hook_enabled("mm6.coop.death-music",s_on);
      nes_mod_set_function_hook_enabled("mm6.coop.source-loaded",s_on || C.source_pending);
@@ -330,7 +409,7 @@ index e722bb4..e110920 100644
      for(unsigned i=0;i<sizeof hooks/sizeof *hooks;i++){char id[80];snprintf(id,sizeof id,"mm6.coop.%s",hooks[i]);nes_mod_set_function_hook_enabled(id,s_on);}
      continuation_hooks();
      mm6_coop_view_set(s_view);
-@@ -831,6 +934,7 @@ void mm6_coop_register(void){
+@@ -831,6 +953,7 @@ void mm6_coop_register(void){
      nes_mod_register_function_entry_plugin("mm6.coop.global-scene",0xCD67,global_scene);
      nes_mod_register_function_entry_plugin("mm6.coop.stage-begin",0xCDC3,stage_begin);
      nes_mod_register_function_entry_plugin("mm6.coop.personal-camera",0x8C39,personal_camera);
@@ -518,14 +597,17 @@ index bc256bd..e94d79c 100644
  void mm6_proto_power(void) {memset(s_players,0,sizeof s_players);for(int i=0;i<2;i++){s_players[i].selected=(uint8_t)s_start;s_players[i].native_animation=255;}mm6_view_power();}
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..1bdd340
+index 0000000..df2c89f
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,108 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in a pit, then the survivor walks through the exit
 +that sets a checkpoint, with "Respawn at checkpoints" on and off.
++Boss doors: one player is out and the other walks through both doors. The
++partner must return in the corridor between them, and only with the option on.
++Someone defeated in that corridor stays out through the second door.
 +Charges: players hold B into a ladder, a sideways exit and a boss shutter,
 +each player leading. Whoever holds B must keep the charge, fire nothing on the
 +way, and fire a charged shot when they let go. Only the start room, positions
@@ -560,7 +642,7 @@ index 0000000..1bdd340
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,stage,page,lines,flags,frames,saves=()):
 +        d=a.out/name;d.mkdir(parents=True,exist_ok=True)
-+        lines=BOOT+[f'2690 HOLD 0051 {stage:02X}',f'2690 HOLD 0684 {page:02X}','2810 UNHOLD 0051','2810 UNHOLD 0684','2810 HOLD 03A8-03B5 00',*lines]
++        lines=BOOT+[f'2690 HOLD 0051 {stage:02X}',f'2690 HOLD 0684 {page:02X}','2810 UNHOLD 0051',*([] if any('UNHOLD 0684' in x for x in lines) else ['2810 UNHOLD 0684']),'2810 HOLD 03A8-03B5 00',*lines]
 +        (d/'input.txt').write_text('\n'.join(sorted(lines,key=lambda s:int(s.split()[0])))+'\n')
 +        cmd=[str(a.exe),str(a.rom),'--no-save','--config',str(d/'config.ini'),'--frames',str(frames),'--input',str(d/'input.txt'),
 +            '--coop','on','--no-flicker','on','--mm6-controls-log',str(d/'frames.jsonl'),*flags]
@@ -578,6 +660,18 @@ index 0000000..1bdd340
 +        res=dict(before=before['dead'],dead=last['dead'],checkpoint=[before['checkpoint'],last['checkpoint']],revivals=last['revivals'],lives=[before['lives'],last['lives']],hp=[p[2] for p in last['players']])
 +        ok=before['dead'][leader^1]==2 and not last['dead'][leader] and last['checkpoint']>before['checkpoint'] and res['lives'][0]==res['lives'][1]
 +        return name,ok and bool(last['dead'][leader^1])==(not on) and last['revivals'][leader^1]==on and (not on or res['hp'][leader^1]==27),res
++    def doors(job):
++        leader,when=job;name=f'boss-doors-{when}-{leader+1}';pad='2:' if leader else ''
++        # An earlier checkpoint, as in play: the start room was also recorded as one.
++        lines=['2760 UNHOLD 0684','2761 HOLD 0684 08','2830 UNHOLD 0684',f'3010 {pad}RIGHT',f'3900 {pad}-']
++        flags=['--coop-checkpoint-respawn','off' if when=='off' else 'on']+poke(2890,leader,{0x486:0xC0,0x4CB:0x94})
++        flags+=poke(3330 if when=='late' else 2900,leader^1,{0x4CB:0xF4,0x4B4:0,0x94:7})
++        for f in range(2900,3800,60):flags+=poke(f,leader,{0x3E5:27})
++        _,rows=run(name,5,21,lines,flags,3750);page=lambda f:rows[f]['pages'][leader];out=lambda f:bool(rows[f]['dead'][leader^1])
++        corridor=[f for f in rows if f>=3010 and page(f)==22];last=rows[3749]
++        res=dict(start=[out(3005),page(3005)],corridor=out(corridor[-1]) if corridor else None,end=[out(3749),page(3749)],revivals=last['revivals'],lives=last['lives'])
++        ok=page(3005)==21 and page(3749)==23 and out(3005)==(when!='late') and out(corridor[-1])==out(3749)==(when!='on')
++        return name,ok and not last['dead'][leader] and last['revivals'][leader^1]==(when=='on'),res
 +    LINKS=dict(ladder=(2,3,'UP',(216,24),(150,116),216,230),right=(2,8,'RIGHT',(214,180),(150,180),214,220),door=(5,21,'RIGHT',(228,148),(228,148),228,300))
 +    def charge(job):
 +        link,leader,who,wait,suit=job;stage,page,go,at,behind,near,span=LINKS[link]
@@ -607,7 +701,7 @@ index 0000000..1bdd340
 +        moved=pages[1][0]==pages[1][1]==page+1
 +        ok=moved and not early and all((min(kept[s])==full and big in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]
 +    jobs+=[(charge,(k,l,h,0,0)) for k in LINKS for l in (0,1) for h in ('both','leader','partner')]
 +    jobs+=[(charge,(k,l,'both',1,0)) for k in LINKS for l in (0,1)]+[(charge,('right',l,'both',0,2)) for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))

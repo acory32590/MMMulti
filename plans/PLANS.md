@@ -25,6 +25,9 @@ split so each can be done on its own.
 
 ## Open action items
 
+- **Proto Man's own Rush Power and Jet suits in MM6** (raised 2026-12-28).
+  Today his head is drawn on Mega Man's suits, and floats while a suit is put
+  on. Needs new art and its own plan, best before plan 9.
 - **Pillow not installed.** Needed only by MM1's
   `widescreen/validate_rendering` (item 11 below); left for plan 8
   (decided 2026-12-22).
