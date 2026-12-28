@@ -386,10 +386,20 @@ index 18013d1..9da8e71 100644
  int mm1_net_simulation_width(int local_width);
  void mm1_net_note_option(const char *name);
 diff --git a/mm1_proto_video.c b/mm1_proto_video.c
-index 32490c2..3cd5f5e 100644
+index 32490c2..3365df8 100644
 --- a/mm1_proto_video.c
 +++ b/mm1_proto_video.c
-@@ -83,6 +83,9 @@ void mm1_proto_pose_begin(void) {
+@@ -76,13 +76,17 @@ void mm1_proto_pose_begin(void) {
+     f->slide=(uint8_t)(mm1_slide_active()&&!mm1_proto_selected());
+     f->donor_pose=(uint8_t)mm1_slide_pose_index();
+     if(f->slide)f->replace=1;
+-    /* Native hurt animation also emits separate sparks. Leave those alone. */
++    /* Native hurt animation alternates the body ($0F) with a white burst ($1A).
++     * MMMulti: leave the burst native; this looked for $19, which never comes. */
+     if(!f->slide&&R(0x400)+(R(0x640)>>4)==0x12) {
+         int type=0x12,ptr=R(0x8186+type*2)|(R(0x8187+type*2)<<8);
+-        if(R(ptr+(R(0x440)>>4)+1)==0x19)f->replace=0;
++        if(R(ptr+(R(0x440)>>4)+1)==0x1A)f->replace=0;
      }
      f->pose=(uint8_t)(pose<0?0:pose);
      f->x=(int16_t)((R(0x460)*256+R(0x480))-mm1_coop_draw_camera());
