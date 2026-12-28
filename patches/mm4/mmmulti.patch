@@ -83,7 +83,7 @@ index fa8c919..6c4c4f0 100644
  
  [[plugin]]
 diff --git a/src/mm4_coop.c b/src/mm4_coop.c
-index 83a4b27..4a984b0 100644
+index 83a4b27..9d0affa 100644
 --- a/src/mm4_coop.c
 +++ b/src/mm4_coop.c
 @@ -50,6 +50,8 @@ static Effects E={{0},0,{0},-1};
@@ -106,7 +106,17 @@ index 83a4b27..4a984b0 100644
  int mm4_coop_view_mode(void) {return s_on?s_view:0;}
  int mm4_coop_independent(void) {return s_on && s_view!=0;}
  int mm4_coop_native_scene(void) {return C.source_pending || C.scene_active || R(0x30)>=8;}
-@@ -192,7 +198,9 @@ static void warp_follow(void) {
+@@ -122,6 +128,9 @@ static void addresses(void) {
+     for(int i=0;i<4;i++){s_addr[s_count++]=(uint16_t)(0x610+i);s_addr[s_count++]=(uint16_t)(0x630+i);}
+     s_addr[s_count++]=0x131;s_addr[s_count++]=0x138;
+     s_addr[s_count++]=0x133;s_addr[s_count++]=0x134;
++    /* MMMulti: the speed carried over ice in the first Dr. Cossack stage.
++     * Shared, a player standing still there kept the other from walking. */
++    for(int a=0xA3;a<=0xA8;a++)s_addr[s_count++]=(uint16_t)a;
+     for(int i=0;i<s_count;i++)s_index[s_addr[i]]=(uint16_t)(i+1);
+ }
+ static void capture(Player *p) { for(int i=0;i<s_count;i++)p->ram[i]=R(s_addr[i]); }
+@@ -192,7 +201,9 @@ static void warp_follow(void) {
      /* Only the native body/transition fields follow. Personal HP, equipment,
       * ammo, palette and weapon graphics retain their original owners. */
      for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
@@ -117,7 +127,7 @@ index 83a4b27..4a984b0 100644
      int x=(R(0x348)<<8)|R(0x330),local=x-((R(0xF9)<<8)|R(0xFC));
      x+=local<48?16:-16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
-@@ -419,7 +427,7 @@ static void checkpoint_recovery(void) {
+@@ -419,7 +430,7 @@ static void checkpoint_recovery(void) {
      if(checkpoint!=C.checkpoint){
          /* Observe the original C7B2 checkpoint result. The survivor must
           * actually reach it; positioning never supplies a recovery flag. */
@@ -126,7 +136,7 @@ index 83a4b27..4a984b0 100644
              if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
          C.checkpoint=(uint8_t)checkpoint;
      }
-@@ -633,7 +641,9 @@ static void scene_follow(void) {
+@@ -633,7 +644,9 @@ static void scene_follow(void) {
       * clock, including intermediate vertical/door animation frames. */
      C.current=C.anchor;capture(&C.player[C.anchor]);
      for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
@@ -137,6 +147,22 @@ index 83a4b27..4a984b0 100644
      int x=(R(0x348)<<8)|R(0x330);if(C.scene_active==1)x-=16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
      set_personal(p,0x3C,60);set_personal(p,0x5B8,60);
+@@ -810,7 +823,14 @@ static int after_horizontal_scroll(uint16_t address) {
+     CycModRegs r;cyc_mod_regs(&r);if(r.s!=C.scene_stack)return 0;
+     /* The original 128-frame door script moved the real player and camera.
+      * Bring the partner into that completed destination, retaining inventory. */
+-    scene_follow();C.scene_active=0;return 0;
++    scene_follow();C.scene_active=0;
++    /* MMMulti: passing the first boss door brings a dead partner back, as in
++     * Mega Man 2. $10 marks the corridor and the boss room behind the doors.
++     * The fortress has no checkpoint there. */
++    int room=R(0x2B)&15;
++    if(s_checkpoint_respawn && (R(0x2B)&0x10) && room && !(mm4_cart_prg(R(0x22)|0x20,0xB52F+room)&0x10))
++        for(int seat=0;seat<2;seat++)if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
++    return 0;
+ }
+ static int before_vertical_scroll(uint16_t address) {
+     (void)address;if(s_on && C.initialized && !C.menu && !cyc_mod_isolated()){
 diff --git a/src/mm4_coop.h b/src/mm4_coop.h
 index bd58f9b..0486a0e 100644
 --- a/src/mm4_coop.h
@@ -300,14 +326,17 @@ index 1e5802d..55cdc12 100644
  void mm4_host_view_set(int mode);
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..5b85b76
+index 0000000..c23ee44
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,92 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: the actual pit death and checkpoint corridor from
 +tools/qa_coop_checkpoint.py, with "Respawn at checkpoints" on and off.
++Boss doors (first Dr. Cossack stage, which has no checkpoint there): one player is out and the other walks through both doors. The
++partner must return in the corridor between them, and only with the option on.
++Someone defeated in that corridor stays out through the second door.
 +Charges: both players hold B into a ladder exit and a boss door, each player
 +leading. Both must keep the charge, fire nothing on the way, and fire a
 +charged shot when they let go. Only positions and health are set up; no death,
@@ -346,6 +375,19 @@ index 0000000..5b85b76
 +        died=rows[2599]['coop']['dead'][leader^1]>0
 +        res=dict(died=died,dead=last['dead'],lives=last['lives'],failed=last['failed'])
 +        return name,died and last['dead'][leader]==0 and bool(last['dead'][leader^1])==(not on) and not last['failed'],res
++    def doors(job):
++        leader,when=job;name=f'boss-doors-{when}-{leader+1}';pad='2:' if leader else ''
++        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 POKE 002E 00','2390 HOLD 0305-0317 00',f'2600 {pad}RIGHT',f'3300 {pad}-']
++        stand={0x378:180,0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:60}
++        flags=['--mm4-qa-entry','8,16,5,0,0,1','--coop-checkpoint-respawn','off' if when=='off' else 'on']+poke(2390,leader,{0x330:200,**stand})+poke(2390,leader^1,{0x330:100,**stand})
++        flags+=poke(2950 if when=='late' else 2450,leader^1,{0x378:250,0x30:1,0x3F0:0xFC})
++        for f in range(2500,3400,100):flags+=poke(f,leader,{0xB0:0x9C})
++        _,rows=run(name,lines,flags,3300,[]);rows={f:r['coop'] for f,r in rows.items()};last=rows[3299]
++        page=lambda f:rows[f]['players'][leader][5];out=lambda f:bool(rows[f]['dead'][leader^1])
++        corridor=[f for f in rows if f>=2600 and page(f)==17]
++        res=dict(start=[out(2590),page(2590)],corridor=out(corridor[-1]) if corridor else None,end=[out(3299),page(3299)],lives=last['lives'],failed=last['failed'])
++        ok=page(2590)==16 and page(3299)==18 and out(2590)==(when!='late') and out(corridor[-1])==out(3299)==(when!='on')
++        return name,ok and not last['dead'][leader] and not last['failed'],res
 +    def charge(job):
 +        link,leader,who,wait=job;up=link=='ladder'
 +        name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '');me,peer=('2:','') if leader else ('','2:')
@@ -374,7 +416,7 @@ index 0000000..5b85b76
 +        # A charged shot starts as type 32. A player who never held B must have none.
 +        ok=pages[1]>pages[0] and not early and not res['failed'] and all((min(kept[s])>=90 and 32 in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)
