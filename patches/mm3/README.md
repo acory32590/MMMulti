@@ -19,5 +19,47 @@ hook. MM3 itself plays the same.
 game, and the in-game menu's "Reduce slowdown" is "Slowdown reduction", as in
 the other games.
 
+## Co-op options
+
+Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
+
+| Option | Where | Notes |
+|--------|-------|-------|
+| **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm3_coop.c`, `mm3_net.c`, `cycle_extras.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
+| **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm3_coop.c`, `cycle_extras.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+
+## Co-op fixes
+
+| Fix | Where | Cause |
+|-----|-------|-------|
+| **Each player keeps their own charge through a room change.** Before, both players lost theirs every time, and so did a player waiting at an exit with "Wait for both" on. | `mm3_charge_keep` in `mm3_charge.c`, used by `transition_begin` and `wait_hide` in `mm3_coop.c` | Both places called `mm3_charge_cancel`. A room change now only removes the shots in flight, as in solo play. |
+| **Neither player leaves the other behind.** In the shared view the camera sits midway between the players, and a player 208 pixels from the partner stops until they follow, as in the other games. Before, there was no limit: either player could walk off the screen. | `limit_shared`, `scroll_to` and `before_camera` in `mm3_coop.c` | The original camera follows one player. `scroll_to` moves it with the original's own column writer (`$E467`), so it also works in Gemini Man's two-layer sections. For a ladder or drop with the camera elsewhere, both players hold still while it scrolls there (`exit_scrolling`). Split and single-player views are unchanged. |
+| **Players too far apart for the shared view are brought together:** after switching from separate views, or in an old save state, the partner beams in beside the leader. | `shared_reunite` in `mm3_coop.c` | Pulling them together by position could put a player inside a wall. |
+| **Each player has a health bar in the shared view.** Player 1's is at the top left and player 2's below it, each with its weapon bar beside it, and the boss's is at the right, as in the other games. Proto Man's is tinted red, and a defeated player's is empty. Before, only one player's bar was drawn. | `shared_hud_build` and `shared_hud_paint` in `mm3_widescreen.c` | The original draws one player's bars; only the split view drew a second set. The bars still come from the original's own routine (`$F298`), run once for each player. |
+| **Proto Man stays Proto Man when hit,** in co-op and solo. Before, he flickered between himself and Mega Man. | `body_pose` in `mm3_proto.c` | A hit alternates the hurt body (`$0D`) with a white burst (`$0E`). The code had them the wrong way round: it kept Mega Man's body and drew Proto Man over the burst. Rush Marine's hit had the same mix-up. |
+
+`--mm3-coop-log FILE` writes the co-op state of every frame, for the tests.
+
+## Testing (2026-12-28)
+
+- **New tests,** also run by `tools/port_checks.py`: `tests/coop/options.py`
+  (respawn on and off; held charges through a ladder and a door with each
+  player leading, with both, only the leader or only the partner charging, and
+  with "Wait for both"), `tests/coop/pictures.py` (both health bars, and Proto Man
+  in every frame of a hit) and `tests/coop/shared_screen.py` (walking apart,
+  ladders, drops, doors, a lone survivor, reuniting). `coop_run.py` is their
+  shared setup. Without the fixes all 16 charge results and 10 of the 18
+  shared-screen results fail, and so do 8 of the 9 picture results.
+- **MM3 checks:** all 32 pass. Three co-op routes no longer match the older
+  run frame by frame; from the start of co-op they differ by a few cycles of
+  timing, with the same picture.
+- Both options saved in the mod settings; a boss cleared with player 1 out and
+  respawn off, then the next stage; two copies online on one PC with different
+  respawn settings, which used the host's, and a 3,700-frame online session
+  with movement, delay and forced corrections (no desync); a co-op save state
+  from the previous build; Gemini Man's opening section.
+- The last 3,467 frames of the developer's own session, where the missing bar
+  and the flicker were found, replay on this build with every state matching.
+
 To apply it: `docs/building.md`. To refresh it after more changes, save the
 output of `git diff --ignore-submodules=all` in the port here.
