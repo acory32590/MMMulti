@@ -83,7 +83,7 @@ index fa8c919..6c4c4f0 100644
  
  [[plugin]]
 diff --git a/src/mm4_coop.c b/src/mm4_coop.c
-index 83a4b27..4a984b0 100644
+index 83a4b27..55356b1 100644
 --- a/src/mm4_coop.c
 +++ b/src/mm4_coop.c
 @@ -50,6 +50,8 @@ static Effects E={{0},0,{0},-1};
@@ -106,7 +106,17 @@ index 83a4b27..4a984b0 100644
  int mm4_coop_view_mode(void) {return s_on?s_view:0;}
  int mm4_coop_independent(void) {return s_on && s_view!=0;}
  int mm4_coop_native_scene(void) {return C.source_pending || C.scene_active || R(0x30)>=8;}
-@@ -192,7 +198,9 @@ static void warp_follow(void) {
+@@ -122,6 +128,9 @@ static void addresses(void) {
+     for(int i=0;i<4;i++){s_addr[s_count++]=(uint16_t)(0x610+i);s_addr[s_count++]=(uint16_t)(0x630+i);}
+     s_addr[s_count++]=0x131;s_addr[s_count++]=0x138;
+     s_addr[s_count++]=0x133;s_addr[s_count++]=0x134;
++    /* MMMulti: the speed carried over ice in the first Dr. Cossack stage.
++     * Shared, a player standing still there kept the other from walking. */
++    for(int a=0xA3;a<=0xA8;a++)s_addr[s_count++]=(uint16_t)a;
+     for(int i=0;i<s_count;i++)s_index[s_addr[i]]=(uint16_t)(i+1);
+ }
+ static void capture(Player *p) { for(int i=0;i<s_count;i++)p->ram[i]=R(s_addr[i]); }
+@@ -192,7 +201,9 @@ static void warp_follow(void) {
      /* Only the native body/transition fields follow. Personal HP, equipment,
       * ammo, palette and weapon graphics retain their original owners. */
      for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
@@ -117,7 +127,53 @@ index 83a4b27..4a984b0 100644
      int x=(R(0x348)<<8)|R(0x330),local=x-((R(0xF9)<<8)|R(0xFC));
      x+=local<48?16:-16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
-@@ -419,7 +427,7 @@ static void checkpoint_recovery(void) {
+@@ -360,6 +371,10 @@ static int private_step(int seat) {
+     s_personal_bhv=1;if(ok)ok=cyc_mod_call(0x8003,&r);s_personal_bhv=0;
+     if(ok)ok=mm4_helpers_private_contact();
+     if(ok){
++        /* MMMulti: C788 restores the walking speed ($37/$38) every frame.
++         * Without it a hit left this player at the half-pixel knockback speed
++         * until the next slide. */
++        if(R(0x37)|R(0x38)){P(0x3A8,R(0x37));P(0x3C0,R(0x38));}
+         if(C.teleport[seat]==TELE_IN && R(0x30)!=10) {
+             C.teleport[seat]=TELE_NONE;C.withdrawn&=(uint8_t)~(1u<<seat);C.rejoins[seat]++;
+             P(0x3C,60);P(0x133,0);P(0x134,0);
+@@ -382,6 +397,9 @@ static void initialize(void) {
+     set_personal(&C.player[1],0x330,x);set_personal(&C.player[1],0x348,x>>8);
+     for(int seat=0;seat<2;seat++)C.player[seat].previous=C.raw[seat];
+ }
++/* MMMulti: a body fits in open air or in water ($60). Dive Man's boss corridor
++ * is flooded, and no one could return there. */
++static int open_class(int x,int y) {int c=mm4_world_class(x,y);return c==0 || c==0x60;}
+ static int safe_arrival(int *x,int *y) {
+     if(R(0x30)!=0 || R(0x390))return 0;
+     static const int offsets[]={24,-24,0,8,-8,16,-16,32,-32};
+@@ -391,7 +409,7 @@ static int safe_arrival(int *x,int *y) {
+     if(R(0x2B)&0xC0){lo=R(0x348)*256+8;hi=lo+239;}
+     for(unsigned i=0;i<sizeof offsets/sizeof *offsets;i++) {
+         int xx=base+offsets[i];if(xx<lo || xx>hi)continue;
+-        if(mm4_world_class(xx-7,yy-12)==0 && mm4_world_class(xx+7,yy-12)==0 && mm4_world_class(xx,yy)==0 &&
++        if(open_class(xx-7,yy-12) && open_class(xx+7,yy-12) && open_class(xx,yy) &&
+            mm4_world_class(xx-6,yy+12)==0x10 && mm4_world_class(xx+6,yy+12)==0x10){*x=xx;*y=yy;return 1;}
+     }
+     return 0;
+@@ -410,7 +428,14 @@ static void start_arrival(int seat,int x,int y) {
+      * convention. The original gravity routine accelerates it downward. */
+     set_personal(p,0x318,0);set_personal(p,0x360,0);set_personal(p,0x3D8,0);set_personal(p,0x3F0,0xFF);
+     set_personal(p,0x558,0x13);set_personal(p,0x540,0);set_personal(p,0x570,0);set_personal(p,0x5B8,0);
+-    set_personal(p,0x528,0x80|(R(0x528)&0x60));set_personal(p,0x133,0);set_personal(p,0x134,0);
++    set_personal(p,0x133,0);
++    /* MMMulti: $10 places the body relative to the camera, as the original
++     * entry does ($90). Without it the player was drawn away from where they
++     * stood in a scrolled room. */
++    set_personal(p,0x528,0x90|(R(0x528)&0x60));
++    /* MMMulti: the original walking speed, 1.30 pixels a frame. */
++    set_personal(p,0x37,0x4C);set_personal(p,0x38,1);set_personal(p,0x3A8,0x4C);set_personal(p,0x3C0,1);
++    set_personal(p,0x134,0);
+     C.teleport[seat]=TELE_IN;C.arrival_floor[seat]=(uint8_t)y;p->previous=C.raw[seat];
+     memset(C.select_hold,0,sizeof C.select_hold);memset(C.select_armed,0,sizeof C.select_armed);
+ }
+@@ -419,7 +444,7 @@ static void checkpoint_recovery(void) {
      if(checkpoint!=C.checkpoint){
          /* Observe the original C7B2 checkpoint result. The survivor must
           * actually reach it; positioning never supplies a recovery flag. */
@@ -126,7 +182,7 @@ index 83a4b27..4a984b0 100644
              if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
          C.checkpoint=(uint8_t)checkpoint;
      }
-@@ -633,7 +641,9 @@ static void scene_follow(void) {
+@@ -633,7 +658,9 @@ static void scene_follow(void) {
       * clock, including intermediate vertical/door animation frames. */
      C.current=C.anchor;capture(&C.player[C.anchor]);
      for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
@@ -137,6 +193,31 @@ index 83a4b27..4a984b0 100644
      int x=(R(0x348)<<8)|R(0x330);if(C.scene_active==1)x-=16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
      set_personal(p,0x3C,60);set_personal(p,0x5B8,60);
+@@ -810,7 +837,14 @@ static int after_horizontal_scroll(uint16_t address) {
+     CycModRegs r;cyc_mod_regs(&r);if(r.s!=C.scene_stack)return 0;
+     /* The original 128-frame door script moved the real player and camera.
+      * Bring the partner into that completed destination, retaining inventory. */
+-    scene_follow();C.scene_active=0;return 0;
++    scene_follow();C.scene_active=0;
++    /* MMMulti: passing the first boss door brings a dead partner back, as in
++     * Mega Man 2. $10 marks the corridor and the boss room behind the doors.
++     * The fortress has no checkpoint there. */
++    int room=R(0x2B)&15;
++    if(s_checkpoint_respawn && (R(0x2B)&0x10) && room && !(mm4_cart_prg(R(0x22)|0x20,0xB52F+room)&0x10))
++        for(int seat=0;seat<2;seat++)if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
++    return 0;
+ }
+ static int before_vertical_scroll(uint16_t address) {
+     (void)address;if(s_on && C.initialized && !C.menu && !cyc_mod_isolated()){
+@@ -977,7 +1011,7 @@ void mm4_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+             if(!value || px<0 || px>=width || py<0 || py>=240)continue;
+             if(!p->owner && C.frame.body.active && !mm4_view_native_body_pixel(&C.frame.body,origin,px,py))continue;
+             unsigned mask=cyc_render_line_mask(py);
+-            if(!(mask&16) || (width<=256 && !mm4_coop_independent() && px>=origin && px<origin+8 && !(mask&4)))continue;
++            if(!(mask&16) || (width<=256 && !mm4_coop_independent() && !mm4_coop_shared_camera() && px>=origin && px<origin+8 && !(mask&4)))continue;
+             int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
+             if(!(p->attr&32)||!opaque[at])out[at]=cyc_render_color_value(p->colors[value]);
+         }
 diff --git a/src/mm4_coop.h b/src/mm4_coop.h
 index bd58f9b..0486a0e 100644
 --- a/src/mm4_coop.h
@@ -298,16 +379,95 @@ index 1e5802d..55cdc12 100644
  int mm4_net_locked(void);
  int mm4_host_view_preference(void);
  void mm4_host_view_set(int mode);
+diff --git a/src/mm4_view.c b/src/mm4_view.c
+index 042806f..2edf639 100644
+--- a/src/mm4_view.c
++++ b/src/mm4_view.c
+@@ -163,7 +163,7 @@ static void character_body(uint32_t *out, int W, int origin, const Mm4ProtoBody
+             if(px<b->x-8 || px>=b->x+8)continue;
+         }
+         if (origin + px < 0 || origin + px >= W || py < 0 || py >= 240 ||
+-            !(cyc_render_line_mask(py) & 16) || (W<=256 && !s_panel_drawing && px < 8 && !(cyc_render_line_mask(py) & 4)) ||
++            !(cyc_render_line_mask(py) & 16) || (W<=256 && !s_panel_drawing && !mm4_coop_shared_camera() && px < 8 && !(cyc_render_line_mask(py) & 4)) ||
+             s_claimed[py * W + origin + px]) continue;
+         int at = py * W + origin + px;
+         s_claimed[at] = 1;
+@@ -191,7 +191,7 @@ static void sprite(uint32_t *out, int W, int origin, int slot, const uint8_t *oa
+         for (int x = 0; x < 8; ++x) {
+             int px = o[3] + x, bit = (o[2] & 64) ? x : 7 - x;
+             int v = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
+-            if (!v || origin + px < 0 || origin + px >= W || (W<=256 && !s_panel_drawing && origin+px>=mask_origin && origin+px<mask_origin+8 && !(cyc_render_line_mask(py) & 4))) continue;
++            if (!v || origin + px < 0 || origin + px >= W || (W<=256 && !s_panel_drawing && !mm4_coop_shared_camera() && origin+px>=mask_origin && origin+px<mask_origin+8 && !(cyc_render_line_mask(py) & 4))) continue;
+             if(body && !mm4_view_native_body_pixel(body,origin,origin+px,py))continue;
+             int at = py * W + origin + px;
+             if (s_claimed[at]) continue;
+diff --git a/src/mm4_wide.c b/src/mm4_wide.c
+index c759c2b..c738ede 100644
+--- a/src/mm4_wide.c
++++ b/src/mm4_wide.c
+@@ -187,6 +187,12 @@ static int born(uint16_t address) {
+ static int clear(uint16_t address) {
+     (void)address;if(!cyc_mod_isolated()){memset(S.seen,0,sizeof S.seen);S.seen_stage=255;}return 0;
+ }
++/* One tile fills the whole lower name table: it is a plain backdrop. */
++static int blank_below(void) {
++    int tile=cyc_render_nametable(0x2800);
++    for (int i=1;i<960;i++) if (cyc_render_nametable((uint16_t)(0x2800+i))!=tile) return 0;
++    return 1;
++}
+ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *native,uint8_t *opaque,int *origin) {
+     int shared=mm4_coop_shared_camera();
+     if ((!s_on && !shared) || !S.frame.room_valid || (!shared && width<=256) || width>CYC_VIDEO_MAX_WIDTH || height!=240 || !native) return 0;
+@@ -200,6 +206,9 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+     for (int y=0;y<240;y++) {
+         int delta=(cyc_render_line_scroll_x(y)-S.frame.ppu_camera+256)&511;
+         int actual=camera+delta-256,sy=cyc_render_line_scroll_y(y)%240;
++        /* MMMulti: Dive Man's tide rooms scroll the sky down from the lower
++         * name table, which holds no part of the room's map. */
++        int lower=shared && cyc_render_line_scroll_y(y)%480>=240 && blank_below();
+         int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
+         if (cache_x!=first_tile || cache_y!=sy/8) {
+             cache_x=first_tile;cache_y=sy/8;
+@@ -222,7 +231,12 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+             }
+             uint32_t color=0xFF000000u;
+             int cell=wx/8-first_tile;
+-            if (wx>=S.frame.room_left && wx<S.frame.room_right && cell>=0 && cell<tile_count && valid_tiles[cell]) {
++            if (lower) {
++                int t=cyc_render_nametable(0x2800)*16+cyc_render_line_bg_table(y)+(sy&7),bit=7-(wx&7);
++                if (cyc_render_line_mask(y)&8) value=((cyc_render_chr((uint16_t)t)>>bit)&1)|(((cyc_render_chr((uint16_t)(t+8))>>bit)&1)<<1);
++                int attribute=cyc_render_nametable(0x2BC0)&3;
++                color=cyc_render_color(value?attribute*4+value:0);
++            } else if (wx>=S.frame.room_left && wx<S.frame.room_right && cell>=0 && cell<tile_count && valid_tiles[cell]) {
+                 int bit=7-(wx&7);
+                 if (cyc_render_line_mask(y)&8) value=((low[cell]>>bit)&1)|(((high[cell]>>bit)&1)<<1);
+                 color=cyc_render_color(value?tiles[cell].palette*4+value:0);
+@@ -254,7 +268,7 @@ void mm4_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+             if (!v || px<0 || px>=width || py<0 || py>=240) continue;
+             if(complete && !p->owner && body.active && !mm4_view_native_body_pixel(&body,0,px,py))continue;
+             unsigned mask=cyc_render_line_mask(py);
+-            if(!(mask&16) || (width<=256 && !mm4_coop_independent() && px>=origin && px<origin+8 && !(mask&4)))continue;
++            if(!(mask&16) || (width<=256 && !mm4_coop_independent() && !shared && px>=origin && px<origin+8 && !(mask&4)))continue;
+             if(!S.frame.extended && !mm4_coop_independent() && (px<origin || px>=origin+256))continue;
+             int at=py*width+px;
+             if (claimed[at]) continue;
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..5b85b76
+index 0000000..f9a5dd2
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,114 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: the actual pit death and checkpoint corridor from
 +tools/qa_coop_checkpoint.py, with "Respawn at checkpoints" on and off.
++Boss doors (first Dr. Cossack stage, which has no checkpoint there): one player is out and the other walks through both doors. The
++partner must return in the corridor between them, and only with the option on.
++Someone defeated in that corridor stays out through the second door.
++Flooded corridor (Dive Man): the partner must also return under water,
++placed on the screen like any player and at the normal walking speed.
++Struck: the half speed a knockback leaves behind must not slow either player
++afterwards.
 +Charges: both players hold B into a ladder exit and a boss door, each player
 +leading. Both must keep the charge, fire nothing on the way, and fire a
 +charged shot when they let go. Only positions and health are set up; no death,
@@ -346,6 +506,37 @@ index 0000000..5b85b76
 +        died=rows[2599]['coop']['dead'][leader^1]>0
 +        res=dict(died=died,dead=last['dead'],lives=last['lives'],failed=last['failed'])
 +        return name,died and last['dead'][leader]==0 and bool(last['dead'][leader^1])==(not on) and not last['failed'],res
++    def doors(job):
++        leader,when=job;name=f'boss-doors-{when}-{leader+1}';pad='2:' if leader else ''
++        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 POKE 002E 00','2390 HOLD 0305-0317 00',f'2600 {pad}RIGHT',f'3300 {pad}-']
++        stand={0x378:180,0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:60}
++        flags=['--mm4-qa-entry','8,16,5,0,0,1','--coop-checkpoint-respawn','off' if when=='off' else 'on']+poke(2390,leader,{0x330:200,**stand})+poke(2390,leader^1,{0x330:100,**stand})
++        flags+=poke(2950 if when=='late' else 2450,leader^1,{0x378:250,0x30:1,0x3F0:0xFC})
++        for f in range(2500,3400,100):flags+=poke(f,leader,{0xB0:0x9C})
++        _,rows=run(name,lines,flags,3300,[]);rows={f:r['coop'] for f,r in rows.items()};last=rows[3299]
++        page=lambda f:rows[f]['players'][leader][5];out=lambda f:bool(rows[f]['dead'][leader^1])
++        corridor=[f for f in rows if f>=2600 and page(f)==17]
++        res=dict(start=[out(2590),page(2590)],corridor=out(corridor[-1]) if corridor else None,end=[out(3299),page(3299)],lives=last['lives'],failed=last['failed'])
++        ok=page(2590)==16 and page(3299)==18 and out(2590)==(when!='late') and out(corridor[-1])==out(3299)==(when!='on')
++        return name,ok and not last['dead'][leader] and not last['failed'],res
++    def flooded(leader):
++        name=f'flooded-corridor-{leader+1}';pad='2:' if leader else ''
++        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 POKE 002E 01',f'2600 {pad}RIGHT']
++        for f in range(2640,2790,50):lines+=[f'{f} {pad}RIGHT+A',f'{f+25} {pad}RIGHT']
++        lines+=[f'2800 {pad}-'];stand={0x378:180,0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:60}
++        flags=['--mm4-qa-entry','6,22,9,0,0,1']+poke(2390,leader,{0x330:200,**stand})+poke(2390,leader^1,{0x330:100,**stand})+poke(2450,leader^1,{0x378:250,0x30:1,0x3F0:0xFC})
++        for f in range(2500,2990,60):flags+=poke(f,leader,{0xB0:0x9C})
++        d,rows=run(name,lines,flags,3000,[2999]);last=rows[2999]['coop'];a,b=last['players'][leader],last['players'][leader^1]
++        back=[personal(d/'2999.cycstate',leader^1,x) for x in (0x528,0x3A8,0x3C0)]
++        res=dict(out=rows[2590]['coop']['dead'][leader^1],dead=last['dead'],pages=[a[5],b[5]],y=[a[1],b[1]],failed=last['failed'],placing=back)
++        return name,back[0]&0x90==0x90 and back[1:]==[0x4C,1] and res['out']>0 and last['dead']==[0,0] and res['pages']==[23,23] and res['y']==[180,180] and not last['failed'],res
++    def struck(seat):
++        name=f'struck-{seat+1}';pad='2:' if seat else '';stand={0x378:180,0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:200}
++        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 HOLD 0305-0317 00',f'2460 {pad}RIGHT',f'2540 {pad}-']
++        flags=['--mm4-qa-entry','6,22,9,0,0,1']+poke(2390,seat,{0x330:60,**stand})+poke(2390,seat^1,{0x330:60,**stand})+poke(2455,seat,{0x3A8:0x80,0x3C0:0})
++        _,rows=run(name,lines,flags,2540,[]);x=[rows[f]['coop']['players'][seat][0] for f in (2470,2520)]
++        res=dict(at=x,walked=(x[1]-x[0])&255)
++        return name,63<=res['walked']<=67,res
 +    def charge(job):
 +        link,leader,who,wait=job;up=link=='ladder'
 +        name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '');me,peer=('2:','') if leader else ('','2:')
@@ -374,7 +565,7 @@ index 0000000..5b85b76
 +        # A charged shot starts as type 32. A player who never held B must have none.
 +        ok=pages[1]>pages[0] and not early and not res['failed'] and all((min(kept[s])>=90 and 32 in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(flooded,l) for l in (0,1)]+[(struck,s) for s in (0,1)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)
