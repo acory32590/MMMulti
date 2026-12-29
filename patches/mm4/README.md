@@ -71,8 +71,11 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
   respawn off, then the next stage; two copies online on one PC with different
   respawn settings, which used the host's; a co-op save state from the
   previous build.
-- The teleporter part of the charge fix is the same change, but has no test of
-  its own.
+- **Teleporters to the boss rematches (2026-12-29):** `tools/teleporter_check.py`
+  in this repository. Either player can take one alone, both arrive together
+  with their own health, and both return after the win. Two things differ from
+  MM5 and MM6: "Wait for both players" doesn't apply there, and a defeated
+  partner stays out. The charge part of the charge fix isn't checked there.
 
 To apply it: `docs/building.md`. To refresh it after more changes, save the
 output of `git diff --ignore-submodules=all` in the port here.

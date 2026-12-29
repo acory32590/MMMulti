@@ -107,6 +107,7 @@ python tools/one_process_check.py --exe build/mmmulti/MMMulti.exe --out build/on
 python tools/shared_view_check.py --exe build/mmmulti/MMMulti.exe --out build/shared-view
 python tools/boss_clear_check.py --exe build/mmmulti/MMMulti.exe --out build/boss-clear
 python tools/room_change_check.py --exe build/mmmulti/MMMulti.exe --out build/room-change
+python tools/teleporter_check.py --exe build/mmmulti/MMMulti.exe --out build/teleporters
 ```
 
 The first runs a game's own automated checks, the second compares two runs
@@ -114,8 +115,9 @@ frame by frame, the third checks what co-op's shared view shows in every game
 but Mega Man 3 (whose own checks cover it), the fourth plays all six games in
 a row in one process, the fifth checks that co-op always uses the shared
 screen, even if an earlier build saved another view, the sixth beats bosses
-with one player out and checks that both can play the next stage, and the last
-checks room changes in co-op. The last two take about a minute each and delete
-the files of every case that passes.
+with one player out and checks that both can play the next stage, the seventh
+checks room changes in co-op, and the last checks the teleporters to the boss
+rematches in Mega Man 4, 5 and 6. The last three take a minute or less each and
+delete the files of every case that passes.
 Ten of MM1's 63 checks don't pass or don't run; `plans/PLANS.md` lists
 them ("MM1 test failures from plan 2").

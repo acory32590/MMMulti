@@ -1,7 +1,7 @@
 # 2026-12-22 — Open co-op checks
 
-**Status:** In progress. Reviewed after plan 6 and questions answered
-2026-12-28. Split from plan 5 (goal 7).
+**Status:** Done 2026-12-29, except for the developer's review of the
+"experimental" labels (end of Outcome). Questions answered 2026-12-28. Split from plan 5 (goal 7).
 
 Plan 4 settled most cells of its two fix tables by reading code, plus one
 short run. The cells left "unknown" need longer runs. This plan runs them,
@@ -169,3 +169,44 @@ build from before the fixes, only the MM1 cases and MM3's jump cases fail.
   of the left edge stops the other at the shared screen's limit just before a
   right-hand exit. One step to the right frees them.
 - **Limit:** online play wasn't tested.
+
+**Chunk 4, 2026-12-29.** Plan 6's leftover checks, each player in turn.
+
+| Check | Game | Result |
+|---|---|---|
+| Rush Jet and Rush Marine at the edge of the shared screen | MM3 | Pass, left and right. The rider stops 208 pixels from the partner, still riding, and the partner doesn't move. |
+| Ladders and drops with the partner far behind | MM6 | Pass. |
+| Held charge with the Jet suit | MM6 | Nothing to check: the original has no buster charge in that suit. |
+| Held charge into the final boss rematches | MM6 | Pass. The teleporter ends the charge, as in solo, with no stray shot. |
+
+The rematch teleporters themselves had bugs, so `tools/teleporter_check.py` now
+covers them in MM4, MM5 and MM6, in under half a minute:
+
+| Teleporters to the boss rematches | MM4 | MM5 | MM6 |
+|---|---|---|---|
+| One player alone can take one, and both arrive | Pass | Pass | **Fixed:** only both together could |
+| Each keeps their own health and weapon energy | Pass | **Fixed:** the partner got the leader's | **Fixed:** the same |
+| "Wait for both players" | Doesn't apply | **Fixed:** was ignored | **Fixed** |
+| A defeated partner returns only with "Respawn at checkpoints" on | Never returns | **Fixed:** always returned | **Fixed:** the same |
+| Both return after the win | Pass | Pass | Pass |
+
+- **MM6, found on the way:** the ground under one player changed how the other
+  moved. With the partner on Flame Man's oil, a player jumped 34 pixels high
+  instead of 52, and walked 17 pixels instead of 45. Fixed; it is also why one
+  player couldn't use a teleporter alone.
+- **Not changed:** MM4's two differences in the table are for the developer to
+  decide.
+- **Limits:** the script places the players and leaves each boss one unit of
+  health. It uses one teleporter per game, plus MM6's final one. MM1 to MM3's
+  teleporters and online play weren't tested.
+
+**Experimental labels left, for the developer to review:**
+
+| Game | Mods still labelled |
+|---|---|
+| MM1 | Co-op |
+| MM2 | None |
+| MM3 | Co-op, Proto Man, Mega Man 4 backports (charge) |
+| MM4 | Co-op, Proto Man |
+| MM5 | Co-op, Proto Man |
+| MM6 | Co-op |

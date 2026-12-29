@@ -15,9 +15,9 @@ it when a plan's status changes or a new item appears.
 | 4 | [Co-op and launcher survey, all six games](plan-04-2026-12-21-coop-and-launcher-survey.md) | Done: 3 fixes needed in every game (checkpoint-respawn option, fast forward, menu order); maturity rated below; one recomp-ui for all six |
 | 5 | [One program: six games in one executable](plan-05-2026-12-21-integration-design.md) | Done: design written, built in plan 5b |
 | 5b | [Build the one program](plan-05b-2026-12-22-build-one-program.md) | Done: all six games in one program; automated and by-hand tests pass |
-| 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | Done: same options, names and shared-screen rules in all six games; a few by-hand checks wait for a longer playthrough |
+| 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | Done: same options, names and shared-screen rules in all six games; its leftover checks were done in plan 7 |
 | 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | Done and tested by hand 2026-12-28 |
-| 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | In progress: chunks 1 to 3 done; 4 is next |
+| 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Done 2026-12-29: open cells and leftover checks settled, bugs found on the way fixed; the "experimental" labels wait for the developer's review |
 | 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5b |
 | 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5b, 6 and 6b |
 
@@ -32,10 +32,9 @@ split so each can be done on its own.
 
 ## Co-op maturity rating
 
-How plan 4 rates each game's co-op, so plan 9 can size the rework per game.
-Each rating cites its evidence (tests and their results, docs, playtests,
-code), and comes with the number of fixes the game needs: the rows marked
-"needs the fix" in plan 4's two fix tables.
+How far each game's co-op can be trusted, so plan 9 can size the rework per
+game. Plan 4 set the first ratings (2026-12-21); these are from the end of plan
+7 (2026-12-29).
 
 | Rating | Meaning |
 |--------|---------|
@@ -46,19 +45,17 @@ code), and comes with the number of fixes the game needs: the rows marked
 Passing parity checks alone don't count as coverage of behaviour (plan 4,
 Approach step 2): a test counts when it checks what co-op does.
 
-| Game | Rating | Fixes needed | Evidence |
-|------|--------|--------------|----------|
-| MM1 | **Partial** | 3, plus 1 unknown | The only behaviour tests: 25 co-op test files, 406 assertions; 33 pass, 5 fail (items 1–5 below, all judged test-side or online-only). Two playtest bugs, fixed. |
-| MM2 | **Partial** | 0 known; 1 unknown | Most human playtesting, all its known fixes in; 29 co-op routes, parity only (each describes its expected result in a comment). |
-| MM3 | **Thin** | 3, plus 2 unknown | 16 co-op routes, parity only (waiting, vertical exits, doors, survivor, views). No playtests. |
-| MM4 | **Thin** | 3, plus 2 unknown | 11 co-op routes, parity only (boss, lives, contact, charge, HUD, game over). No playtests. |
-| MM5 | **Partial** | 3, plus 1 unknown | 11 co-op routes, parity only; two playtests, four bugs fixed and waiting for the retest above. |
-| MM6 | **Thin** | 3, plus 3 unknown | 12 co-op routes, parity only (same areas as MM4). No playtests. |
+| Game | Plan 4 | Now | Why |
+|------|--------|-----|-----|
+| MM1 | Partial | **Partial** | The most co-op tests. Three of them expect an older build and wait for a quick check by hand (items 1-3 below); two more are for online play. |
+| MM2 | Partial | **Solid** | Most human playtesting. Room changes, boss clears and health bars are tested; respawn was tested by hand. |
+| MM3 | Thin | **Solid** | Tests for respawn, boss doors, held charges, the shared screen, Rush and the picture. Playtested. |
+| MM4 | Thin | **Partial** | Tests for respawn, boss doors, held charges, room changes and teleporters. Playtested. Open: two teleporter differences to decide (plan 7), and a partner at the left edge can stop the other just before a right-hand exit. |
+| MM5 | Partial | **Partial** | Tests for room changes, respawn, boss clears and teleporters. Playtested. The retest list below is still open. |
+| MM6 | Thin | **Solid** | Tests for respawn, boss doors, held charges, the shared screen, suits and teleporters. Playtested. |
 
-The 3 fixes are the same everywhere: a respawn-at-checkpoints option,
-disabling fast forward, and the gameplay menu order. Everything else MM2 and
-the playtests fixed is already handled or can't happen in the other games
-(plan 4, Outcome).
+All six games also pass this repository's checks of the shared view and of
+boss clears. The fixes plan 4 listed are done in every game (plan 6).
 
 ## To revisit later
 
@@ -71,7 +68,8 @@ in play. Details are in `patches/mm1/README.md`.
   and solo. The shot should fire only when B is released.
 - **Partner after a boss clear.** Let the partner die during a boss fight,
   beat the boss, start the next stage. The partner should arrive normally and
-  be able to move.
+  be able to move. Plan 7's `tools/boss_clear_check.py` now checks this, so
+  retesting by hand is optional.
 
 ### MM5 co-op fixes to retest by hand
 
@@ -90,10 +88,11 @@ up in later playtests, so retest them all together then. Details are in
   screen edges, on several screens of a stage: no black strip, and the
   terrain at the sides continues the middle (the same platforms and spikes
   as when you walk there). Both players drawn in full.
+- **Boss rematches (new, plan 7).** In the last stage, take a teleporter with
+  one player: both arrive, each with their own health and weapon energy.
 - **After climbing between screens.** In Star Man's stage, climb out of the
   shaft and keep going: the drawn terrain matches where you can stand, the
-  spikes are visible, and no enemy stands in mid-air. Also try single player
-  in widescreen.
+  spikes are visible, and no enemy stands in mid-air.
 - **Not yet looked at.** In the second playtest's replay, about 50 frames
   still show small terrain differences at the sides of the shared view (from
   about frame 1,300), and the boss room at the end differs widely; the boss
