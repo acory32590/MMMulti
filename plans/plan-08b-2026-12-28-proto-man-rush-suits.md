@@ -1,8 +1,10 @@
 # 2026-12-28 — Proto Man's own Rush Power and Jet suits (MM6)
 
 **Status:** Reviewed 2026-12-28: the developer answered the three open
-questions and added quick switching to the suits (goal 5). Starts after plan 7 and
-before plan 9 (four-player co-op); it doesn't depend on plan 8.
+questions and added quick switching to the suits (goal 5). Comes next, before
+the rest of plan 7 (developer, 2026-12-28). It doesn't depend on plan 7 or 8,
+and plan 7's Jet suit check is then done on the finished suits. While art waits
+for a review, plan 7 can go on.
 
 In MM6, Proto Man in a Rush suit is Mega Man's suit with Proto Man's head
 drawn on top. While a suit is put on, the head floats, because it is drawn at
