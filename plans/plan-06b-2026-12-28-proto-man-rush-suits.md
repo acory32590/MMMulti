@@ -4,7 +4,8 @@
 questions and added quick switching to the suits (goal 5). Comes next, before
 the rest of plan 7 (developer, 2026-12-28). It doesn't depend on plan 7 or 8,
 and plan 7's Jet suit check is then done on the finished suits. While art waits
-for a review, plan 7 can go on.
+for a review, plan 7 can go on. Chunk 1 (quick switching) is done; its results
+are in `patches/mm6/README.md`.
 
 In MM6, Proto Man in a Rush suit is Mega Man's suit with Proto Man's head
 drawn on top. While a suit is put on, the head floats, because it is drawn at
@@ -51,7 +52,7 @@ with the suits, for both characters.
   through the ten weapon slots only, and turns itself off while a suit is on
   (`$9B` isn't 0). So a suit can't be put on, taken off or changed with L or R.
 - The game's own menu keeps the suits apart from the weapons (`$9B`: 0 none,
-  1 Power, 2 Jet) and offers only those the player has won. It won't change
+  1 Jet, 2 Power) and offers only those the player has won. It won't change
   suits during a slide, and choosing a weapon takes the suit off. Holding a
   button skips the putting-on animation, so the game already has a way to
   change at once.

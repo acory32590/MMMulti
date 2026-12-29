@@ -32,8 +32,17 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **A player can return onto ice.** In Blizzard Man's boss corridor a defeated player never came back, and Select couldn't bring one back either. | `ground_class`, used by `safe_arrival` in `mm6_coop.c` | The check for ground accepted only ordinary floor (type 1), not ice (type 5). |
 | **The boss's health bar stays when the leading player is defeated.** Before, it vanished for the rest of the fight. | `shared_boss` in `mm6_coop.c` | Eight shared bytes after the actor table (`$63B`-`$642`: boss identity, timers, bar switch) were treated as each player's own, so the new leader's old copy switched the bar off. |
 | **Proto Man stays until the end of the weapon scene,** solo and co-op. Before, its last second and a half showed Mega Man. | `scene_held` in `mm6_view.c` | The game removes the player's body and holds the last picture. With no body, the original sprites were shown. |
+| **"Quick weapon switching" includes the Rush suits (plan 6b),** solo and for each player in co-op. Before, it skipped them and stopped working while one was on. After the last weapon come the Power suit and the Jet suit, if won. | `dispatch`, `owned`, `pose_restart` in `mm6_host.c` | A switch sets what the menu's own exit (`$95CC`) sets: suit, charge time, graphics, colours and the current pose's animation. A held charge and the player's shots are cancelled, as with a weapon, and the charging sound stops at once (`charge_silence`); before, it went on until another effect played. It goes on if the co-op partner is still charging. Suit changes are refused in a slide, as in the menu, and nothing changes during a Power punch. Leaving the Jet suit in the air starts a normal fall. |
 
 ## Testing (2026-12-28)
+
+- **Quick switching with the suits:** `tests/coop/suits.py`, also run by
+  `tools/port_checks.py`. The order with L and with R, with no suit, one or
+  both, for each character; a switch leaves the same suit, weapon, charge time,
+  colours, graphics and pose as the menu; the partner in co-op doesn't change;
+  and switches in a jump, in flight, on a ladder, in a slide, with a held
+  charge and during a punch. The charging sound stops on a switch and starts
+  again with a new charge; those cases fail on the build before the fix.
 
 - **Blizzard Man hand test,** replayed: the boss bar stays after player 1 is
   defeated, and Proto Man stays until the scene fades out. `tests/coop/options.py`
