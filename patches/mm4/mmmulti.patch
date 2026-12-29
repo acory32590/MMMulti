@@ -260,7 +260,7 @@ index bd58f9b..0486a0e 100644
  void mm4_coop_end(void);
  void mm4_coop_build(void);
 diff --git a/src/mm4_host.c b/src/mm4_host.c
-index 4b3c63a..0557456 100644
+index 4b3c63a..b664c18 100644
 --- a/src/mm4_host.c
 +++ b/src/mm4_host.c
 @@ -71,13 +71,13 @@ static void timing(unsigned lines) {
@@ -279,7 +279,30 @@ index 4b3c63a..0557456 100644
      mm4_host_view_set(c.independent?(view?view:(local_seat==1?3:2)):0);return 1;
  }
  static void activate_slowdown(void) {if(!mm4_net_locked())timing(262);}
-@@ -233,6 +233,12 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -152,6 +152,14 @@ int mm4_controls_pattern(int weapon,unsigned address) {
+     }
+     return cyc_render_chr((uint16_t)address);
+ }
++/* MMMulti: the charging sound starts at 50 ($22) and repeats when full ($27).
++ * A cancelled charge has to stop it: F1 ends the effect and leaves the music.
++ * The players share one effect channel, so a partner's charge keeps it. */
++static void charge_silence(void) {
++    int peer=mm4_coop_seat()^1,q=ram(0xda)&7;
++    if(ram(0x35)<0x32 || (mm4_coop_enabled() && mm4_coop_live(peer) && mm4_coop_read(peer,0x35)>=0x32))return;
++    if(ram(0xdc+q)==0x88){poke(0xdc+q,0xf1);poke(0xda,(q+1)&7);}
++}
+ int mm4_controls_equip(int next) {
+     if(!s_cart || next<0 || next>13 || (next && !(ram(0xB0+next)&128)) || !graphics(next,0) || !graphics(next,1))return 0;
+     int mounted=ram(0x30)==4 && ram(0xA0)==3;
+@@ -164,6 +172,7 @@ int mm4_controls_equip(int next) {
+             int value=body_pattern(a);if(value<0 || !cyc_mod_chr_poke((uint16_t)a,(uint8_t)value))return 0;
+         }
+     }
++    charge_silence();
+     poke(0x35,0);poke(0x36,0);poke(0x4c8,0);
+     /* Same personal object cleanup as native menu exit DC00 (slots 1..4). */
+     for(int slot=1;slot<=4;slot++) {
+@@ -233,6 +242,12 @@ static bool option(void *ctx,const char *name,const char *value) {
          if(strcmp(value,"both") && strcmp(value,"either"))return false;
          mm4_coop_wait_set(!strcmp(value,"both"));return true;
      }
@@ -292,7 +315,7 @@ index 4b3c63a..0557456 100644
      if(!strcmp(name,"--mm4-coop-poke"))return mm4_coop_test_poke(value)!=0;
      if(!strcmp(name,"--mm4-qa-entry")) {
          unsigned v[6];char tail;
-@@ -302,7 +308,7 @@ static void reset(void) {
+@@ -302,7 +317,7 @@ static void reset(void) {
      /* Activation follows this reset synchronously. Retain live co-op and
       * waiting bodies when the committed selection still includes co-op. */
      if(!nes_mod_feature_selected("mega-man-4-usa.coop","coop")) {
@@ -301,7 +324,7 @@ index 4b3c63a..0557456 100644
      }
      timing(0);enabled(0);s_proto_on=0;mm4_proto_set(0,s_proto_mode,s_proto_start);
      s_wide=0;mm4_wide_set(0,s_aspect);mm4_no_flicker_set(0);
-@@ -325,12 +331,15 @@ static void activate_proto(void) {
+@@ -325,12 +340,15 @@ static void activate_proto(void) {
  }
  static void activate_coop(void) {
      if(mm4_net_locked())return;
@@ -320,7 +343,7 @@ index 4b3c63a..0557456 100644
  }
  static void tcp_state(int id,const char *line) {
      char view[16];
-@@ -343,31 +352,6 @@ static void tcp_state(int id,const char *line) {
+@@ -343,31 +361,6 @@ static void tcp_state(int id,const char *line) {
      mm4_coop_json(fields+n,sizeof fields-n);cyc_tcp_ok(id,fields);
  }
  static void tcp(void *ctx) {(void)ctx;cyc_tcp_register("mm4_state","MM4 co-op state and local view selection",tcp_state);}
@@ -352,7 +375,7 @@ index 4b3c63a..0557456 100644
  NES_MOD_CONSTRUCTOR(register_mm4_controls) {
      mm4_proto_register();
      mm4_wide_register();
-@@ -384,6 +368,7 @@ NES_MOD_CONSTRUCTOR(register_mm4_controls) {
+@@ -384,6 +377,7 @@ NES_MOD_CONSTRUCTOR(register_mm4_controls) {
      nes_mod_register_activation_plugin("mega-man-4-usa.slowdown",activate_slowdown);
      nes_mod_register_activation_plugin("mega-man-4-usa.noflicker",activate_noflicker);
  }
@@ -360,7 +383,7 @@ index 4b3c63a..0557456 100644
  const CycHostExtras *cyc_host_extras(void) {
      static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)"},
          .game_pad={"leftshoulder","rightshoulder"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL}};
-@@ -392,6 +377,8 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -392,6 +386,8 @@ const CycHostExtras *cyc_host_extras(void) {
          {"--weapon-cycle",true,"on|off: cycle acquired weapons and helpers with L/R"},
          {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
          {"--coop-wait",true,"either|both: native exit admission policy"},
@@ -369,7 +392,7 @@ index 4b3c63a..0557456 100644
          {"--mm4-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"},
          {"--mm4-qa-entry",true,"stage,page,room,art,palette,checkpoint: one-time native QA entry"},
          {"--mm4-controls-log",true,"FILE: per-frame control state for QA"},
-@@ -403,14 +390,8 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -403,14 +399,8 @@ const CycHostExtras *cyc_host_extras(void) {
          {"--world-audit",true,"FILE: compare decoded terrain to the native viewport"},
          {"--coop",true,"on|off: development native personal co-op"},
          {"--coop-roster",true,"megaman-protoman|protoman-megaman: player order"}};
@@ -544,10 +567,10 @@ index c759c2b..c738ede 100644
              if (claimed[at]) continue;
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..f9a5dd2
+index 0000000..14f39a5
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,138 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: the actual pit death and checkpoint corridor from
@@ -559,21 +582,33 @@ index 0000000..f9a5dd2
 +placed on the screen like any player and at the normal walking speed.
 +Struck: the half speed a knockback leaves behind must not slow either player
 +afterwards.
++Hum: an L/R switch while charging stops the charging sound at once, unless the
++partner is still charging.
 +Charges: both players hold B into a ladder exit and a boss door, each player
 +leading. Both must keep the charge, fire nothing on the way, and fire a
 +charged shot when they let go. Only positions and health are set up; no death,
 +checkpoint, charge or shot result is written.
 +"""
-+import argparse,json,os,pathlib,subprocess,sys
++import argparse,json,os,pathlib,struct,subprocess,sys
 +from concurrent.futures import ThreadPoolExecutor
 +PORT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(PORT/'tools'))
 +import qa_route
 +from qa_coop_targets import personal
 +BOSS=qa_route.expand(PORT/'tests/routes/coop-boss.route')[1]
 +
++def playing(path):
++    """Is a sound effect playing? D0/D1 point at its data, 0 for none."""
++    b=path.read_bytes();pos=32
++    while pos<len(b):
++        tag,n=struct.unpack_from('<4sI',b,pos)
++        if tag==b'HW  ':return any(b[pos+31+0xD0:pos+31+0xD2])
++        pos+=8+n
++    raise AssertionError('missing native RAM')
++
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    p.add_argument('--only',help='respawn, doors, flooded, struck, hum or charge')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,lines,flags,frames,saves):
@@ -628,6 +663,17 @@ index 0000000..f9a5dd2
 +        _,rows=run(name,lines,flags,2540,[]);x=[rows[f]['coop']['players'][seat][0] for f in (2470,2520)]
 +        res=dict(at=x,walked=(x[1]-x[0])&255)
 +        return name,63<=res['walked']<=67,res
++    def hum(job):
++        # The sound starts at the 50th frame of a charge and lasts about 70.
++        seat,both=job;name=f'hum-{seat+1}'+('-partner-charging' if both else '');stand={0x378:180,0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:60}
++        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 HOLD 0305-0317 00','2440 POKE 00DC-00E3 F0',f'2565 X{seat+1}:R',f'2567 X{seat+1}:-']
++        for s in (0,1):
++            if both or s==seat:lines.append(f'2500 {"2:" if s else ""}B')
++        flags=['--weapon-cycle','on','--mm4-qa-entry','6,22,9,0,0,1']
++        for s in (0,1):flags+=poke(2390,s,{0x330:60+40*s,**stand})+poke(2391,s,{0xB1:0x9C})
++        d,_=run(name,lines,flags,2600,[2495,2563,2571,2590]);got=[playing(d/f'{f}.cycstate') for f in (2495,2563,2571,2590)]
++        weapon=[personal(d/'2590.cycstate',s,0xA0) for s in (0,1)]
++        return name,got==[False,True,both,both] and weapon[seat]==1 and weapon[seat^1]==0,dict(playing=got,weapon=weapon)
 +    def charge(job):
 +        link,leader,who,wait=job;up=link=='ladder'
 +        name=f'charge-{link}-lead{leader+1}-{who}'+('-wait' if wait else '');me,peer=('2:','') if leader else ('','2:')
@@ -656,7 +702,8 @@ index 0000000..f9a5dd2
 +        # A charged shot starts as type 32. A player who never held B must have none.
 +        ok=pages[1]>pages[0] and not early and not res['failed'] and all((min(kept[s])>=90 and 32 in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(flooded,l) for l in (0,1)]+[(struck,s) for s in (0,1)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(flooded,l) for l in (0,1)]+[(struck,s) for s in (0,1)]+[(hum,(s,b)) for s in (0,1) for b in (False,True)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)

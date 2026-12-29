@@ -38,11 +38,17 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 | **Both players can walk on the ice in the first Dr. Cossack stage.** Before, a player standing still kept the other from getting going. | `addresses` in `mm4_coop.c` | The speed carried over ice (`$A3`–`$A8`) was shared; each player now has their own. Save states keep their size. |
 | **Player 2 walks at the normal speed after being hit.** Before, a hit left them at less than half speed until they slid, died or returned. | `private_step` in `mm4_coop.c` | The original's main loop (`$C788`) restores the walking speed every frame; the partner's step didn't. |
 | **A returned player is drawn where they stand.** Before, in a scrolled room, they were drawn up to about 120 pixels away and seemed to stand on nothing. | `start_arrival` in `mm4_coop.c` | The flag that places a body relative to the camera (`$528`, bit `$10`) was missing. |
+| **Switching weapons with L/R stops the charging sound,** solo and co-op. Before, it went on for up to a second after the charge was gone. If the partner is still charging, the sound stays. | `charge_silence` in `mm4_host.c` | The switch cleared the charge but not its sound. |
 | **The whole shared screen shows the room** in Dive Man's tide rooms. Before, a box around the leader showed the sky and the strip beside it showed floor pieces. | `mm4_wide_background` in `mm4_wide.c` | The game scrolls the sky from its second screen page, which isn't part of the room's map. |
 | **Players and enemies are no longer cut off** at the leader's own left edge in the shared view. | `mm4_wide.c`, `mm4_view.c`, `mm4_coop.c` | The console's hidden left 8 pixels were also hidden in the middle of the shared picture. |
 
 ## Testing (2026-12-27)
 
+- **Charging sound (2026-12-28):** `tests/coop/options.py` (`--only hum`)
+  switches each player's weapon while they charge, alone and with the partner
+  charging too. The two "alone" cases fail on the previous build. Solo was
+  checked by measuring the game's sound output. MM5 was measured too and has
+  no such bug: its weapon-change sound replaces the charging sound.
 - **Dive Man hand test,** replayed: the room is drawn whole and player 2 stands
   on the floor after the first checkpoint. `tests/coop/options.py` checks the
   returned player's placing and speed, and walking after a knockback; three
