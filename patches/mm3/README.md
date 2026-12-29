@@ -37,11 +37,29 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Players too far apart for the shared view are brought together:** after switching from separate views, or in an old save state, the partner beams in beside the leader. | `shared_reunite` in `mm3_coop.c` | Pulling them together by position could put a player inside a wall. |
 | **Each player has a health bar in the shared view.** Player 1's is at the top left and player 2's below it, each with its weapon bar beside it, and the boss's is at the right, as in the other games. Proto Man's is tinted red, and a defeated player's is empty. Before, only one player's bar was drawn. | `shared_hud_build` and `shared_hud_paint` in `mm3_widescreen.c` | The original draws one player's bars; only the split view drew a second set. The bars still come from the original's own routine (`$F298`), run once for each player. |
 | **Proto Man stays Proto Man when hit,** in co-op and solo. Before, he flickered between himself and Mega Man. | `body_pose` in `mm3_proto.c` | A hit alternates the hurt body (`$0D`) with a white burst (`$0E`). The code had them the wrong way round: it kept Mega Man's body and drew Proto Man over the burst. Rush Marine's hit had the same mix-up. |
+| **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. It already worked where the corridor is a checkpoint; the first Doc Robot of each Doc Robot stage and the Wily stages have none there. | `first_boss_door`, used by `transition_begin` in `mm3_coop.c` | Which screens have a first door comes from the cartridge's door table (`$AA30`). A player defeated between the doors stays out at the second one. The second Wily stage has no corridor, so its partner arrives in the boss room, during the boss. |
+| **A returning player lands on the floor, however high it is.** In Magnet Man's boss corridor they sank into it and stayed stuck in their beam. This also affected coming back with Select. | `mm3_coop_dispatch` in `mm3_coop.c` | The original's arrival (`$CD34`) falls without looking for ground until a height of 104 pixels (48 in Shadow Man's stage), which is below that floor. The landing now starts where the beam stops. |
+| **Both players drop into a boss room together.** Before, the partner hung in the air until the boss's health bar was full. | `mm3_coop_dispatch` in `mm3_coop.c` | Only the leader was run during a boss's entrance. The partner now gets the same fall and landing, without the health bar or controls. |
+| **Proto Man stands and walks through the new weapon scene,** and before he beams out of a boss room, in co-op and solo. Before, he was drawn as a beam the whole time. | `body_pose` in `mm3_proto.c` | It drew the beam for the whole state; only animation `$13` is the beam. |
+| **Magnet Man pulls both players,** and so do the stage's magnets, Doc Air Man's wind, Top Man's platforms and the fortress water currents. Before, only one player was ever pulled. | `push_other` in `mm3_coop.c` | These actors look at one player and store a push for that one (`$36`-`$38`). The other player now gets the same rule, worked out from their own position. |
 
 `--mm3-coop-log FILE` writes the co-op state of every frame, for the tests.
 
 ## Testing (2026-12-28)
 
+- **Magnet Man's pull:** `tests/coop/options.py` lets him pull two players who
+  touch nothing, each leading; the partner doesn't move on the previous build.
+  The hand-test fight where this was found, replayed: player 2 is now drawn to
+  him and stops 24 pixels away, as player 1 does. The other actors in that
+  row use the same code but have no test of their own.
+- **Boss doors:** `tests/coop/options.py` walks each player through both doors of
+  Needle Man's Doc Robot stage with the partner out: option on, off, and
+  defeated between the doors. The two "on" cases fail on the previous build.
+- **Landing and entrance:** the same test covers Magnet Man's high corridor, the
+  fall into the boss room, Wily stage 2, and Proto Man leaving a boss room. All
+  fail without the fixes. A one-off script then ran every stage with a boss door
+  (20 doors, each player leading, 12 starting spots each): the partner always
+  landed at the survivor's floor and could walk.
 - **New tests,** also run by `tools/port_checks.py`: `tests/coop/options.py`
   (respawn on and off; held charges through a ladder and a door with each
   player leading, with both, only the leader or only the partner charging, and
