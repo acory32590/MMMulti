@@ -112,11 +112,11 @@ code and manifests to use them.
 |---------|----------------------------|-----|-----|-----|-----|-----|
 | **Pit death** | A player who falls into a pit dies instead of being held at the bottom edge. | handled | handled | handled | handled | handled |
 | **Ladder exits** | Climbing a ladder into the room above works; a climber is held below the top only where there is no exit. | handled | handled | handled | handled | handled |
-| **Instant room loading** | Whether room transitions freeze while the next room is drawn, in co-op. | unknown | not possible | not possible | not possible | unknown |
+| **Instant room loading** | Whether room transitions freeze while the next room is drawn, in co-op. | fixed (plan 7) | not possible | not possible | not possible | not possible: no pause (plan 7) |
 | **Respawn at checkpoints option** | Whether a dead player rejoins at a checkpoint, and whether it can be turned off. | **needs the fix** | **needs the fix** | **needs the fix** | **needs the fix** | **needs the fix** |
 | **Smooth transitions** | During a room transition the picture follows the game's scroll, not the players. | handled | handled | handled | handled | handled |
 | **No jump ceiling** | Jumps can go above the top of the screen with both players alive. | handled | handled | handled | handled | handled |
-| **Leftward transitions** | Not possible in MM2; check whether each game has leftward room exits, and how its co-op handles them. | handled | not possible | unknown | handled | handled |
+| **Leftward transitions** | Not possible in MM2; check whether each game has leftward room exits, and how its co-op handles them. | handled | not possible | not possible; its one exit back works (plan 7) | handled | handled |
 | **Slide keeps a held charge** | Holding B through a slide doesn't fire a regular shot when the slide ends (games with slide and charge, native or backported). | handled | not possible | not possible | not possible | not possible |
 | **Disable fast forward option** | Fast forward blocked in local co-op by default. Engine part in `nesrecomp.patch`; each game's co-op code must veto it. | **needs the fix** | **needs the fix** | **needs the fix** | **needs the fix** | **needs the fix** |
 | **Gameplay menu order** | The co-op-related features first, in an agreed order. Needs the recomp-ui part (goal 3) and each game's manifests. | **needs the fix** | **needs the fix** | **needs the fix** | **needs the fix** | **needs the fix** |
@@ -135,7 +135,7 @@ came from is marked **fixed**.
 | **Boss intro sprites** (MM5) | With no-flicker or co-op, boss intro art draws whole (sprite capture uses the CHR banks the game sets). | not possible | not possible | not possible | not possible | fixed | not possible |
 | **Music after one player dies** (MM5) | The music keeps playing when one player dies and the other lives. | handled | handled | handled | handled | fixed | handled |
 | **Shared view terrain** (MM5) | In shared view, the sides rebuilt from the level map line up with the picture on every screen. | not possible | not possible | handled | handled | fixed | unknown |
-| **Camera re-centring keeps the scroll state** (MM5) | When co-op moves the camera for a room exit, the game's own scroll counters stay valid (check vertical rooms). | not possible | handled | unknown | handled | fixed | handled |
+| **Camera re-centring keeps the scroll state** (MM5) | When co-op moves the camera for a room exit, the game's own scroll counters stay valid (check vertical rooms). | not possible | handled | fixed (plan 7) | handled | fixed | handled |
 
 ## Open questions
 

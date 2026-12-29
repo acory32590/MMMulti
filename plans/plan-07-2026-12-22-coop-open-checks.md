@@ -148,3 +148,24 @@ shoot there. It takes under a minute for all six games.
   MM2's fortress it also ends the fight, because the port's route can't hit Guts
   Tank's head. MM6's run goes back to the stage select, as its castle isn't
   unlocked. Other fortress stages and online play aren't covered.
+
+**Chunk 3, 2026-12-29.** The last unknown cells of plan 4's table are settled.
+`tools/room_change_check.py` repeats each measurement in about a minute; on the
+build from before the fixes, only the MM1 cases and MM3's jump cases fail.
+
+| Cell | Game | Result |
+|---|---|---|
+| Instant room loading | MM1 | **Fixed.** The original draws the next screen 8 pixels per frame before the scroll, and another screen after it: 32 still frames twice, in solo and co-op. Co-op now shows the finished screens at once, as MM2's does: 61 frames instead of 125. |
+| Instant room loading | MM6 | No pause to remove. A ladder scrolls on the frame it is taken, and co-op's camera matches solo's frame by frame at a ladder, an open exit and a boss door. |
+| Exit back to an earlier screen | MM4 | Works. Stage 11's exit takes both players from screen 22 to 12, on solo's frames, whoever leads. "Wait for both" waits. A dead partner doesn't block it. |
+| Camera re-centring keeps the scroll state | MM3 | **Fixed.** Ladders, drops and the scrolling after them were right. A camera jump straight after a ladder or drop was not: `$24` still held a row number, so scrolling drew wrong columns until the next room change (MM5's bug). Co-op scrolls instead of jumping now, so this needs players over a screen apart, as in an older save state. |
+
+- **MM1, every exit:** each room link in all ten stages was run on the old and
+  the new build. The 100 that could be compared show the same picture, except
+  for leftovers the game draws off screen behind two boss rooms (Elec Man's and
+  Wily 3's). Those two keep the pause after the scroll. Solo is unchanged, and so
+  are stage starts and the Wily teleporters.
+- **Seen on the way, not changed:** in MM4, a partner standing within 24 pixels
+  of the left edge stops the other at the shared screen's limit just before a
+  right-hand exit. One step to the right frees them.
+- **Limit:** online play wasn't tested.
