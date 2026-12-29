@@ -58,6 +58,13 @@ build does not know the `order` field.
 The transition fixes keep upstream's design: when one player changes rooms,
 the others move onto that player and copy their climbing or falling.
 
+**Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
+view" setting is gone from the Mods page, and a split or
+single-player view saved earlier is ignored. The code for those views stays in
+place, and the `--coop-view` switch still reaches it for tests. Where:
+`mods/coop_plugin.c`, `src/mm2_net.c` and the co-op `manifest.toml`. Checked by
+`tools/shared_view_check.py`.
+
 ## Testing
 
 - **Retested by hand:** every fix except keeping the charge through a room change.

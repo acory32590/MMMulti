@@ -58,6 +58,9 @@ upstream ports' releases. The player still selects their own ROM to play.
   optional widescreen mod; MMMulti leaves it off the Mods page and doesn't
   support it (decided 2026-12-27). Its code stays in place, so a build with
   `-DMMMULTI_WIDESCREEN=ON` can bring it back.
+- Split screen or a separate view per player. Co-op always uses one shared
+  screen (decided 2026-12-28). The upstream ports' other views had many
+  glitches; their setting is removed, and their code stays in place unused.
 - Enhanced or replacement audio (remixes, music packs).
 - Boss Rush modes.
 

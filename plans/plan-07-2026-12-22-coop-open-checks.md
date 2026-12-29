@@ -16,7 +16,7 @@ fixes what turns out to need fixing, and updates MM1's one outdated test.
    | Instant room loading | MM1, MM6 | Whether a room transition pauses before scrolling (MM1's up/down transitions "scroll a whole room in with rendering held", ENGINE.md §10; MM6 has no notes). |
    | Exit back to an earlier screen | MM4 | Replaces "leftward transitions", which can't happen: a room's left edge is a wall, and only the right edge looks for an exit. Stage 11 (`$22` = `$0B`) has one right-side exit, on screen 22, that leads back to screen 12. Whether co-op takes both players through it. |
    | Camera re-centring keeps the scroll state | MM3 | Whether moving the camera keeps the column cursor (MM3 rewrites it, `source_camera` in `mm3_coop.c`, as MM5 did before its fix). Plan 6's ladder and drop runs looked right; the cursor itself wasn't measured. |
-   | Split view terrain | MM6 | Replaces "shared view terrain", which only applied to widescreen: at the normal width the shared view shows the game's own picture. The split and single-player views do redraw the level (`panels_build` in `mm6_view.c`); whether they match it. |
+   | ~~Split view terrain~~ | MM6 | Dropped 2026-12-28: co-op always uses the shared screen, and the split and single-player views are no longer offered (`DESIGN.md`, Non-goals). |
    | Partner revives after a stage clear | MM2–MM6 | Whether a player who was dead at the boss can move in the next stage (MM1's bug: a leftover animation timer). Each player in turn. Plan 6 saw player 1 arrive in MM3, MM4 and MM6, and move in MM4. |
 
 2. **Fix what needs fixing,** as MMMulti patches, with a check that shows
@@ -109,7 +109,8 @@ MM1, MM2, MM4, MM5 and MM6 in about 20 seconds; MM3 keeps its own check.
   without the white burst that Mega Man has. In MM6's Power and Jet suits his
   head covered the burst; the tool now checks the suits too.
 - MM1's `coop/controls` passes after the change in goal 3.
-- Not covered: hits in the split and single-player views.
+- Not covered: hits in the split and single-player views (no longer offered
+  since 2026-12-28).
 
 **Boss doors, 2026-12-28.** Found by hand in MM6: a defeated player didn't
 return at the boss doors. The rule for every game is now MM2's: they return
