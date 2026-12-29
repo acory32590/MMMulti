@@ -38,10 +38,23 @@ index 8ba99fe..62b5828 100644
  Gravity panels apply their original contact routine separately to each player, so one player can stand on the ceiling while the other uses normal gravity. Gravity Man's arena flips and the native boss-death reset reach both players. Inverted players can withdraw and rejoin beside a ceiling partner while retaining personal health and equipment. Native door, boss and rejoin continuations match between native/interpreter execution and current-build cold loading, including PCM and resumed pictures.
  
 diff --git a/game.toml b/game.toml
-index 7a1d865..1ff94c7 100644
+index 7a1d865..ebcc0b5 100644
 --- a/game.toml
 +++ b/game.toml
-@@ -273,3 +273,10 @@ id = "mm5.coop.previous-point"
+@@ -166,6 +166,12 @@ addr = 0x805B
+ length = 8
+ crc32 = 0x824853AD
+ 
++[[mod_function_hook]]
++id = "mm5.coop.pod"
++addr = 0xA41D
++length = 8
++crc32 = 0x5E1EDCD2
++
+ [[mod_function_hook]]
+ id = "mm5.coop.stage"
+ addr = 0xD311
+@@ -273,3 +279,10 @@ id = "mm5.coop.previous-point"
  addr = 0xDEF3
  length = 8
  crc32 = 0xB210A1D8
@@ -150,7 +163,7 @@ index f833671..9692d87 100644
  
  [[plugin]]
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
-index c11edd0..a23f7e5 100644
+index c11edd0..2111d7c 100644
 --- a/src/mm5_coop.c
 +++ b/src/mm5_coop.c
 @@ -48,12 +48,14 @@ typedef struct {
@@ -203,7 +216,36 @@ index c11edd0..a23f7e5 100644
      Player *p=&C.player[seat];int state=personal(p,0x30);
      if(p->teleport==TELE_OUT && personal(p,0x390)) {
          p->teleport=TELE_HIDDEN;set_personal(p,0x528,0);return 1;
-@@ -446,6 +455,22 @@ static int after_controller(uint16_t address) {
+@@ -390,7 +399,28 @@ static int private_step(int seat) {
+     if(enabled)hooks(0);s_scope=0;cyc_mod_isolate_end();C.current=(uint8_t)owner;mm5_world_private_end(ok);
+     if(ok)merge_world(before,after);return ok;
+ }
++/* MMMulti: a rematch pod moved the pair within the stage. The leader's body is
++ * the cartridge's own; the partner lands beside it with their own health,
++ * weapon and energy. A dead partner returns only if respawning is on. */
++static void initialize_moved(void) {
++    int seat=C.anchor^1;Player *p=&C.player[seat];
++    C.current=C.camera_owner=C.anchor;C.initialized=1;C.retry=C.wiping=0;C.pending_pause=255;
++    capture(&C.player[C.anchor]);
++    for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++    if(p->dead && s_checkpoint_respawn){p->dead=0;set_personal(p,0xB0,0x9C);set_personal(p,0x38,0);C.revivals[seat]++;}
++    if(!p->dead) {
++        if(p->teleport==TELE_IN)C.withdrawn&=(uint8_t)~(1u<<seat);
++        if(!(C.withdrawn&(1u<<seat))) {
++            int x,y;C.follow=(uint8_t)(1u<<seat);follow_body();
++            if(safe_position(&x,&y)){set_personal(p,0x330,x);set_personal(p,0x348,x>>8);}
++        }
++    }
++    C.scene_active=C.follow=C.scene_vertical=C.scene_scroll_y=C.outro=C.waiting=C.revive_pending=0;
++    C.section=R(0x29)&31;C.scene_page=R(0xF9);reset_select();
++    for(int i=0;i<2;i++)C.player[i].previous=C.raw[i];
++}
+ static void initialize(void) {
++    if(C.retry==2){initialize_moved();return;}
+     C.anchor=C.current=C.camera_owner=0;C.stage=R(0x26);C.initialized=1;C.menu=0;C.pending_pause=255;
+     Player saved[2];memcpy(saved,C.player,sizeof saved);
+     capture(&C.player[0]);C.player[1]=C.player[0];
+@@ -446,6 +476,22 @@ static int after_controller(uint16_t address) {
          limit_shared();capture(&C.player[C.anchor]);C.updates[C.anchor]++;C.last_step[C.anchor]=cyc_ring_frame;
      }return 0;
  }
@@ -226,7 +268,34 @@ index c11edd0..a23f7e5 100644
  /* Match the cartridge's DEDF..DEF1 position history at its exact tail.
   * The private controller does not execute this shared main-loop code. */
  static int previous_point(uint16_t address) {
-@@ -750,16 +775,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
+@@ -597,11 +643,26 @@ static int personal_end(uint16_t address) {
+     return mm5_pool_next(address);
+ }
+ static int world_begin(uint16_t address) { (void)address;if(s_on && C.initialized && !cyc_mod_isolated()){C.world_updates++;mm5_pool_begin();}return 0; }
++/* MMMulti: with "Wait for both players" a rematch pod needs both on it. */
++static int pod_wait(uint16_t address) {
++    (void)address;if(!s_on || !s_wait_both || !C.initialized || cyc_mod_isolated())return 0;
++    CycModRegs r;cyc_mod_regs(&r);
++    if(r.x<8 || r.x>=24 || R(0x300+r.x)!=0xAF || !partner_present(0) || !partner_present(1))return 0;
++    int x=(R(0x348+r.x)<<8)|R(0x330+r.x),y=R(0x378+r.x);
++    for(int seat=0;seat<2;seat++) {
++        int px=(mm5_coop_read(seat,0x348)<<8)|mm5_coop_read(seat,0x330),py=mm5_coop_read(seat,0x378);
++        if(mm5_coop_read(seat,0x390) || abs(px-x)>16 || abs(py-y)>24)return 1;
++    }
++    return 0;
++}
+ static int stage_load(uint16_t address) {
+     (void)address;if(!s_on || cyc_mod_isolated())return 0;
+     if(C.initialized) {
+         capture(&C.player[C.current]);C.retry=(uint8_t)(C.wiping && C.stage==R(0x26));
++        /* MMMulti: a pod to a rematch, or back from one. Same stage, same pair. */
++        int moved=!C.wiping && C.stage==R(0x26) && (R(0x30)==0x16 || R(0x30)==0x17),lead=C.current;
+         C.initialized=C.ai_active=C.menu=C.scene_active=C.follow=C.outro=0;C.current=C.anchor=0;C.pending_pause=255;
++        if(moved){C.retry=2;C.current=C.anchor=(uint8_t)lead;}
+         memset(&C.build,0,sizeof C.build);memset(&C.frame,0,sizeof C.frame);
+         mm5_hud_reset();
+     }
+@@ -750,16 +811,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
      p->dead=0;p->teleport=TELE_IN;p->arrival_follow=0;p->arrival_floor=(uint8_t)y;p->previous=C.raw[seat];C.revive_pending&=(uint8_t)~(1u<<seat);
      reset_select();
  }
@@ -246,7 +315,7 @@ index c11edd0..a23f7e5 100644
      sound(0x35);
  }
  static int scene_changed(void) {
-@@ -767,26 +790,35 @@ static int scene_changed(void) {
+@@ -767,26 +826,35 @@ static int scene_changed(void) {
  }
  static void scene_start(void) {
      C.scene_active=1;C.transitions++;reset_select();
@@ -298,7 +367,7 @@ index c11edd0..a23f7e5 100644
  }
  /* Match C9DD's authored exit tests against the initiating body. The native
   * camera script still accepts the exit and owns every progression write. */
-@@ -874,9 +906,18 @@ static int scene_camera(int page) {
+@@ -874,9 +942,18 @@ static int scene_camera(int page) {
          ciram[base+y*32+x]=tile.tile;ciram[at]=(uint8_t)((ciram[at]&~(3<<shift))|(tile.palette<<shift));
      }
      if(!cyc_mod_ciram_upload(0,ciram,sizeof ciram)){C.failures++;return 0;}
@@ -319,7 +388,7 @@ index c11edd0..a23f7e5 100644
      int cursor=mm5_cart_prg(C.stage,0xAC00+page);P(0xAD,cursor);P(0xAE,cursor);
      C.scene_page=(uint8_t)page;return 1;
  }
-@@ -913,18 +954,17 @@ static void scene_tick(void) {
+@@ -913,18 +990,17 @@ static void scene_tick(void) {
      if(!C.scene_active && scene_changed()) {
          C.scene_vertical=(uint8_t)(R(0x28)>=4);C.scene_scroll_y=0;scene_start();
      }
@@ -345,7 +414,7 @@ index c11edd0..a23f7e5 100644
          C.follow&=(uint8_t)~(1u<<seat);
      }
  }
-@@ -979,14 +1019,14 @@ static void select_tick(void) {
+@@ -979,14 +1055,14 @@ static void select_tick(void) {
          if(C.withdrawn&(1u<<seat)) {
              int x,y;if((C.fresh[seat]&32) && C.select_armed[seat] && safe_position(&x,&y))start_arrival(seat,x,y,0);
          } else if(held && C.select_armed[seat] && personal(p,0x30)<=3 && ++C.select_hold[seat]>=90) {
@@ -362,7 +431,7 @@ index c11edd0..a23f7e5 100644
      }
      int x,y;if(C.revive_pending && safe_position(&x,&y))for(int seat=0;seat<2;seat++)
          if((C.revive_pending&(1u<<seat)) && C.player[seat].dead)start_arrival(seat,x,y,1);
-@@ -1018,11 +1058,15 @@ void mm5_coop_build(void) {
+@@ -1018,11 +1094,15 @@ void mm5_coop_build(void) {
      outro_tick();
      if(!mm5_hud_capture())C.failures++;
      int seat=C.current^1,owner=C.current;
@@ -382,7 +451,7 @@ index c11edd0..a23f7e5 100644
      /* Native rendering also owns the upper/lower-screen pit checks. */
      if(C.player[seat].teleport!=TELE_NONE){P(0xAF,0);P(0x528,R(0x528)&0xBF);}
      P(0x9F,4);for(int i=0;i<256;i+=4)P(0x200+i,248);P(0xEC,255);P(0xEE,255);P(0xEF,255);
-@@ -1046,6 +1090,8 @@ void mm5_coop_build(void) {
+@@ -1046,6 +1126,8 @@ void mm5_coop_build(void) {
          if(end==256)break;
      }
      uint8_t banks[6];for(int i=0;i<6;i++)banks[i]=R(0xEA+i);
@@ -391,20 +460,30 @@ index c11edd0..a23f7e5 100644
      int end=R(0x9F);if(!end)end=256;
      for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
          int top=R(0x200+offset)+1;if(top>=240)continue;
-@@ -1080,7 +1126,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -1080,7 +1162,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
      }
  }
  void mm5_coop_power(void) { memset(&C,0,sizeof C);memset(&H,0,sizeof H);C.pending_pause=255;s_scope=s_personal_bhv=0;addresses();mm5_hud_reset();mm5_menu_reset();mm5_pool_reset(); }
 -static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point"};
-+static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point","mm5.coop.death-music"};
++static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point","mm5.coop.death-music","mm5.coop.pod"};
  void mm5_coop_set(int enabled,int roster) {
      if(mm5_net_locked())return;
      if(!enabled)helper_end();
-@@ -1142,6 +1188,7 @@ void mm5_coop_register(void) {
+@@ -1102,7 +1184,7 @@ static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"
+ static int valid(const uint8_t *in,int len) {
+     if(!len)return !s_on;if(!in || len!=sizeof C)return 0;
+     static Coop p;memcpy(&p,in,sizeof p);
+-    if(memcmp(p.magic,"MC0D",4)||p.enabled!=s_on||p.roster!=s_roster||p.independent!=mm5_coop_independent()||p.wait_mode!=s_wait_both||p.waiting>3||((!p.enabled||!p.wait_mode)&&p.waiting)||p.initialized>1||p.anchor>1||p.camera_owner>1||p.current>1||p.menu>1||p.pauser>1||p.menu_user>1||p.menu_busy>1||p.menu_cursor[0]>15||p.menu_cursor[1]>15||p.ai_active>1||p.ai_camera_owned>1||p.ai_flags>3||p.ai_actor>23||p.wiping>1||p.retry>1||p.withdrawn>3||p.revive_pending>3||p.checkpoint>2||p.scene_active>1||p.follow>3||p.section>31||p.scene_vertical>1||p.scene_scroll_y>=240||p.outro>1||p.player[0].dead>1||p.player[1].dead>1||p.player[0].teleport>TELE_IN||p.player[1].teleport>TELE_IN||p.player[0].arrival_floor>=240||p.player[1].arrival_floor>=240)return 0;
++    if(memcmp(p.magic,"MC0D",4)||p.enabled!=s_on||p.roster!=s_roster||p.independent!=mm5_coop_independent()||p.wait_mode!=s_wait_both||p.waiting>3||((!p.enabled||!p.wait_mode)&&p.waiting)||p.initialized>1||p.anchor>1||p.camera_owner>1||p.current>1||p.menu>1||p.pauser>1||p.menu_user>1||p.menu_busy>1||p.menu_cursor[0]>15||p.menu_cursor[1]>15||p.ai_active>1||p.ai_camera_owned>1||p.ai_flags>3||p.ai_actor>23||p.wiping>1||p.retry>2||p.withdrawn>3||p.revive_pending>3||p.checkpoint>2||p.scene_active>1||p.follow>3||p.section>31||p.scene_vertical>1||p.scene_scroll_y>=240||p.outro>1||p.player[0].dead>1||p.player[1].dead>1||p.player[0].teleport>TELE_IN||p.player[1].teleport>TELE_IN||p.player[0].arrival_floor>=240||p.player[1].arrival_floor>=240)return 0;
+     for(int seat=0;seat<2;seat++)if((p.waiting&(1u<<seat)) &&
+         (p.player[seat].teleport!=TELE_HIDDEN || (p.wait_direction[seat]!=64 && p.wait_direction[seat]!=128) || p.wait_page[seat]>=0x4F))return 0;
+     for(int seat=0;seat<2;seat++)if(personal(&p.player[seat],0xAF)>1)return 0;
+@@ -1142,6 +1224,8 @@ void mm5_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[13],0x80A3,menu_idle);
      nes_mod_register_function_entry_plugin(HOOKS[14],0xCA03,vehicle_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[15],0xDEF3,previous_point);
 +    nes_mod_register_function_entry_plugin(HOOKS[16],0xEC5B,death_music);
++    nes_mod_register_function_entry_plugin(HOOKS[17],0xA41D,pod_wait);
      nes_mod_register_savestate_hook("mm5.coop",get,set);nes_mod_register_savestate_validator("mm5.coop",valid);
      nes_mod_register_savestate_hook("mm5.coop-helper",helper_get,helper_set);nes_mod_register_savestate_validator("mm5.coop-helper",helper_valid);
  }

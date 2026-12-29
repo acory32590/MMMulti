@@ -104,10 +104,20 @@ As in MM2 (decided 2026-12-27).
 | **The partner joins the leader as soon as a room change starts** and scrolls along, whoever leads. Before, they beamed out and beamed back in afterwards. Holding Select to leave or rejoin still uses the beam. | `scene_start`, `follow_body`, `follow_arrivals` and `mm5_coop_build` in `mm5_coop.c` | The partner copies the leader's body and script state until the leader has control again. Health, weapon, energy and colors stay their own. A partner who left with Select stays out; one on the way back joins the leader. If the leader dies on the way in, the partner carries on. |
 | **Both players keep a held charge** into the next room. Before, the partner lost theirs. | `follow_body` | The buster charge (`$38`) isn't copied from the leader. |
 | **The shared view follows a sideways room change.** Before, it stood still at the edge of the old room while the players walked out of the picture, then jumped to the new one. | `geometry` in `mm5_wide.c`, `mm5_coop_scrolling` | The view was kept inside the old room. While the room scrolls it now shows the console's own picture. |
+| **Both keep their own health, weapon and energy through the teleporters to the boss rematches** (2026-12-29). Before, the partner got the leader's. A defeated partner now returns only with "Respawn at checkpoints" on, and the partner no longer arrives inside the wall. | `initialize_moved` in `mm5_coop.c` | The teleporter reloads the stage, and co-op started over from the leader's state. |
+| **"Wait for both players" applies to those teleporters** (2026-12-29). | `pod_wait` in `mm5_coop.c`; hook `mm5.coop.pod` (`$A41D`) | The setting was only checked at room exits. |
 
 The co-op state layout is unchanged, so existing save states still load. The
-new hook changes the game's mod identity, so recordings and online sessions
+new hooks change the game's mod identity, so recordings and online sessions
 are per build, as usual.
+
+## Testing (2026-12-29): teleporters
+
+- `tools/teleporter_check.py` in this repository, with each player: alone, both,
+  "Wait for both players", a defeated partner with respawn on and off, and the
+  return after the win. On the previous build 10 of the 12 cases fail; the
+  other two are a defeated partner returning with respawn on.
+- **MM5 checks:** all 22 pass and match the previous run.
 
 ## Testing (2026-12-27): options and room changes
 
