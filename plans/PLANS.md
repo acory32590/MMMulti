@@ -16,18 +16,16 @@ it when a plan's status changes or a new item appears.
 | 5 | [One program: six games in one executable](plan-05-2026-12-21-integration-design.md) | Done: design written, built in plan 5b |
 | 5b | [Build the one program](plan-05b-2026-12-22-build-one-program.md) | Done: all six games in one program; automated and by-hand tests pass |
 | 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | Done: same options, names and shared-screen rules in all six games; a few by-hand checks wait for a longer playthrough |
-| 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | In progress: reviewed and questions answered 2026-12-28 |
+| 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | Reviewed 2026-12-28, not started; next, before the rest of plan 7. Includes quick switching to the suits |
+| 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | In progress: chunk 1 done; the rest continues after plan 6b |
 | 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5b |
-| 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5b and 6 |
+| 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5b, 6 and 6b |
 
 Plans 5–9 were one plan until 2026-12-22 (plan 5, "Integration design"),
 split so each can be done on its own.
 
 ## Open action items
 
-- **Proto Man's own Rush Power and Jet suits in MM6** (raised 2026-12-28).
-  Today his head is drawn on Mega Man's suits, and floats while a suit is put
-  on. Needs new art and its own plan, best before plan 9.
 - **Pillow not installed.** Needed only by MM1's
   `widescreen/validate_rendering` (item 11 below); left for plan 8
   (decided 2026-12-22).
