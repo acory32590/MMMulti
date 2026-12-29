@@ -148,7 +148,7 @@ index 17689fc..6ed47bd 100644
  [[plugin]]
  feature = "weapons"
 diff --git a/src/mm6_coop.c b/src/mm6_coop.c
-index e722bb4..8d24c9b 100644
+index e722bb4..655aa62 100644
 --- a/src/mm6_coop.c
 +++ b/src/mm6_coop.c
 @@ -17,7 +17,7 @@
@@ -180,10 +180,12 @@ index e722bb4..8d24c9b 100644
  int mm6_coop_teleport(int seat){return s_on && seat>=0 && seat<2?(C.arriving&(1u<<seat)?-C.teleport[seat]:C.teleport[seat]):0;}
  int mm6_coop_scene_locked(void){return C.source_pending || C.scene || R(0x47) || R(0x58) || R(0x59) || R(0x60) || R(0x642);}
  void mm6_coop_view_set(int mode){
-@@ -83,6 +89,7 @@ int mm6_coop_view_rects(int left[2]){
+@@ -82,7 +88,8 @@ int mm6_coop_view_rects(int left[2]){
+     return 2;
  }
  typedef struct {uint32_t frame;uint16_t address;uint8_t seat,value;} TestPoke;
- static TestPoke s_test_pokes[64];static int s_test_poke_count;
+-static TestPoke s_test_pokes[64];static int s_test_poke_count;
++static TestPoke s_test_pokes[1024];static int s_test_poke_count;
 +static int shared_boss(int a){return a>=0x63B && a<=0x642;}
  static void addresses(void){
      if(s_count)return;
@@ -219,6 +221,15 @@ index e722bb4..8d24c9b 100644
          (a>=0x94 && a<=0xAE && a!=0xA9 && (a<0xAA || a>0xAC)) ||
          a==0x22 || (a>=0x370 && a<=0x377) || a==0x69A || a==0x69B;
  }
+@@ -191,7 +206,7 @@ static int rider_touch(uint16_t address){
+ }
+ int mm6_coop_test_poke(const char *value){
+     unsigned frame,seat,address,byte;int n=0;addresses();
+-    if(!value || s_test_poke_count>=64 || sscanf(value,"%u:%u:%x:%x%n",&frame,&seat,&address,&byte,&n)!=4 ||
++    if(!value || s_test_poke_count>=1024 || sscanf(value,"%u:%u:%x:%x%n",&frame,&seat,&address,&byte,&n)!=4 ||
+         value[n] || seat>1 || address>=2048 || !s_index[address] || byte>255)return 0;
+     s_test_pokes[s_test_poke_count++]=(TestPoke){frame,(uint16_t)address,(uint8_t)seat,(uint8_t)byte};
+     nes_mod_set_local_only("MM6 personal RAM QA fixture",1);return 1;
 @@ -235,15 +250,24 @@ static int world_class(int x,int y){
      int table=mm6_controls_prg(0x3E,0xDAFF+R(0x51));
      return mm6_controls_prg(0x3E,0xDB0F+table*16+(tile.flags>>4));
@@ -3464,6 +3475,19 @@ index 9ecf508..0bd43a7 100644
          for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
          for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
      }
+diff --git a/src/mm6_world.c b/src/mm6_world.c
+index 44cc68f..f3a3310 100644
+--- a/src/mm6_world.c
++++ b/src/mm6_world.c
+@@ -34,7 +34,7 @@ int mm6_world_bounds(int *left,int *right){
+         else if(flags==2){
+             if(start>=0 && page>=start && page<=p){*left=start*256;*right=(p+1)*256;return 1;}
+             start=-1;
+-        }else{
++        }else if(flags!=3){ /* MMMulti: 3 allows both directions: an event inside a room. */
+             start=-1;if(p==page){*left=p*256;*right=(p+1)*256;return 1;}
+         }
+     }
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
 index 0000000..19c4398
@@ -3599,10 +3623,10 @@ index 0000000..19c4398
 +if __name__=='__main__':main()
 diff --git a/tests/coop/shared_screen.py b/tests/coop/shared_screen.py
 new file mode 100644
-index 0000000..17ff68b
+index 0000000..ba3eaf1
 --- /dev/null
 +++ b/tests/coop/shared_screen.py
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,104 @@
 +"""Shared screen: nobody drags the other player along.
 +
 +Walk: one player stands still while the other walks off, both ways and also
@@ -3610,6 +3634,8 @@ index 0000000..17ff68b
 +walker stops 208 pixels away, and the camera sits in the middle of the two.
 +Exits: one player takes a ladder or a drop with the partner far behind, so the
 +camera is not on that page yet. The original room script must still accept it.
++Event rooms: the same in rooms with an event in the middle (a graphics change),
++where the partner was dragged into walls. Both players are held in the air.
 +Survivor: when one player dies far away the camera returns to the other.
 +Only the start room, positions and enemies are set up.
 +"""
@@ -3630,6 +3656,7 @@ index 0000000..17ff68b
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    p.add_argument('--only',help='walk, after_room, event_room, leave or survivor')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,stage,page,lines,flags,frames,saves=()):
@@ -3673,6 +3700,18 @@ index 0000000..17ff68b
 +        moved=next((f for f in range(2898,3105) if rows[f]['scene']==2),None);end=camera(d/'3105.cycstate')
 +        res=dict(camera_off=camera(d/'2895.cycstate')-page*256,moved=moved,pages=last['pages'],dead=last['dead'],camera=[end>>8,end&255])
 +        return name,res['camera_off']!=0 and moved is not None and res['pages'][0]==res['pages'][1] and abs(end//256-page)==1 and not any(res['dead']) and res['camera']==[res['pages'][0],0],res
++    # stage, page, column: open air in each room with an event inside it.
++    EVENTS=((2,15,140),(6,11,40),(10,13,120))
++    def event_room(job):
++        stage,page,column,walker=job;name=f'event-room-{stage}-{walker+1}';left=page*256+column;flags=[]
++        for i in range(76):
++            f,x=2886+2*i,left+min(204,4*max(0,i-10))
++            flags+=poke(f,walker,{0x486:x&255,0x46F:x>>8,0x4CB:70,0x5C8:0})
++            flags+=poke(f,walker^1,{0x4CB:70,0x5C8:0} if i>4 else {0x486:left&255,0x46F:left>>8,0x4CB:70,0x5C8:0})
++        d,rows=run(name,stage,page,['2811 HOLD 0071 03'],flags,3040,[3030])
++        xs=[where(rows[f]) for f in range(2900,3036)];idle={x[walker^1] for x in xs}
++        res=dict(idle=[min(idle)-left,max(idle)-left],apart=max(abs(x-y) for x,y in xs),pages=rows[3030]['pages'],dead=rows[3030]['dead'])
++        return name,len(idle)==1 and res['apart']==204 and not any(res['dead']),res
 +    def survivor(leader):
 +        name=f'survivor-{leader+1}'
 +        flags=body(2890,leader,384+90,148)+body(2890,leader^1,384-90,148)+poke(3000,leader^1,{0x3E5:255})
@@ -3681,10 +3720,12 @@ index 0000000..17ff68b
 +        return name,bool(res['dead'][leader^1]) and not res['dead'][leader] and res['before']>60 and res['after']==0,res
 +    jobs=[(walk,(w,g,0)) for w in (0,1) for g in ('RIGHT','LEFT')]+[(walk,(1,'LEFT',1))]
 +    jobs+=[(after_room,(l,w)) for l in (0,1) for w in (0,1)]
++    jobs+=[(event_room,(*e,w)) for e in EVENTS for w in (0,1)]
 +    jobs+=[(leave,(k,l,0)) for k in EXITS for l in (0,1)]+[(leave,('drop',1,1))]+[(survivor,l) for l in (0,1)]
++    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
-+    for name in ('walk-left-2','exit-drop-2'):
++    for name in ('walk-left-2','exit-drop-2') if not a.only else ():
 +        same=(a.out/name/'run.hash').read_bytes()==(a.out/(name+'-interp')/'run.hash').read_bytes()
 +        print('ok  ' if same else 'FAIL',name,'same in the interpreter');done.append((name+'-same',same,{}))
 +    assert all(ok for _,ok,_ in done)
