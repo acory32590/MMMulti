@@ -16,7 +16,7 @@ it when a plan's status changes or a new item appears.
 | 5 | [One program: six games in one executable](plan-05-2026-12-21-integration-design.md) | Done: design written, built in plan 5b |
 | 5b | [Build the one program](plan-05b-2026-12-22-build-one-program.md) | Done: all six games in one program; automated and by-hand tests pass |
 | 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | Done: same options, names and shared-screen rules in all six games; a few by-hand checks wait for a longer playthrough |
-| 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | In progress: chunk 1 (quick switching to the suits) done; the sprites are next. Before the rest of plan 7 |
+| 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | All chunks done; waiting for the developer's hand test. Before the rest of plan 7 |
 | 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | In progress: chunk 1 done; the rest continues after plan 6b |
 | 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Draft 2026-12-22, waiting for review; after plan 5b |
 | 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review; after plans 5b, 6 and 6b |

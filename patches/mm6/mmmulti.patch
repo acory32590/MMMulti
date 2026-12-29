@@ -1,7 +1,16 @@
 diff --git a/README.md b/README.md
-index 0f10c00..ab3429c 100644
+index 0f10c00..4d52d2c 100644
 --- a/README.md
 +++ b/README.md
+@@ -17,7 +17,7 @@ Version 0.2.0 provides optional Proto Man, local and online co-op, and adaptive
+ 
+ The launcher exposes Proto Man, co-op, adaptive widescreen and slowdown reduction alongside weapon switching and complete sprite presentation. Fit to screen, weapon switching, complete sprites and slowdown reduction are enabled in a fresh catalog. Proto Man and co-op are optional. Both characters retain native charge, slide and Rush adapter restrictions.
+ 
+-The online session profile adopts the host's roster, character behavior, native abilities, weapon controls, sprite policy, CPU budget and camera class before gameplay starts. It also verifies the cartridge and embedded character artwork, including the adapter-head policy. Shared online play uses a fixed common logical canvas; the physical windows can have different sizes. Independent views retain native 256-pixel grids and allow local Split, Player one and Player two choices within that camera class. Runtime changes cannot switch the agreed camera class. Leaving a match restores the prior runtime settings, catalog preferences, command-line precedence and video geometry.
++The online session profile adopts the host's roster, character behavior, native abilities, weapon controls, sprite policy, CPU budget and camera class before gameplay starts. It also verifies the cartridge and embedded character artwork, including his Rush suit frames. Shared online play uses a fixed common logical canvas; the physical windows can have different sizes. Independent views retain native 256-pixel grids and allow local Split, Player one and Player two choices within that camera class. Runtime changes cannot switch the agreed camera class. Leaving a match restores the prior runtime settings, catalog preferences, command-line precedence and video geometry.
+ 
+ Netplay is built by default for compatible two-player profiles. Enable Co-op before hosting or joining a room. Peers agree on a fixed gameplay profile before the match; leaving restores offline preferences. Delayed-input checks cover native/interpreter execution, shared and independent views, rollback, restoration and moving carriers.
+ 
 @@ -43,7 +43,7 @@ Fit has targeted checks at 256, 426, 568 and 854 pixels, with native/interpreter
  
  ## Quick weapon switching
@@ -10,6 +19,15 @@ index 0f10c00..ab3429c 100644
 +The default-on optional package maps L/R (LB/RB) to the previous/next acquired weapon, Beat, the Rush Power suit or the Jet suit. It wraps, skips locked equipment and includes empty weapons. Held presses change once; simultaneous shoulders cancel. A suit goes on or off at once, without its transformation, and gives the same result as choosing it in the native inventory. Suits can't be switched during a slide, and nothing during a Power punch. Native graphics, palettes and personal shot cleanup come from the supplied cartridge's own tables.
  
  Presses during recoil are discarded. A new press after recovery works normally, including at the native life meter's last unit.
+ 
+@@ -65,7 +65,7 @@ Select swaps characters using a 32-frame teleport. Proto Man retains the native
+ 
+ Airborne firing shares the open-jump helmet and boot baseline. The native Buster starts at the matching cannon height in both directions, with ground and ladder origins retained.
+ 
+-Native actor ownership identifies the body OAM parts; the compositor replaces those parts with the credited immutable sprite atlas. Native entry/effect animations retain their original artwork. Jet and Power adapters keep the original animated armor, wings, punches and exhaust, with Proto Man's credited helmet, visor and scarf replacing the native head. Fuel, attacks, movement and adapter restrictions continue through the original game routines. Native inventory portraits distinguish Normal, Jet and Power forms.
++Native actor ownership identifies the body OAM parts; the compositor replaces those parts with the credited immutable sprite atlas. Native entry/effect animations retain their original artwork. In the Jet and Power suits he has complete frames of his own (`src/mm6_suit_art.h`, original art with the credited sheet's head), also in the menu's suit-up scenes; each follows the frame the original animation shows. Only the white hit burst, Rush and his beam stay native there. Fuel, attacks, movement and adapter restrictions continue through the original game routines. Native inventory portraits distinguish Normal, Jet and Power forms.
+ 
+ The initial gallery matches native/interpreter execution for 4,800 frames in both modes. Mid-swap and mid-recoil loads reproduce memory and presentation; actual contact deals 6 damage with Proto Man traits and 3 in reskin mode with the same recoil. A real native pellet reflects into a native Buster shot, which damages an enemy while a special weapon is selected. Rear, grounded, firing and reskin cases retain native damage. Mid-reflection continuation matches the uninterrupted picture, memory and PCM. These are targeted checks, not complete game acceptance.
  
 @@ -86,10 +86,14 @@ Either player can lead a native room transition. The room director and cartridge
  
@@ -56,7 +74,7 @@ index 4825e6e..f9e12f4 100644
  default_enabled = false
  
 diff --git a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
-index 08c3673..7646593 100644
+index 08c3673..323aba5 100644
 --- a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
 @@ -16,6 +16,7 @@ rom_crc32 = "988798a8"
@@ -67,7 +85,33 @@ index 08c3673..7646593 100644
  description = "Assign each player's controls in Controls. Native charge, slide and adapters remain available to both characters."
  default_enabled = false
  experimental = true
-@@ -57,6 +58,22 @@ label = "Mega Man"
+@@ -25,25 +26,6 @@ requires = ["mega-man-6-usa.character.protoman/protoman"]
+ feature = "coop"
+ id = "mm6.coop"
+ 
+-[[option]]
+-feature = "coop"
+-id = "coop-view"
+-label = "Two-player view"
+-type = "choice"
+-default = "shared"
+-[[option.choice]]
+-value = "shared"
+-label = "Shared screen"
+-[[option.choice]]
+-value = "split"
+-label = "Independent split screen"
+-[[option.choice]]
+-value = "p1"
+-label = "Independent: player one"
+-[[option.choice]]
+-value = "p2"
+-label = "Independent: player two"
+-
+ [[option]]
+ feature = "coop"
+ id = "player-one"
+@@ -57,6 +39,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
  
@@ -130,7 +174,7 @@ index 17689fc..6ed47bd 100644
  [[plugin]]
  feature = "weapons"
 diff --git a/src/mm6_coop.c b/src/mm6_coop.c
-index e722bb4..b9cceee 100644
+index e722bb4..655aa62 100644
 --- a/src/mm6_coop.c
 +++ b/src/mm6_coop.c
 @@ -17,7 +17,7 @@
@@ -162,10 +206,12 @@ index e722bb4..b9cceee 100644
  int mm6_coop_teleport(int seat){return s_on && seat>=0 && seat<2?(C.arriving&(1u<<seat)?-C.teleport[seat]:C.teleport[seat]):0;}
  int mm6_coop_scene_locked(void){return C.source_pending || C.scene || R(0x47) || R(0x58) || R(0x59) || R(0x60) || R(0x642);}
  void mm6_coop_view_set(int mode){
-@@ -83,6 +89,7 @@ int mm6_coop_view_rects(int left[2]){
+@@ -82,7 +88,8 @@ int mm6_coop_view_rects(int left[2]){
+     return 2;
  }
  typedef struct {uint32_t frame;uint16_t address;uint8_t seat,value;} TestPoke;
- static TestPoke s_test_pokes[64];static int s_test_poke_count;
+-static TestPoke s_test_pokes[64];static int s_test_poke_count;
++static TestPoke s_test_pokes[1024];static int s_test_poke_count;
 +static int shared_boss(int a){return a>=0x63B && a<=0x642;}
  static void addresses(void){
      if(s_count)return;
@@ -201,6 +247,15 @@ index e722bb4..b9cceee 100644
          (a>=0x94 && a<=0xAE && a!=0xA9 && (a<0xAA || a>0xAC)) ||
          a==0x22 || (a>=0x370 && a<=0x377) || a==0x69A || a==0x69B;
  }
+@@ -191,7 +206,7 @@ static int rider_touch(uint16_t address){
+ }
+ int mm6_coop_test_poke(const char *value){
+     unsigned frame,seat,address,byte;int n=0;addresses();
+-    if(!value || s_test_poke_count>=64 || sscanf(value,"%u:%u:%x:%x%n",&frame,&seat,&address,&byte,&n)!=4 ||
++    if(!value || s_test_poke_count>=1024 || sscanf(value,"%u:%u:%x:%x%n",&frame,&seat,&address,&byte,&n)!=4 ||
+         value[n] || seat>1 || address>=2048 || !s_index[address] || byte>255)return 0;
+     s_test_pokes[s_test_poke_count++]=(TestPoke){frame,(uint16_t)address,(uint8_t)seat,(uint8_t)byte};
+     nes_mod_set_local_only("MM6 personal RAM QA fixture",1);return 1;
 @@ -235,15 +250,24 @@ static int world_class(int x,int y){
      int table=mm6_controls_prg(0x3E,0xDAFF+R(0x51));
      return mm6_controls_prg(0x3E,0xDB0F+table*16+(tile.flags>>4));
@@ -449,7 +504,19 @@ index e722bb4..b9cceee 100644
      put(&C.player[1],0x486,x);put(&C.player[1],0x46F,x>>8);
      for(int slot=1;slot<8;slot++)put(&C.player[1],0x3A0+slot,0);
      put(&C.player[1],0x9E,0);put(&C.player[1],0xA5,255);put(&C.player[1],0x22,0);
-@@ -767,7 +897,7 @@ void mm6_coop_set(int enabled,int roster){
+@@ -736,11 +866,9 @@ void mm6_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+     for(int i=0;i<C.frame.count;i++){
+         const Part *p=&C.frame.parts[i];
+         if(!p->owner && C.frame.body.active==1){if(!body){mm6_view_draw_character(out,width,origin,&C.frame.body);body=1;}continue;}
+-        if(!p->owner && C.frame.body.active==2 && !body){mm6_view_draw_adapter_head(out,width,origin,&C.frame.body);body=1;}
+         for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+             int value=p->pixels[y*8+x],px=p->x-C.frame.camera+origin+x,py=p->y+y;
+             if(!value || px<0 || px>=width || py<0 || py>=240)continue;
+-            if(!p->owner && mm6_view_adapter_head_mask(&C.frame.body,px-origin,py))continue;
+             int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
+             if(!(p->attr&32) || !opaque[at])out[at]=cyc_render_color_value(p->colors[value]);
+         }
+@@ -767,7 +895,7 @@ void mm6_coop_set(int enabled,int roster){
      nes_mod_set_function_hook_enabled("mm6.coop.retry",s_on);
      nes_mod_set_function_hook_enabled("mm6.coop.death-music",s_on);
      nes_mod_set_function_hook_enabled("mm6.coop.source-loaded",s_on || C.source_pending);
@@ -458,7 +525,16 @@ index e722bb4..b9cceee 100644
      for(unsigned i=0;i<sizeof hooks/sizeof *hooks;i++){char id[80];snprintf(id,sizeof id,"mm6.coop.%s",hooks[i]);nes_mod_set_function_hook_enabled(id,s_on);}
      continuation_hooks();
      mm6_coop_view_set(s_view);
-@@ -831,6 +961,7 @@ void mm6_coop_register(void){
+@@ -786,7 +914,7 @@ static int valid(const uint8_t *in,int len){
+     for(int i=0;i<23;i++)if(p.damage_owner[i]>2 || p.riders[i]>3 || ((i<8 || i>=22) && p.riders[i]))return 0;
+     const Picture *pictures[2]={&p.build,&p.frame};
+     for(int k=0;k<2;k++){
+-        const Picture *q=pictures[k];if(q->valid>1 || q->seat>1 || q->count>PART_CAP || q->body.pose>=CYC_PROTO_POSE_COUNT || q->body.active>2 || q->body.form>2 || q->body.native_palette>1 || (q->body.active==2 && !q->body.form))return 0;
++        const Picture *q=pictures[k];if(q->valid>1 || q->seat>1 || q->count>PART_CAP || !mm6_proto_pose_valid(q->body.pose) || q->body.active>2 || q->body.form>2 || q->body.native_palette>1 || (q->body.active==2 && !q->body.form))return 0;
+         for(int j=0;j<q->count;j++){const Part *part=&q->parts[j];if(part->owner>7)return 0;for(int n=0;n<4;n++)if(part->colors[n]>63)return 0;for(int n=0;n<64;n++)if(part->pixels[n]>3)return 0;}
+     }
+     return 1;
+@@ -831,6 +959,7 @@ void mm6_coop_register(void){
      nes_mod_register_function_entry_plugin("mm6.coop.global-scene",0xCD67,global_scene);
      nes_mod_register_function_entry_plugin("mm6.coop.stage-begin",0xCDC3,stage_begin);
      nes_mod_register_function_entry_plugin("mm6.coop.personal-camera",0x8C39,personal_camera);
@@ -482,7 +558,7 @@ index 1e5d37c..96eb18f 100644
  int mm6_coop_seat(void);
  int mm6_coop_character(void);
 diff --git a/src/mm6_host.c b/src/mm6_host.c
-index 4fcafde..d744391 100644
+index 4fcafde..0665fc5 100644
 --- a/src/mm6_host.c
 +++ b/src/mm6_host.c
 @@ -97,10 +97,11 @@ int mm6_controls_palette_colors(int seat,int id,uint8_t out[8]){
@@ -589,15 +665,20 @@ index 4fcafde..d744391 100644
  static void activate(void){enabled(1);}
  static void no_flicker(void){if(mm6_net_locked())return;s_flicker=1;mm6_view_no_flicker(1);}
  static int option_value(const char *package,const char *feature,const char *key,const char *wanted,const char *fallback){
-@@ -252,6 +294,8 @@ static void coop_activate(void){
+@@ -252,9 +294,11 @@ static void coop_activate(void){
      if(mm6_net_locked())return;const char *id="mega-man-6-usa.coop";
      s_coop=1;s_roster=option_value(id,"coop","player-one","protoman","megaman");
      mm6_coop_wait_set(option_value(id,"coop","wait-for-both","both","either"));
 +    mm6_coop_checkpoint_respawn_set(option_value(id,"coop","checkpoint-respawn","true","true"));
 +    mm6_coop_no_fast_forward_set(option_value(id,"coop","disable-fast-forward","true","true"));
      mm6_proto_set(1,s_proto_mode,s_proto_start);mm6_coop_set(1,s_roster);
-     int view=option_value(id,"coop","coop-view","split","shared")?1:option_value(id,"coop","coop-view","p1","shared")?2:option_value(id,"coop","coop-view","p2","shared")?3:0;
-     mm6_host_view_set(view);mm6_controls_refresh();
+-    int view=option_value(id,"coop","coop-view","split","shared")?1:option_value(id,"coop","coop-view","p1","shared")?2:option_value(id,"coop","coop-view","p2","shared")?3:0;
+-    mm6_host_view_set(view);mm6_controls_refresh();
++    mm6_host_view_set(0); /* MMMulti: no view setting; a saved one is ignored */
++    mm6_controls_refresh();
+ }
+ /* Mega Man 6's projection on the engine's Widescreen mod (cyc_widescreen.h). */
+ static void engine_widescreen(void *ctx,bool on,const char *aspect){
 @@ -265,12 +309,12 @@ static void engine_widescreen(void *ctx,bool on,const char *aspect){
  static const CycWidescreen s_engine_widescreen={engine_widescreen,NULL};
  static void slowdown_activate(void){if(mm6_net_locked())return;s_lines=262;cyc_set_extra_scanlines(s_lines);}
@@ -613,7 +694,39 @@ index 4fcafde..d744391 100644
          option(NULL,"--proto-mode",c.mode?"protoman":"megaman") && option(NULL,"--proto-start",c.start?"protoman":"megaman") &&
          option(NULL,"--weapon-cycle",c.weapons?"on":"off") && option(NULL,"--wide",c.wide?"on":"off") &&
          option(NULL,"--no-flicker",c.flicker?"on":"off") && option(NULL,"--slowdown-reduction",c.lines?"on":"off");
-@@ -331,6 +375,7 @@ static const RecompRuntimeUiItem menu_items[]={
+@@ -302,35 +346,27 @@ static void tcp(void *ctx){(void)ctx;cyc_tcp_register("mm6_state","MM6 co-op sta
+ #ifdef CYC_WITH_RECOMP_UI
+ static int menu_get(void *ctx,const RecompRuntimeUiItem *item,int *out){
+     (void)ctx;if(!strcmp(item->key,"mm6.coop_wait")){*out=mm6_coop_wait_both();return 1;}
+-    if(strcmp(item->key,"mm6.coop_view"))return 0;*out=mm6_coop_view_mode();return 1;
++    return 0;
+ }
+ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value){
+     (void)ctx;if(!strcmp(item->key,"mm6.coop_wait")){
+         if(!mm6_coop_enabled() || mm6_net_locked() || value<0 || value>1)return 0;
+         mm6_coop_wait_set(value);return 1;
+     }
+-    if(strcmp(item->key,"mm6.coop_view") || !mm6_coop_enabled() || value<0 || value>3 || !mm6_net_view_allowed(value))return 0;
+-    mm6_host_view_set(value);return mm6_coop_view_mode()==value;
++    return 0;
+ }
+ static int menu_enabled(void *ctx,const RecompRuntimeUiItem *item){
+-    (void)ctx;if(!strcmp(item->key,"mm6.coop_wait"))return mm6_coop_enabled() && !mm6_net_locked();
+-    return !strcmp(item->key,"mm6.coop_view") && mm6_coop_enabled() && (!mm6_net_locked() || mm6_coop_independent());
++    (void)ctx;return !strcmp(item->key,"mm6.coop_wait") && mm6_coop_enabled() && !mm6_net_locked();
+ }
+-static bool menu_netplay_allowed(void *ctx,const RecompRuntimeUiItem *item,int value){
+-    (void)ctx;return item && !strcmp(item->key,"mm6.coop_view") && value>=1 && value<=3 && mm6_coop_enabled() && mm6_coop_independent();
+-}
+-static const char *const view_choices[]={"Shared screen","Split screen","Player one","Player two"};
+ static const char *const wait_choices[]={"Either player can lead","Wait for both players"};
+ static const RecompRuntimeUiItem menu_items[]={
+-    {.key="mm6.coop_view",.section="Display",.label="Two-player view",
+-     .description="Choose a shared screen, split screen, or either player.",
+-     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=3,.step=1,.choices=view_choices,.choice_count=4},
+     {.key="mm6.coop_wait",.section="Gameplay",.label="Room transitions",
+      .description="Choose whether either player can lead or both must approach an exit.",
+      .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=1,.step=1,.choices=wait_choices,.choice_count=2}
  };
  static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
  #endif
@@ -621,7 +734,7 @@ index 4fcafde..d744391 100644
  const CycHostExtras *cyc_host_extras(void) {
      static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)"},
          .game_pad={"leftshoulder","rightshoulder"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL}};
-@@ -342,6 +387,8 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -342,6 +378,8 @@ const CycHostExtras *cyc_host_extras(void) {
          {"--coop",true,"on|off: development native coroutine controls prototype"},
          {"--coop-roster",true,"megaman-protoman|protoman-megaman: development roster"},
          {"--coop-wait",true,"either|both: room exit admission policy"},
@@ -630,7 +743,7 @@ index 4fcafde..d744391 100644
          {"--no-flicker",true,"on|off: complete native sprite presentation"},
          {"--slowdown-reduction",true,"on|off: extra native CPU time to reduce slowdown"},
          {"--world-audit",true,"FILE: native horizontal terrain conformance for QA"},
-@@ -349,7 +396,7 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -349,13 +387,10 @@ const CycHostExtras *cyc_host_extras(void) {
          {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
          {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
          {"--mm6-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"}};
@@ -639,8 +752,83 @@ index 4fcafde..d744391 100644
          .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
  #ifdef CYC_WITH_RECOMP_UI
          .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,
+-#ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
+-        .menu_netplay_value_allowed=menu_netplay_allowed,
+-#endif
+ #endif
+     };
+     return &extras;
+diff --git a/src/mm6_menu.c b/src/mm6_menu.c
+index 333abf6..1001589 100644
+--- a/src/mm6_menu.c
++++ b/src/mm6_menu.c
+@@ -27,10 +27,18 @@ static int build(int seat,uint8_t input,int healing,int finish);
+ static Choice read_choice(void){Choice c={R(0x6A4),R(0x6A2),R(0x6A3),R(0x9B),R(0x699),R(0x3E5)};return c;}
+ static void project_choice(Choice c){P(0x6A4,c.page);P(0x6A2,c.column);P(0x6A3,c.row);P(0x9B,c.form);P(0x699,c.weapon);P(0x3E5,c.hp);}
+ static int stop(void){CycModRegs r;cyc_mod_regs(&r);r.s=s_stack;cyc_mod_set_regs(&r);s_stop=1;return 1;}
++/* MMMulti: the frame interrupt sends queued pictures during a wait. Private
++ * waits have no interrupt, so send them here: menu rows ($60), then tiles. */
++static void send_queued(void){
++    CycModRegs before,r;cyc_mod_regs(&before);r=before;
++    if(R(0x60))cyc_mod_call(0xC7DE,&r);
++    else if(R(0x47))cyc_mod_call(0xC6D7,&r);
++    cyc_mod_set_regs(&before);
++}
+ static int boundary(uint16_t a){
+     if(cyc_mod_isolated()){
+         if(!s_capture)return 0;
+-        if(a==0xC5F6 || a==0xC62B)return 1; /* Private waits, never the live clock. */
++        if(a==0xC5F6 || a==0xC62B){send_queued();return 1;} /* Private waits, never the live clock. */
+         if(a==0x9366 && s_operation!=0)return 0;
+         if(a==0x953D){
+             if(s_heal_step){s_heal_step=0;return 0;}
+@@ -133,7 +141,9 @@ static int build(int seat,uint8_t input,int healing,int finish){
+         project_choice(next);P(0x47,0);s_operation=1;ok=call(0x9366) && flush();next=read_choice();
+         if(ok && next.page==0 && M.preview_valid[seat] && M.preview_form[seat]==next.form)
+             for(int field=0;field<30;field++)P(0x3A6+field*23,M.preview[seat][field]);
+-        cyc_mod_regs(&r);if(ok)ok=cyc_mod_call(0xE1DD,&r) && pixels(seat);
++        cyc_mod_regs(&r);
++        /* MMMulti: a finished half already has the stage's graphics back. Keep its last picture. */
++        if(ok)ok=cyc_mod_call(0xE1DD,&r) && (commit || pixels(seat));
+         if(ok){
+             M.preview_valid[seat]=(uint8_t)(next.page==0);M.preview_form[seat]=next.form;
+             if(M.preview_valid[seat])for(int field=0;field<30;field++)M.preview[seat][field]=R(0x3A6+field*23);
+@@ -188,21 +198,22 @@ static void portrait(uint32_t *out,int width,int origin,int span,int seat){
+     if(!atlas || !mm6_coop_character_for(seat))return;
+     const CycProtoPose *pose=&atlas->poses[CYC_PROTO_IDLE0];
+     int shade=M.closing?R(0x48):0;
++    /* The live menu scrolls its header away before a suit-up scene. */
++    int slid=seat==M.owner?cyc_render_line_scroll_x(40):0;
+     for(int form=0;form<3;form++){
+         if(form && !(R(form==1?0x695:0x694)&1))continue;
++        const Mm6SuitPose *suit=form?mm6_proto_suit_standing(form):NULL;if(form && !suit)continue;
+         int gray=M.choice[seat].page!=0 || M.choice[seat].form!=form;
+         uint32_t colors[6];for(int c=0;c<6;c++)colors[c]=portrait_color(atlas->colors[c],gray,shade);
+-        /* Native header anchors are forty pixels apart. Normal gets the
+-         * credited idle pose; adapters retain their native bodies and gear. */
+-        int first=form?4:0,last=form?20:pose->width,top=form?8:0,bottom=form?22:pose->height;
+-        int clear_left=form?32+40*form:28,clear_right=form?48+40*form:56,clear_bottom=form?46:56;
+-        for(int y=32;y<clear_bottom;y++)for(int x=clear_left;x<clear_right;x++)
+-            for(int dx=origin+x*span/256;dx<origin+(x+1)*span/256;dx++)if(dx>=0 && dx<width)out[y*width+dx]=0xFF000000u;
+-        for(int y=top;y<bottom;y++)for(int x=first;x<last;x++){
+-            int c=pose->pixels[y*32+x];if(!c)continue;
+-            int px=40+40*form+x-pose->origin_x,py=44+pose->top_y+y;
+-            if(py<32 || py>=56 || !(cyc_render_line_mask(py)&8))continue;
+-            for(int dx=origin+px*span/256;dx<origin+(px+1)*span/256;dx++)if(dx>=0 && dx<width)out[py*width+dx]=colors[c-1];
++        /* Native header anchors are forty pixels apart: the credited idle
++         * pose, then the standing pose of each suit. */
++        for(int y=32;y<56;y++)for(int x=28+40*form;x<56+40*form;x++){
++            int px=x-slid,c=0;if(px<0 || px>=256)continue;
++            int col=x-40-40*form,row=y-44;
++            if(suit){col-=suit->left;row+=1-suit->top;if(col>=0 && col<suit->width && row>=0 && row<suit->height)c=suit->pixels[row][col];}
++            else{col+=pose->origin_x;row-=pose->top_y;if(col>=0 && col<pose->width && row>=0 && row<pose->height)c=pose->pixels[row*32+col];}
++            uint32_t color=c && (cyc_render_line_mask(y)&8)?colors[c-1]:0xFF000000u;
++            for(int dx=origin+px*span/256;dx<origin+(px+1)*span/256;dx++)if(dx>=0 && dx<width)out[y*width+dx]=color;
+         }
+     }
+ }
 diff --git a/src/mm6_net.c b/src/mm6_net.c
-index 9052683..a1476f1 100644
+index 9052683..b2ae411 100644
 --- a/src/mm6_net.c
 +++ b/src/mm6_net.c
 @@ -15,7 +15,8 @@ static int s_sealed,s_applying,s_width=256;
@@ -661,8 +849,12 @@ index 9052683..a1476f1 100644
      if(!strcmp(name,"--protoman"))s_cli|=CLI_PROTO;
      if(!strcmp(name,"--proto-mode"))s_cli|=CLI_MODE;
      if(!strcmp(name,"--proto-start"))s_cli|=CLI_START;
-@@ -57,6 +59,7 @@ static Mm6Settings offer(void){
-     c.independent=(s_cli&CLI_VIEW)?mm6_host_view_preference()!=0:!option_is(coop,"coop","coop-view","shared","shared");
+@@ -54,9 +56,10 @@ static Mm6Settings offer(void){
+     Mm6Settings c=mm6_host_settings();if(!cyc_session_mods_enabled()){if(c.coop)c.proto=1;return c;}
+     const char *proto="mega-man-6-usa.character.protoman",*coop="mega-man-6-usa.coop";
+     if(!(s_cli&CLI_COOP))c.coop=selected(coop,"coop");
+-    c.independent=(s_cli&CLI_VIEW)?mm6_host_view_preference()!=0:!option_is(coop,"coop","coop-view","shared","shared");
++    c.independent=(s_cli&CLI_VIEW)?mm6_host_view_preference()!=0:0;
      if(!(s_cli&CLI_ROSTER))c.roster=option_is(coop,"coop","player-one","protoman","megaman");
      if(!(s_cli&CLI_WAIT))c.wait=option_is(coop,"coop","wait-for-both","both","either");
 +    if(!(s_cli&CLI_RESPAWN))c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");
@@ -678,7 +870,7 @@ index 9052683..a1476f1 100644
  }
  static int settings_get(char *out,int cap){return describe(mm6_host_settings(),out,cap);}
  static int settings_offer(char *out,int cap){return describe(offer(),out,cap);}
-@@ -80,15 +83,15 @@ static void preserve_offline(void){
+@@ -80,28 +83,20 @@ static void preserve_offline(void){
  }
  static int bit(int n){return n==0 || n==1;}
  static int settings_apply(const char *value){
@@ -699,6 +891,19 @@ index 9052683..a1476f1 100644
          !bit(c.weapons) || !bit(c.wide) || !bit(c.flicker) || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
      /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
      if(!nes_netplay_seat_point_enter("mega-man-6-usa.coop","coop",2))return 0;
+     preserve_offline();s_applying=1;
+     int ok=mm6_host_apply_settings(c,nes_netplay_local_slot());
+-    /* Online catalog activation is deferred; its local view preference must
+-     * still survive adoption of the host's common independent camera class. */
+-    if(ok && c.independent && !(s_cli&CLI_VIEW) && cyc_session_mods_enabled()){
+-        const char *coop="mega-man-6-usa.coop";
+-        if(option_is(coop,"coop","coop-view","split","shared"))mm6_host_view_set(1);
+-        else if(option_is(coop,"coop","coop-view","p1","shared"))mm6_host_view_set(2);
+-        else if(option_is(coop,"coop","coop-view","p2","shared"))mm6_host_view_set(3);
+-    }
+     if(ok){const CycHostExtras *x=cyc_host_extras();if(x && x->power_on)x->power_on(x->ctx);}
+     s_applying=0;if(!ok)return 0;
+     s_sealed=1;
 diff --git a/src/mm6_net.h b/src/mm6_net.h
 index 8e03d1b..3716c22 100644
 --- a/src/mm6_net.h
@@ -712,10 +917,107 @@ index 8e03d1b..3716c22 100644
  int mm6_net_view_allowed(int mode);
  int mm6_net_simulation_width(int local_width);
 diff --git a/src/mm6_proto.c b/src/mm6_proto.c
-index bc256bd..8a9d7f2 100644
+index bc256bd..4409ab7 100644
 --- a/src/mm6_proto.c
 +++ b/src/mm6_proto.c
-@@ -116,7 +116,7 @@ static int damage(uint16_t address) {
+@@ -2,6 +2,7 @@
+ #include "mm6_proto.h"
+ #include "mm6_coop.h"
+ #include "mm6_proto_sheet.h"
++#include "mm6_suit_art.h"
+ #include "mm6_net.h"
+ #ifdef NESRECOMP_NET
+ #include "nes_netplay_identity.h"
+@@ -28,14 +29,83 @@ static ProtoState s_players[2];
+ #define S (s_players[mm6_coop_seat()])
+ static CycProtoAtlas s_atlas;
+ static int s_loaded,s_on,s_mode=1,s_start=1;
++/* MMMulti: Proto Man's own Rush suit frames, read from mm6_suit_art.h. */
++static Mm6SuitPose s_suits[MM6_SUIT_CAP];
++static int s_suit_count;
++const Mm6SuitPose *mm6_proto_suit(int pose){pose-=MM6_SUIT_POSE;return pose>=0 && pose<s_suit_count?&s_suits[pose]:NULL;}
++int mm6_proto_pose_valid(int pose){return pose<CYC_PROTO_POSE_COUNT || mm6_proto_suit(pose)!=NULL;}
++static int suit_art(int form,const char *p) {
++    static const char letters[]="KRGWSY";
++    static const uint32_t rgb[]={0xFF000000u,0xFFD82800u,0xFFB8B8B8u,0xFFF8F8F8u,0xFFF8E0A0u,0xFFF0B838u};
++    uint8_t index[6];Mm6SuitPose *s=NULL;
++    /* The same colors as the credited sheet, so charging recolors both alike. */
++    for(int i=0;i<6;i++){for(index[i]=0;index[i]<6 && s_atlas.colors[index[i]]!=rgb[i];index[i]++);if(index[i]++==6)return 0;}
++    for(;*p;p=strchr(p,'\n')+1) {
++        if(*p=='[') {
++            unsigned frame;int left,top,used=0;
++            if(s_suit_count==MM6_SUIT_CAP || sscanf(p,"[%3X%n",&frame,&used)!=1)return 0;
++            s=&s_suits[s_suit_count++];memset(s,0,sizeof *s);p+=used;
++            s->form=(uint8_t)form;s->frame=(uint16_t)frame;
++            if(*p=='/')s->scene=(uint8_t)(p[1]-'0');else s->shield=(uint8_t)(*p=='+');
++            p=strchr(p,']');if(!p || sscanf(p,"] x=%d y=%d",&left,&top)!=2)return 0;
++            s->left=(int8_t)left;s->top=(int8_t)top;continue;
++        }
++        int width=(int)strcspn(p,"\n");if(!s || width>MM6_SUIT_W || s->height==MM6_SUIT_H)return 0;
++        for(int x=0;x<width;x++)if(p[x]!='.'){const char *c=strchr(letters,p[x]);if(!c)return 0;s->pixels[s->height][x]=index[c-letters];}
++        if(width>s->width)s->width=(uint8_t)width;
++        s->height++;
++    }
++    return 1;
++}
++/* The frame a slot's own animation shows now (native E2CA), or -1. */
++static int shown_frame(int slot) {
++    unsigned sequence=(R(0x527+slot)<<8)|R(0x53E + slot),bank=R(0x458+slot),phase=R(0x510+slot);if(sequence<0x8000 || sequence>=0xC000 || phase>126)return -1;
++    bank+=sequence>=0xA000;
++    return (int)(mm6_controls_prg(bank,sequence+1+phase)|((mm6_controls_prg(bank,sequence)&128)<<1));
++}
++static int suit_pose(int form,int shield) {
++    int frame=shown_frame(0),found=0;
++    for(int i=0;i<s_suit_count;i++)if(s_suits[i].form==form && s_suits[i].frame==frame && !s_suits[i].scene) {
++        if(s_suits[i].shield==(shield!=0))return MM6_SUIT_POSE+i;
++        if(!s_suits[i].shield)found=MM6_SUIT_POSE+i;
++    }
++    return found;
++}
++const Mm6SuitPose *mm6_proto_suit_standing(int form) {
++    for(int i=0;i<s_suit_count;i++)if(s_suits[i].form==form && s_suits[i].frame==(form==1?0x35:0x4A) && !s_suits[i].scene)return &s_suits[i];
++    return NULL;
++}
++/* The suit-up scene (native 9778-9A00) shows the player and Rush as slots 6
++ * and 7. Its animations 38-43 use the graphics sets below, which tell apart
++ * frames with the same number. Rush's own frames have no art here. While Rush
++ * beams in, the player waits in the plain standing animation C1. */
++int mm6_proto_scene(Mm6ProtoBody *b,int slot) {
++    static const uint8_t sets[]={4,4,4,4,5,5,6,5,6,7,7,7};
++    if((slot!=6 && slot!=7) || !(R(0x3b7)&2) || !mm6_proto_selected())return 0;
++    int bank=R(0x458+slot),frame=shown_frame(slot),set=0,pose=0;
++    if(R(0x53E + slot)==mm6_controls_prg(bank,0x8600+0xC1) && R(0x527+slot)==mm6_controls_prg(bank,0x8700+0xC1))pose=CYC_PROTO_IDLE0+1;
++    for(int i=0;i<(int)sizeof sets;i++)
++        if(R(0x53E + slot)==mm6_controls_prg(bank,0x8600+0x38+i) && R(0x527+slot)==mm6_controls_prg(bank,0x8700+0x38+i))set=sets[i];
++    for(int i=0;set && i<s_suit_count;i++)if(s_suits[i].scene==set && s_suits[i].frame==frame){pose=MM6_SUIT_POSE+i+1;break;}
++    if(pose) {
++        /* A plain pose with a form set never happens in play: it marks the scene. */
++        memset(b,0,sizeof *b);b->active=1;b->pose=(uint8_t)(pose-1);b->form=1;
++        b->x=(uint8_t)(R(0x486+slot)-R(0xf7));b->y=(uint8_t)(R(0x4cb+slot)-R(0xf9));
++        b->right=(R(0x3b7+slot)&64)!=0;b->behind=(R(0x3b7+slot)&32)!=0;
++        for(int c=0;c<8;c++)b->palette[c]=R(0x370+c);
++        return 1;
++    }
++    return 0;
++}
+ int mm6_proto_source_hash(uint8_t out[32]) {
+ #ifdef NESRECOMP_NET
+-    /* Native adapter armor/wings are part of the separately hashed cartridge.
+-     * Include the source art and exact cropped-head policy in this identity. */
+-    static const char adapter[]="MM6 adapter head v1: IDLE0 rows8..19; mask dx[-8,8] dy[-13,-1]; native armor,wings,punches,exhaust";
+-    uint8_t sources[96];nes_sha256(MM6_PROTO_PNG,sizeof MM6_PROTO_PNG,sources);
++    /* Rush, the beam and the hit burst are part of the separately hashed cartridge.
++     * Include all of Proto Man's own art in this identity. */
++    static const char adapter[]="MM6 suits v2: whole body from mm6_suit_art.h; native hit burst, Rush and beam";
++    uint8_t sources[160];nes_sha256(MM6_PROTO_PNG,sizeof MM6_PROTO_PNG,sources);
+     nes_sha256(MM6_PROTO_JUMP_PNG,sizeof MM6_PROTO_JUMP_PNG,sources+32);
+-    nes_sha256(adapter,sizeof adapter-1,sources+64);nes_sha256(sources,sizeof sources,out);return 1;
++    nes_sha256(adapter,sizeof adapter-1,sources+64);
++    nes_sha256(mm6_suit_jet,sizeof mm6_suit_jet,sources+96);nes_sha256(mm6_suit_power,sizeof mm6_suit_power,sources+128);nes_sha256(sources,sizeof sources,out);return 1;
+ #else
+     (void)out;return 0;
+ #endif
+@@ -116,7 +186,7 @@ static int damage(uint16_t address) {
  }
  static int shield_up(void) {
      return mm6_proto_selected() && s_mode && !S.teleport && !mm6_controls_hurt() &&
@@ -724,7 +1026,7 @@ index bc256bd..8a9d7f2 100644
  }
  static int shield(uint16_t address) {
      (void)address;if(!shield_up() || cyc_mod_isolated())return 0;
-@@ -159,7 +159,7 @@ void mm6_proto_body(Mm6ProtoBody *b) {
+@@ -159,7 +229,7 @@ void mm6_proto_body(Mm6ProtoBody *b) {
          b->active=1;b->pose=CYC_PROTO_TELEPORT;b->weapon=b->charge=b->form=0;
          b->native_palette=(uint8_t)!mm6_proto_selected();b->y-=(int16_t)((beam>0?beam-1:32+beam)*16);return;
      }
@@ -733,9 +1035,16 @@ index bc256bd..8a9d7f2 100644
      static const int run[]={0,1,2,1};
      if(S.teleport) {b->pose=CYC_PROTO_TELEPORT;b->y-=(S.teleport<=16?S.teleport-1:32-S.teleport)*16;}
      else if(mm6_controls_hurt())b->pose=CYC_PROTO_HURT;
-@@ -179,6 +179,10 @@ void mm6_proto_body(Mm6ProtoBody *b) {
+@@ -177,8 +247,16 @@ void mm6_proto_body(Mm6ProtoBody *b) {
+     if(!S.teleport) {
+         int a=S.native_animation;
          int known=a<=4 || a==7 || a==8 || a==10 || a==12 || a==14 || a==15 || a==24;
-         if(b->form)b->active=(uint8_t)(b->active?2:0);
+-        if(b->form)b->active=(uint8_t)(b->active?2:0);
++        if(b->form && b->active) {
++            int suit=suit_pose(b->form,shield_up());
++            /* Only the white hit burst has no art: it stays the cartridge's. */
++            b->active=suit!=0;if(suit){b->pose=(uint8_t)suit;b->right=(uint8_t)((R(0x3b7)&64)!=0);}
++        }
          else if(!known)b->active=0;
 +        /* MMMulti: the hurt sequence (plain, Jet suit, Power suit) alternates
 +         * the body with a white burst, its second frame. That stays native. */
@@ -744,11 +1053,2411 @@ index bc256bd..8a9d7f2 100644
      }
  }
  void mm6_proto_power(void) {memset(s_players,0,sizeof s_players);for(int i=0;i<2;i++){s_players[i].selected=(uint8_t)s_start;s_players[i].native_animation=255;}mm6_view_power();}
+@@ -195,6 +273,8 @@ bool mm6_proto_set(int enabled,int mode,int start) {
+     if(enabled && !s_loaded) {
+         char why[160];
+         if(!cyc_protoman_atlas_load(&s_atlas,MM6_PROTO_PNG,sizeof MM6_PROTO_PNG,MM6_PROTO_JUMP_PNG,sizeof MM6_PROTO_JUMP_PNG,why,sizeof why)) {fprintf(stderr,"[Proto Man] %s\n",why);return false;}
++        s_suit_count=0;
++        if(!suit_art(1,mm6_suit_jet) || !suit_art(2,mm6_suit_power)){fprintf(stderr,"[Proto Man] The Rush suit art is damaged\n");return false;}
+         s_loaded=1;
+     }
+     s_start=start!=0;s_mode=mode!=0;
+diff --git a/src/mm6_proto.h b/src/mm6_proto.h
+index a9343a1..e036f92 100644
+--- a/src/mm6_proto.h
++++ b/src/mm6_proto.h
+@@ -7,7 +7,16 @@ typedef struct {
+     uint8_t pose,right,flipped,behind,active,weapon,charge,form,native_palette;
+     uint8_t palette[8];
+ } Mm6ProtoBody;
+-/* active: 0 native, 1 complete Proto pose, 2 native adapter with Proto head. */
++/* active: 0 native, 1 complete Proto pose (2, his head on a native suit, is
++ * only found in older save states and draws as native). */
++/* MMMulti: a suit frame. pose is MM6_SUIT_POSE plus its place in the art;
++ * left and top place its first pixel from the player's position. */
++enum {MM6_SUIT_POSE=64,MM6_SUIT_CAP=160,MM6_SUIT_W=56,MM6_SUIT_H=48};
++typedef struct {uint16_t frame;uint8_t form,scene,shield,width,height;int8_t left,top;uint8_t pixels[MM6_SUIT_H][MM6_SUIT_W];} Mm6SuitPose;
++const Mm6SuitPose *mm6_proto_suit(int pose);
++int mm6_proto_pose_valid(int pose);
++const Mm6SuitPose *mm6_proto_suit_standing(int form);
++int mm6_proto_scene(Mm6ProtoBody *body,int slot); /* the menu's suit-up scene */
+ bool mm6_proto_set(int enabled,int mode,int start);
+ void mm6_proto_register(void);
+ void mm6_proto_power(void);
+@@ -28,8 +37,8 @@ void mm6_view_coop(int enabled);
+ void mm6_view_no_flicker(int enabled);
+ void mm6_view_wide(int enabled,const char *aspect);
+ void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *body);
+-void mm6_view_draw_adapter_head(uint32_t *out,int width,int origin,const Mm6ProtoBody *body);
+-int mm6_view_adapter_head_mask(const Mm6ProtoBody *body,int x,int y);
++
++
+ int mm6_view_panel_painting(void);
+ int mm6_controls_hurt(void);
+ void mm6_controls_refresh(void);
+diff --git a/src/mm6_sprites.c b/src/mm6_sprites.c
+index 6ee880c..6e9e669 100644
+--- a/src/mm6_sprites.c
++++ b/src/mm6_sprites.c
+@@ -68,11 +68,9 @@ void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *bod
+         for(int y=0;y<8 && p->y+y<240;y++){allowed[y]=(uint8_t)(!limited || lines[p->y+y]++<8);visible|=allowed[y];}
+         if(!visible)continue;
+         if(replace && !p->owner){if(!drawn){mm6_view_draw_character(out,width,origin,body);drawn=1;}continue;}
+-        if(!p->owner && body->active==2 && !drawn){mm6_view_draw_adapter_head(out,width,origin,body);drawn=1;}
+         for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+             int v=p->pixels[y*8+x],px=left+x,py=p->y+y;if(!allowed[y])continue;
+             if(!v || px<0 || px>=width || py>=240 || !(cyc_render_line_mask(py)&16) || (!mm6_view_panel_painting() && px<8 && !(cyc_render_line_mask(py)&4)))continue;
+-            if(!p->owner && mm6_view_adapter_head_mask(body,px-origin,py))continue;
+             int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
+             if(!(p->attr&32) || !opaque[at]){int c=(int)p->colors[v]-(int)R(0x48);out[at]=cyc_render_color_value(c<0?15:c&63);}
+         }
+diff --git a/src/mm6_suit_art.h b/src/mm6_suit_art.h
+new file mode 100644
+index 0000000..69262ab
+--- /dev/null
++++ b/src/mm6_suit_art.h
+@@ -0,0 +1,2309 @@
++/* MMMulti: Proto Man in the Rush Jet and Power suits (plan 6b). Original art,
++ * except his head, which follows the plain poses of the credited sheet.
++ * One row of pixels per line; the format is described in MMMulti's
++ * tools/suit_art.py, which also draws and checks it. */
++#pragma once
++static const char mm6_suit_jet[]=
++"[034] x=-13 y=-11\n"
++"...........KKKKK............\n"
++".KKK.....KKRRRRRK.....KKK...\n"
++"KRRRKK..KRRGRRRRRK..KKRRRK..\n"
++"KRRRRRK.KRGGRRRRRRKKRRRRRK..\n"
++"KRRRRRRKGRGGRGGGGRKRRRRRRK..\n"
++".KRRRRRKKGGGGKKKKRKKRRRRK...\n"
++"..KKRRGKKWKKKWKKRRGKGRKK....\n"
++"....KKGKKWKKKWKRRGGKGKKK....\n"
++"......KGKKSSKKSRRGGKKRRRK...\n"
++"......KKKSSSSSSRRGKGKGGK....\n"
++".......KKKSSSSKRKKSSSS......\n"
++"........KKKSSKKKKRSSSSSS.SSS\n"
++"........KKKKKKKKK..YYSSSSSSY\n"
++"........KRGGGRRRK....YYYYY..\n"
++"........KRGYGRRRK...........\n"
++".....KKKKKGGGGGRK...........\n"
++"....KRGGGGRRRRRRK...........\n"
++"....KRRGGGGRRRRGK...........\n"
++"...KRRRRKKKKRGGGK...........\n"
++"...KRRRRK..KGGGGK...........\n"
++"..KRRRRK...KGGGGK...........\n"
++"..KRRRRRK..KKGGRK...........\n"
++"...KKKKK....KRRRK...........\n"
++"............KRRRK...........\n"
++"............KRRRRK..........\n"
++"............KRRRRK..........\n"
++"............KRRRRK..........\n"
++"............KRRRRK..........\n"
++"............KRRRK...........\n"
++".............KKK............\n"
++"[035] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK..KKK.\n"
++"....KKGGGGKKKKRKKKRRK.\n"
++"....KKWKKKWKKRRGKRRRK.\n"
++"....KKWKKKWKRRGGKRRGK.\n"
++".....KKSSKKSRRGGKRGK..\n"
++".....KSSSSSSRRGKGGK...\n"
++".....KKSSSSKRKKKSS....\n"
++"...KKKKKSSKKKKKKSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSS.\n"
++".KRGGKRGGGRRRRKGGRYSSS\n"
++".KRRKKRRGYGRRRKKRRKKSS\n"
++".KRRRKKRRRRRRRKRRRRKYS\n"
++".KRRRKKGGYGGGKKRRRRKYS\n"
++".KRRRKKKRRRRRRKKRRRK.Y\n"
++"..KKKKKGRRRRRGGKKKK...\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[036] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK..KKK.\n"
++"....KKGGGGKKKKRKKKRRK.\n"
++"....KKKKKKKKKRRGKRRRK.\n"
++"....KKWKKKWKRRGGKRRGK.\n"
++".....KKSSKKSRRGGKRGK..\n"
++".....KSSSSSSRRGKGGK...\n"
++".....KKSSSSKRKKKSS....\n"
++"...KKKKKSSKKKKKKSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSS.\n"
++".KRGGKRGGGRRRRKGGRYSSS\n"
++".KRRKKRRGYGRRRKKRRKKSS\n"
++".KRRRKKRRRRRRRKRRRRKYS\n"
++".KRRRKKGGYGGGKKRRRRKYS\n"
++".KRRRKKKRRRRRRKKRRRK.Y\n"
++"..KKKKKGRRRRRGGKKKK...\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[037] x=-9 y=-11\n"
++".......KKKKK.........\n"
++".....KKRRRRRK........\n"
++"....KRRGRRRRRK.......\n"
++"....KRGGRRRRRRK......\n"
++"...KGRGGRGGGGRK..KKK.\n"
++"...KKGGGGKKKKRKKKRRK.\n"
++"...KKWKKKWKKRRGKRRRK.\n"
++"...KKWKKKWKRRGGKRRGK.\n"
++"....KKSSKKSRRGGKRGK..\n"
++"....KSSSSSSRRGKGGK...\n"
++"....KKSSSSKRKKKSS....\n"
++"..KKKKKSSKKKKKKSSSS..\n"
++".KGGKKKKKKKKKKGYSSSS.\n"
++"KRGGKRGGGRRRRKGGRYSSS\n"
++"KRRKKRRGYGRRRKKRRKKSS\n"
++"KRRRKKRRRRRRRKRRRRKYS\n"
++"KRRRKKGGYGGGKKRRRRKYS\n"
++"KRRRKKKRRRRRRKKRRRK.Y\n"
++".KKKKKGRRRRRGGKKKK...\n"
++"....KKGGGKKGGGK......\n"
++"....KRRGGKKGGRRKK....\n"
++"..KKRRRRRK.KRRRRRKK..\n"
++".KRRRRRRRK.KRRRRRRRK.\n"
++".KKKKKKKKK.KKKKKKKKK.\n"
++"[038] x=-15 y=-9\n"
++".........KKKKK...............\n"
++".......KKRRRRRK..............\n"
++"......KRRGRRRRRK.............\n"
++"......KRGGRRRRRRK.KKKK.......\n"
++".....KGRGGRGGGGRKKRRRKK......\n"
++".....KKGGGGKKKKRKKGRRRRK.....\n"
++".....KKWKKKWKKRRGKKGGGK......\n"
++".....KKWKKKWKRRGGKSS.....SSS.\n"
++".KKK..KKSSKKSRRGGKSSSSSSSSSYY\n"
++"KRRRK.KSSSSSSRRGKGYYSSSSSYY..\n"
++"KRRRK.KKSSSSKRKKGKKRRYYYY....\n"
++"KRRRKKKKKSSKKKRGKKRRRRRK.....\n"
++"KRRRRKKKKKKKKKRRRKKRRRRK.....\n"
++".KRRRRGGKGGGRRRRRKKKRRK......\n"
++"..KRRRGGKRGYGRRRRKKKKK.......\n"
++"...KKKKKKKRRRRRRKKRRRK.......\n"
++"........KGGYGRRRKKRRRRK......\n"
++".......KGGGGGGKGGGRRRRRK.....\n"
++".......KRRGGGKKGGKRRKRRK.....\n"
++"......KRRRRRK..KKK.KKKK......\n"
++".....KRRRRRRRK...............\n"
++".....KKKKKKKKK...............\n"
++"[039] x=-11 y=-9\n"
++".....KKKKK...............\n"
++"...KKRRRRRK..............\n"
++"..KRRGRRRRRK.............\n"
++"..KRGGRRRRRRK.KKKK.......\n"
++".KGRGGRGGGGRKKRRRKK......\n"
++".KKGGGGKKKKRKKGRRRRK.....\n"
++".KKWKKKWKKRRGKKGGGK......\n"
++".KKWKKKWKRRGGKS..........\n"
++"..KKSSKKSRRGGKSSS...SSS..\n"
++"..KSSSSSSRRGKKSSSSSSSSSSS\n"
++"..KKSSSSKRKKKGKYYYSSYY.YY\n"
++".KKKKSSKKKKRRGGK.........\n"
++"KRRRKKKKKKKKRRGGK........\n"
++"KRRRRRRGGKGGRRRGK........\n"
++"KRRRRRRGGKYGRRKKKKK......\n"
++".KKKKKKKKRRRRRKRRRRK.....\n"
++".....KGGGYGRRKGRRRRRK....\n"
++"....KGGGGGGKGGGRRRRRK....\n"
++"....KRRGGKKKGGKRRKRRK....\n"
++"..KKRRRRRK..KKKKKKKK.....\n"
++".KRRRRRRRK...............\n"
++".KKKKKKKKK...............\n"
++"[03A] x=-10 y=-11\n"
++"....KKKKK...............\n"
++"..KKRRRRRK..............\n"
++".KRRGRRRRRK.............\n"
++".KRGGRRRRRRK............\n"
++"KGRGGRGGGGRK.KKKK.......\n"
++"KKGGGGKKKKRKKRRRKK......\n"
++"KKWKKKWKKRRGKGRRRRK.....\n"
++"KKWKKKWKRRGGKKGGGK......\n"
++".KKSSKKSRRGGKSSS........\n"
++".KSSSSSSRRGKSSSSSSSS....\n"
++".KKSSSSKRKKRGYYSSSSSSS..\n"
++"..KKSSKKKKKRKGGKYYSSSSSS\n"
++".KRRKKKKKKRRKRRRK..YYYYY\n"
++".KRRRKGGGRRKRRRRK.......\n"
++".KRRRKRYGRKRRRRK........\n"
++"..KKKKRRRRKRRRK.........\n"
++"....KKGGYGKRRKK.........\n"
++".....KRRRRRKKK..........\n"
++"......KGGGGGK...........\n"
++".......KGGGKK...........\n"
++"......KRRRRRK...........\n"
++"......KRRRRRRK..........\n"
++".....KRRRRRRRK..........\n"
++".....KKKKKKKKK..........\n"
++"[03B] x=-20 y=-9\n"
++"..............KKKKK...............\n"
++"............KKRRRRRK..............\n"
++"...........KRRGRRRRRK.............\n"
++"...........KRGGRRRRRRK.KKKK.......\n"
++"..........KGRGGRGGGGRKKRRRKK......\n"
++"..........KKGGGGKKKKRKKGRRRRK.....\n"
++"..........KKWKKKWKKRRGKKGGGK......\n"
++"....KKKKKKKKWKKKWKRRGGKSS.....SSS.\n"
++"..KKRRRRRKKKKSSKKSRRGGKSSSSSSSSSYY\n"
++"KKRRRRRRRKGKSSSSSSRRGKGYYSSSSSYY..\n"
++"KRRKKRRRRKGKKSSSSKRKKGKKRRYYYY....\n"
++"KKRRRRRRRKGGKKSSKKKRGKKRRRRRK.....\n"
++"..KKKKKKKKKKKKKKKKKRRRKKRRRRK.....\n"
++".............KGGGRRRRRKKKRRK......\n"
++".............KRGYGRRRRKKKKK.......\n"
++".............KKRRRRRRKKRRRK.......\n"
++".............KGGYGRRRKKRRRRK......\n"
++"............KGGGGGGKGGGRRRRRK.....\n"
++"............KRRGGGKKGGKRRKRRK.....\n"
++"...........KRRRRRK..KKK.KKKK......\n"
++"..........KRRRRRRRK...............\n"
++"..........KKKKKKKKK...............\n"
++"[03C] x=-20 y=-9\n"
++"..............KKKKK...............\n"
++"............KKRRRRRK..............\n"
++"...........KRRGRRRRRK.............\n"
++"...........KRGGRRRRRRK.KKKK.......\n"
++"..........KGRGGRGGGGRKKRRRKK......\n"
++"..........KKGGGGKKKKRKKGRRRRK.....\n"
++"..........KKWKKKWKKRRGKKGGGK......\n"
++"....KKKKKKKKWKKKWKRRGGKS..........\n"
++"..KKRRRRRKKKKSSKKSRRGGKSSS...SSS..\n"
++"KKRRRRRRRKGKSSSSSSRRGKKSSSSSSSSSSS\n"
++"KRRKKRRRRKGKKSSSSKRKKKGKYYYSSYY.YY\n"
++"KKRRRRRRRKGGKKSSKKKKRRGGK.........\n"
++"..KKKKKKKKKKKKKKKKKKKRRGGK........\n"
++"..............KRGGGRRRRRGK........\n"
++"..............KRGYGRRRRKKKKK......\n"
++"..............KRRRRRRRRKRRRRK.....\n"
++"..............KGGGYGRRKGRRRRRK....\n"
++".............KGGGGGGKGGGRRRRRK....\n"
++".............KRRGGKKKGGKRRKRRK....\n"
++"...........KKRRRRRK..KKKKKKKK.....\n"
++"..........KRRRRRRRK...............\n"
++"..........KKKKKKKKK...............\n"
++"[03D] x=-20 y=-11\n"
++"..............KKKKK...............\n"
++"............KKRRRRRK..............\n"
++"...........KRRGRRRRRK.............\n"
++"...........KRGGRRRRRRK............\n"
++"..........KGRGGRGGGGRK.KKKK.......\n"
++"..........KKGGGGKKKKRKKRRRKK......\n"
++"..........KKWKKKWKKRRGKGRRRRK.....\n"
++"....KKKKKKKKWKKKWKRRGGKKGGGK......\n"
++"..KKRRRRRKKKKSSKKSRRGGKSSS........\n"
++"KKRRRRRRRKGKSSSSSSRRGKSSSSSSSS....\n"
++"KRRKKRRRRKGKKSSSSKRKKRGYYSSSSSSS..\n"
++"KKRRRRRRRKGGKKSSKKKKKRKGGKYYSSSSSS\n"
++"..KKKKKKKKKKKK.KKKKKRRKRRRK..YYYYY\n"
++"...............KGGGRRKRRRRK.......\n"
++"...............KRYGRKRRRRK........\n"
++"...............KRRRRKRRRK.........\n"
++"..............KKGGYGKRRKK.........\n"
++"...............KRRRRRKKK..........\n"
++"................KGGGGGK...........\n"
++".................KGGGKK...........\n"
++"................KRRRRRK...........\n"
++"................KRRRRRRK..........\n"
++"...............KRRRRRRRK..........\n"
++"...............KKKKKKKKK..........\n"
++"[03E] x=-20 y=-11\n"
++"..............KKKKK............\n"
++"............KKRRRRRK...........\n"
++"...........KRRGRRRRRK..........\n"
++"...........KRGGRRRRRRK...KKK...\n"
++"..........KGRGGRGGGGRK..KRRK...\n"
++"..........KKGGGGKKKKRKKKRRRK...\n"
++"..........KKWKKKWKKRRGKRRRGK...\n"
++"..........KKWKKKWKRRGGKRRGK....\n"
++"....KKKKKKKKKSSKKSRRGGKSSK.....\n"
++"..KKRRRRRKKKSSSSSSRRGKSSSSSSS..\n"
++"KKRRRRRRRKGKKSSSSKRKKGGYYSSSSS.\n"
++"KRRKKRRRRKGGKKSSKKKKKKGGRRYYYY.\n"
++"KKRRRRRRRKGGGKKKKKKRRKKKRRRK...\n"
++"..KKKKKKKKKKKKRGGGRRRRKKRRRK...\n"
++"............KRRRGYGRRRKRRRK....\n"
++"............KRRRRRRRRKKRRK.....\n"
++".............KGGYGGGK..KK......\n"
++".............KRRRRRRRK.........\n"
++"............KGGGRRRGGGK........\n"
++"...........KGGGGKKGGGGGK.......\n"
++"..........KRRGGK..KKGGRRK......\n"
++".........KKRRRRK....KRRRRRKK...\n"
++".........KRRRRRRK...KRRRRRRRRK.\n"
++".........KKKKKKKK...KKKKKKKKKKK\n"
++"[03F] x=-8 y=-11\n"
++"..........KKKK..\n"
++".........KRRRRK.\n"
++".....KKKKKRRRRK.\n"
++"....KRRRRRKRRRRK\n"
++"...KRRRRRRRKRRRK\n"
++"..KRRRRRRRRRKGGK\n"
++"..KRRRRRRRRRKGGK\n"
++"..KGRRRRRRRGKRRK\n"
++"KKKGGRRRRRGGKKKK\n"
++"KRRKGGRRRGGKRRKK\n"
++"KRRRKKKKKKKRRRK.\n"
++"KGRRSSSSSSSRRGK.\n"
++"KKGGKYSSSYKGGK..\n"
++"KGKKKRSSSYKKK...\n"
++"KRRKKRSSYRKGK...\n"
++".KKKKRGYGRKGGGK.\n"
++"...KKRRRRRKGGGGK\n"
++"...KGKYKYKKGGGRK\n"
++"...KGGKKKKRRRRRK\n"
++"...KGGGK.KRRRRK.\n"
++"..KKRRGK..KRRRK.\n"
++"..KRRRRK..KKRRK.\n"
++"..KRRRRK....KK..\n"
++"..KRRRRK........\n"
++"..KRRRK.........\n"
++"..KRRRK.........\n"
++"..KRRK..........\n"
++"..KRRK..........\n"
++"...KK...........\n"
++"[040] x=-8 y=-11\n"
++"..KKKK..........\n"
++".KRRRRK.........\n"
++".KRRRRKKKKK.....\n"
++"KRRRRKRRRRRK....\n"
++"KRRRKRRRRRRRK...\n"
++"KGGKRRRRRRRRRK..\n"
++"KGGKRRRRRRRRRK..\n"
++"KRRKGRRRRRRRGK..\n"
++"KKKKGGRRRRRGGKKK\n"
++"KKRRKGGRRRGGKRRK\n"
++".KRRRKKKKKKKRRRK\n"
++".KGRSSSSSSSKRRGK\n"
++"..KGGYSSSYRKGGKK\n"
++"...KKKSSSYRKKKGK\n"
++"...KGKRSSYRKKRRK\n"
++".KGGGKRYGGRKKKK.\n"
++"KGGGGKRRRRRKK...\n"
++"KRGGGKKYKYKGK...\n"
++"KRRRRRKKKKGGK...\n"
++".KRRRRK.KGGGK...\n"
++".KRRRK..KGRRKK..\n"
++".KRRKK..KRRRRK..\n"
++"..KK....KRRRRK..\n"
++"........KRRRRK..\n"
++".........KRRRK..\n"
++".........KRRRK..\n"
++"..........KRRK..\n"
++"..........KRRK..\n"
++"...........KK...\n"
++"[041] x=-8 y=-7\n"
++"KKK..KKKKKK..KKK\n"
++"KRRKKRRRRRRKKRRK\n"
++"KGRRKRRRRRRKRRGK\n"
++".KGRKGRRRRGKRGK.\n"
++".KKGKKKKKKKKGKK.\n"
++"KRRKSSSSSSSKKRRK\n"
++"KRRKKYSSSYRKKRRK\n"
++"KGGKKRSSSYRKKGGK\n"
++"KGGKKRSSYRRKKGGK\n"
++"KRRKKKKYKKKKGGRK\n"
++".KKKRRRRRRGGGGKK\n"
++"..KGGGRRRGGGGRRK\n"
++"..KGGGGKKKGGRRRK\n"
++"..KGGGK..KRRRRRK\n"
++"..KGGGK..KRRRRRK\n"
++"..KRRRK..KKKKKKK\n"
++"..KRRRRK........\n"
++"..KRRRRK........\n"
++"..KRRRRK........\n"
++"..KRRRRK........\n"
++"..KRRRK.........\n"
++"...KKK..........\n"
++"[042] x=-16 y=-11\n"
++"..................KKKK..\n"
++"..............KKKKKRRRK.\n"
++"............KKRRRRRKRRRK\n"
++"...........KRRGRRRRRKRRK\n"
++"...........KRGGRRRRRRKGK\n"
++"..........KGRGGRGGGGRKGK\n"
++"..........KKGGGGKKKKRKKK\n"
++"..........KKWKKKWKKRRGKK\n"
++"....KKKKKKKKWKKKWKRRGGKK\n"
++"..KKRRRRRKKKKSSKKSRRGGKK\n"
++"KKRRRRRRRKGKSSSSSSRRGKKK\n"
++"KRRKKRRRRKGKKSSSSKRKKRRK\n"
++"KKRRRRRRRKGGKKSSKKKKRRRK\n"
++"..KKKKKKKKKKKKGGGSSSSSGK\n"
++"............KRGGGYSSSYK.\n"
++"............KRGGGRSSYKK.\n"
++"...........KKRRRRRSSYGGK\n"
++"...........KGKYKYKKYGGRK\n"
++"...........KGGKKKKRRRRRK\n"
++"...........KGGGK.KRRRRK.\n"
++"..........KKRRGK..KRRRK.\n"
++"..........KRRRRK..KKRRK.\n"
++"..........KRRRRK....KK..\n"
++"..........KRRRRK........\n"
++"..........KRRRK.........\n"
++"..........KRRRK.........\n"
++"..........KRRK..........\n"
++"..........KRRK..........\n"
++"...........KK...........\n"
++"[043] x=-10 y=-13\n"
++"........KKKKK.............\n"
++"......KKRRRRRK............\n"
++".KKK.KRRGRRRRRK....KKK....\n"
++"KRRRKKRGGRRRRRRK..KRRRK...\n"
++"KRRRKGRGGRGGGGRK.KRRRRK...\n"
++".KRRKKGGGGKKKKRKKRRRGKWW..\n"
++".KGRKKWKKKWKKRRGKRRGKWWWW.\n"
++"WWKGKKWKKKWKRRGGKRGKWWWWWW\n"
++"WWWKKKKSSKKSRRGGKGKWWWWWWW\n"
++"WWWWWKSSSSSSRRGKSSSWWWWWWW\n"
++"WWWWWKKSSSSKRKKKSSSSSWWWWW\n"
++".WWKKKKKSSKKKKKKKYSSSSWWWW\n"
++"..KGGKKKKKKKKKKKKKYYSSSSWW\n"
++".KRGGKKRGGGRRRKKKKWWYSSSSW\n"
++".KRRRKKRGYGRRRKGGK.WWWYSS.\n"
++".KRRRKKGGYGGRRKGRK..WWWYY.\n"
++".KRRRKKRRRRRRRKRRK........\n"
++"..KKK.KRRRRRGGKRRK........\n"
++"......KGGKRRGGGKKK........\n"
++"......KRRGKGGGGK..........\n"
++".......KRRKKGGGK..........\n"
++"........KRRKGGGGK.........\n"
++".........KKKGRRRK.........\n"
++"...........KRRRRK.........\n"
++"...........KRRRRRK........\n"
++"...........KRRRRRK........\n"
++"............KRRRRK........\n"
++"............KRRRRK........\n"
++"............KRRRRK........\n"
++".............KKKK.........\n"
++"[044] x=-10 y=-13\n"
++"........KKKKK............\n"
++"......KKRRRRRK...........\n"
++".KKK.KRRGRRRRRK....KKK...\n"
++"KRRRKKRGGRRRRRRK..KRRRK..\n"
++"KRRRKGRGGRGGGGRK.KRRRRK..\n"
++".KRRKKGGGGKKKKRKKRRRGK...\n"
++".KGRKKWKKKWKKRRGKRRGK....\n"
++"..KGKKWKKKWKRRGGKRGK.....\n"
++"...KKKKSSKKSRRGGKGK......\n"
++".....KSSSSSSRRGKSSS......\n"
++".....KKSSSSKRKKKSSSSS....\n"
++"...KKKKKSSKKKKKKKYSSSS...\n"
++"..KGGKKKKKKKKKKKKKYYSSSS.\n"
++".KRGGKKRGGGRRRKKKK..YSSSS\n"
++".KRRRKKRGYGRRRKGGK....YSS\n"
++".KRRRKKGGYGGRRKGRK.....YY\n"
++".KRRRKKRRRRRRRKRRK.......\n"
++"..KKK.KRRRRRGGKRRK.......\n"
++"......KGGKRRGGGKKK.......\n"
++"......KRRGKGGGGK.........\n"
++".......KRRKKGGGK.........\n"
++"........KRRKGGGGK........\n"
++".........KKKGRRRK........\n"
++"...........KRRRRK........\n"
++"...........KRRRRRK.......\n"
++"...........KRRRRRK.......\n"
++"............KRRRRK.......\n"
++"............KRRRRK.......\n"
++"............KRRRRK.......\n"
++".............KKKK........\n"
++"[045] x=-16 y=-13\n"
++"..............KKKKK.............\n"
++"............KKRRRRRK............\n"
++".......KKK.KRRGRRRRRK....KKK....\n"
++"......KRRRKKRGGRRRRRRK..KRRRK...\n"
++"......KRRRKGRGGRGGGGRK.KRRRRK...\n"
++".......KRRKKGGGGKKKKRKKRRRGKWW..\n"
++".......KGRKKWKKKWKKRRGKRRGKWWWW.\n"
++"....KKKKKKKKWKKKWKRRGGKRGKWWWWWW\n"
++"..KKRRRRRKKKKSSKKSRRGGKGKWWWWWWW\n"
++"KKRRRRRRRKGKSSSSSSRRGKSSSWWWWWWW\n"
++"KRRKKRRRRKGKKSSSSKRKKKSSSSSWWWWW\n"
++"KKRRRRRRRKGGKKSSKKKKKKKYSSSSWWWW\n"
++"..KKKKKKKKKKKKKKKKKKKKKKYYSSSSWW\n"
++"........WWW.KRGGGRRRKKKKWWYSSSSW\n"
++".........WW.KRGYGRRRKGGK.WWWYSS.\n"
++"............KGGYGGRRKGRK..WWWYY.\n"
++"............KRRRRRRRKRRK........\n"
++"............KRRRRRGGKRRK........\n"
++"............KGGKRRGGGKKK........\n"
++"............KRRGKGGGGK..........\n"
++".............KRRKKGGGK..........\n"
++"..............KRRKGGGGK.........\n"
++"...............KKKGRRRK.........\n"
++".................KRRRRK.........\n"
++".................KRRRRRK........\n"
++".................KRRRRRK........\n"
++"..................KRRRRK........\n"
++"..................KRRRRK........\n"
++"..................KRRRRK........\n"
++"...................KKKK.........\n"
++"[046] x=-16 y=-13\n"
++"..............KKKKK............\n"
++"............KKRRRRRK...........\n"
++".......KKK.KRRGRRRRRK....KKK...\n"
++"......KRRRKKRGGRRRRRRK..KRRRK..\n"
++"......KRRRKGRGGRGGGGRK.KRRRRK..\n"
++".......KRRKKGGGGKKKKRKKRRRGK...\n"
++".......KGRKKWKKKWKKRRGKRRGK....\n"
++"....KKKKKKKKWKKKWKRRGGKRGK.....\n"
++"..KKRRRRRKKKKSSKKSRRGGKGK......\n"
++"KKRRRRRRRKGKSSSSSSRRGKSSS......\n"
++"KRRKKRRRRKGKKSSSSKRKKKSSSSS....\n"
++"KKRRRRRRRKGGKKSSKKKKKKKYSSSS...\n"
++"..KKKKKKKKKKKKKKKKKKKKKKYYSSSS.\n"
++"............KRGGGRRRKKKK..YSSSS\n"
++"............KRGYGRRRKGGK....YSS\n"
++"............KGGYGGRRKGRK.....YY\n"
++"............KRRRRRRRKRRK.......\n"
++"............KRRRRRGGKRRK.......\n"
++"............KGGKRRGGGKKK.......\n"
++"............KRRGKGGGGK.........\n"
++".............KRRKKGGGK.........\n"
++"..............KRRKGGGGK........\n"
++"...............KKKGRRRK........\n"
++".................KRRRRK........\n"
++".................KRRRRRK.......\n"
++".................KRRRRRK.......\n"
++"..................KRRRRK.......\n"
++"..................KRRRRK.......\n"
++"..................KRRRRK.......\n"
++"...................KKKK........\n"
++"[047] x=-13 y=-11\n"
++"...........KKKKK............\n"
++".........KKRRRRRK...........\n"
++"........KRRGRRRRRK..........\n"
++"........KRGGRRRRRRK..KKK....\n"
++".......KGRGGRGGGGRK.KRRK....\n"
++".......KKGGGGKKKKRKKRRRK....\n"
++"....KKKKKWKKKWKKRRGKKKGK....\n"
++"..KKGGGKKWKKKWKRRGGKGGKKSS..\n"
++".KRRGGGGKKSSKKSRRGGKSSSSSSSS\n"
++".KRRRKKGKSSSSSSRRGKSSSSSSYY.\n"
++"KRRRK..KKKSSSSKRKKSSSYYYRK..\n"
++"KRRRK....KKSSKKK.....KRRRK..\n"
++".KKK....KKKKKKKKKK....KKK...\n"
++"........KRRGGGRRRK..........\n"
++"........KRRGYGRRRK..........\n"
++".........KKRRRRRKK..........\n"
++".......KKGGRRRRRRK..........\n"
++"......KRGGGGRRRGGK..........\n"
++".....KRRRGGKKGGGGGK.........\n"
++".....KRRRRK..KGGGGK.........\n"
++"....KRRRRK...KKGGRK.........\n"
++"...KRRRRRK....KRRRK.........\n"
++"...KKKKKK....KRRRRK.........\n"
++"............KRRRRK..........\n"
++"............KRRRRK..........\n"
++"............KRRRRRK.........\n"
++".............KKRRRK.........\n"
++"...............KKK..........\n"
++"[048] x=-10 y=-10\n"
++"........KKKKK..........\n"
++"......KKRRRRRK.........\n"
++".....KRRGRRRRRK........\n"
++".....KRGGRRRRRRK.......\n"
++"....KGRGGRGGGGRK..KKK..\n"
++"....KKGGGGKKKKRKKKRRK..\n"
++"....KKWKKKWKKRRGKRRRK..\n"
++"....KKWKKKWKRRGGKRRGK..\n"
++".....KKSSKKSRRGGKRGK...\n"
++".....KSSSSSSRRGKGGK....\n"
++".....KKSSSSKRKKKSSS....\n"
++"...KKKKKSSKKKKKKSSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSSS.\n"
++".KRGGKRGGGRRRRKGGRYYSSS\n"
++".KRRKKRRGYGRRRKKRRKKYSS\n"
++".KRRRKKRRRRRRRKRRRRK.YY\n"
++".KRRRKKGGYGGGKKRRRRK...\n"
++".KRRRKKKRRRRRRKKRRRK...\n"
++"..KKKKKGRRRRRGGKKKK....\n"
++"....KKGGGKKKGGGK.......\n"
++".KKRRRRRK..KRRRRRRKK...\n"
++"KRRRRRRRK..KRRRRRRRRK..\n"
++"KKKKKKKKK..KKKKKKKKKK..\n"
++"[049] x=-16 y=-11\n"
++"..............KKKKK............\n"
++"............KKRRRRRK.....KKK...\n"
++"...........KRRGRRRRRK..KKRRRK..\n"
++"...........KRGGRRRRRRKKRRRRRK..\n"
++"..........KGRGGRGGGGRKRRRRRRK..\n"
++"..........KKGGGGKKKKRKKRRRRK...\n"
++"..........KKWKKKWKKRRGKGRKK....\n"
++"....KKKKKKKKWKKKWKRRGGKGKKK....\n"
++"..KKRRRRRKKKKSSKKSRRGGKKRRRK...\n"
++"KKRRRRRRRKGKSSSSSSRRGKGKGGK....\n"
++"KRRKKRRRRKGKKSSSSKRKKSSSS......\n"
++"KKRRRRRRRKGGKKSSKKKKRSSSSSS.SSS\n"
++"..KKKKKKKKKKKKKKKKKK..YYSSSSSSY\n"
++"...........KRGGGRRRK....YYYYY..\n"
++"...........KRGYGRRRK...........\n"
++"........KKKKKGGGGGRK...........\n"
++".......KRGGGGRRRRRRK...........\n"
++".......KRRGGGGRRRRGK...........\n"
++"......KRRRRKKKKRGGGK...........\n"
++"......KRRRRK..KGGGGK...........\n"
++".....KRRRRK...KGGGGK...........\n"
++".....KRRRRRK..KKGGRK...........\n"
++"......KKKKK....KRRRK...........\n"
++"...............KRRRK...........\n"
++"...............KRRRRK..........\n"
++"...............KRRRRK..........\n"
++"...............KRRRRK..........\n"
++"...............KRRRRK..........\n"
++"...............KRRRK...........\n"
++"................KKK............\n"
++"[06A/4] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK......\n"
++"....KKGGGGKKKKRKK.....\n"
++"....KKWKKKWKKRRGK.....\n"
++"....KKWKKKWKRRGGK.....\n"
++".....KKSSKKSRRGGK.....\n"
++".....KSSSSSSRRGK......\n"
++".....KKSSSSKRKKKSS....\n"
++"....KKKKSSKKKKKKSSSS..\n"
++"...KGGKKKKKKKKKGYSSSS.\n"
++"..KGGGKGGGGGGGKGGGYSSS\n"
++".KRRGKKGGGGGGGKKGRRKSS\n"
++".KRRRK.KGGGGGK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRK.Y\n"
++"..KKKKKGGGGGGGKKKKK...\n"
++".....KGGGKKKGGGK......\n"
++"....KRRGK...KGRRK.....\n"
++"..KKRRRRK...KRRRRKK...\n"
++"KRRRRRRRK...KRRRRRRRK.\n"
++"KKKKKKKKK...KKKKKKKKK.\n"
++"[072/4] x=-10 y=-11\n"
++"........WWWWW.........\n"
++"......WWWWWWWW........\n"
++".....WWWWWWWWWW.......\n"
++".....WWWWWWWWWWW......\n"
++"....WWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWWWWW...\n"
++"..WWWWWWWWWWWWWWWW....\n"
++"..WWWWWWWWWWWWWWW.....\n"
++"..WWWWWWWWWWWWWWWW....\n"
++"..WWWWWWWWWWWWWWWWWW..\n"
++"...WWWWWWWWWWWWWWWWWW.\n"
++"....WWWWWWWWWWW...WWWW\n"
++".....WWWWWWWWWW.....WW\n"
++"......WWWWWWWWW.....WW\n"
++"......WWWWWWWW......WW\n"
++".......WWWWWWWW......W\n"
++"......WWWWWWWWWW......\n"
++"....WWWWWWWWWWWW......\n"
++"...WWWWWW..WWWWWWW....\n"
++".WWWWWWWW..WWWWWWWWW..\n"
++"WWWWWWWWW..WWWWWWWWWW.\n"
++"WWWWWWWWW..WWWWWWWWWW.\n"
++"[073/4] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGKKKKKGGGRKKKK...\n"
++"....KKRRRRRKKKRKKRK...\n"
++"....KKKKRRRRRRKGKRK...\n"
++"....KKRRRRRRRRKGKGK...\n"
++"..KKKKKKKRRRRRGKKK....\n"
++"..KGGKSSSKKRRGGGK.....\n"
++"..KGGKKSSSSKGGGGKS....\n"
++"..KRGGKKSSKKKGGGKSSS..\n"
++"...KRKKKKKKKKGGKYSSSS.\n"
++"....KKRGGGRRRKK...YSSS\n"
++".....KRRGYGRRRK.....SS\n"
++"......KRRRRRRRK.....YS\n"
++"......KGGYGGGK......YS\n"
++".......KRRRRRRK......Y\n"
++"......KGRRRRRGGK......\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[074/4] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK..KKK.\n"
++"....KKGGGGKKKKRKKKRRK.\n"
++"....KKWKKKWKKRRGKRRRK.\n"
++"....KKWKKKWKRRGGKRRGK.\n"
++".....KKSSKKSRRGGKRGK..\n"
++".....KSSSSSSRRGKGGK...\n"
++".....KKSSSSKRKKKSS....\n"
++"...KKKKKSSKKKKKKSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSS.\n"
++".KRGGKRGGGRRRRKGGRYSSS\n"
++".KRRKKRRGYGRRRKKRRKKSS\n"
++".KRRRKKRRRRRRRKRRRRKYS\n"
++".KRRRKKGGYGGGKKRRRRKYS\n"
++".KRRRKKKRRRRRRKKRRRK.Y\n"
++"..KKKKKGRRRRRGGKKKK...\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[075/4] x=-10 y=-9\n"
++"........KKKKK..........\n"
++"......KKRRRRRK.........\n"
++".....KRRGRRRRRK........\n"
++".....KRGGRRRRRRK.......\n"
++"....KGRGGRGGGGRK..KKK..\n"
++"....KKGGGGKKKKRKKKRRK..\n"
++"....KKWKKKWKKRRGKRRRK..\n"
++"....KKWKKKWKRRGGKRRGK..\n"
++".....KKSSKKSRRGGKRGK...\n"
++".....KSSSSSSRRGKGGK....\n"
++".....KKSSSSKRKKKSSS....\n"
++"...KKKKKSSKKKKKKSSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSSS.\n"
++".KRGGKRGGGRRRRKGGRYYSSS\n"
++".KRRKKRRGYGRRRKKRRKKYSS\n"
++".KRRRKKRRRRRRRKRRRRK.YY\n"
++".KRRRKKGGYGGGKKRRRRK...\n"
++".KRRRKKKRRRRRRKKRRRK...\n"
++"..KKKKKGRRRRRGGKKKK....\n"
++"....KKGGGKKKGGGK.......\n"
++".KKRRRRRK..KRRRRRRKK...\n"
++"KRRRRRRRK..KRRRRRRRRK..\n"
++"KKKKKKKKK..KKKKKKKKKK..\n"
++"[076/4] x=-10 y=-9\n"
++"........KKKKK.............\n"
++"......KKRRRRRK............\n"
++".KKK.KRRGRRRRRK....KKK....\n"
++"KRRRKKRGGRRRRRRK..KRRRK...\n"
++"KRRRKGRGGRGGGGRK.KRRRRK...\n"
++".KRRKKGGGGKKKKRKKRRRGKWW..\n"
++".KGRKKWKKKWKKRRGKRRGKWWWW.\n"
++"WWKGKKWKKKWKRRGGKRGKWWWWWW\n"
++"WWWKKKKSSKKSRRGGKGKWWWWWWW\n"
++"WWWWWKSSSSSSRRGKSSSWWWWWWW\n"
++"WWWWWKKSSSSKRKKKSSSSSWWWWW\n"
++".WWKKKKKSSKKKKKKKYSSSSWWWW\n"
++"..KGGKKKKKKKKKKKKKYYSSSSWW\n"
++".KRGGKKRGGGRRRKKKKWWYSSSSW\n"
++".KRRRKKRGYGRRRKGGK.WWWYSS.\n"
++".KRRRKKGGYGGRRKGRK..WWWYY.\n"
++".KRRRKKRRRRRRRKRRK........\n"
++"..KKK.KRRRRRGGKRRK........\n"
++"......KGGKRRGGGKKK........\n"
++"......KRRGKGGGGK..........\n"
++".......KRRKKGGGK..........\n"
++"........KRRKGGGGK.........\n"
++".........KKKGRRRK.........\n"
++"...........KRRRRK.........\n"
++"...........KRRRRRK........\n"
++"...........KRRRRRK........\n"
++"............KRRRRK........\n"
++"............KRRRRK........\n"
++"............KRRRRK........\n"
++".............KKKK.........\n"
++"[077/4] x=-10 y=-9\n"
++"........KKKKK............\n"
++"......KKRRRRRK...........\n"
++".KKK.KRRGRRRRRK....KKK...\n"
++"KRRRKKRGGRRRRRRK..KRRRK..\n"
++"KRRRKGRGGRGGGGRK.KRRRRK..\n"
++".KRRKKGGGGKKKKRKKRRRGK...\n"
++".KGRKKWKKKWKKRRGKRRGK....\n"
++"..KGKKWKKKWKRRGGKRGK.....\n"
++"...KKKKSSKKSRRGGKGK......\n"
++".....KSSSSSSRRGKSSS......\n"
++".....KKSSSSKRKKKSSSSS....\n"
++"...KKKKKSSKKKKKKKYSSSS...\n"
++"..KGGKKKKKKKKKKKKKYYSSSS.\n"
++".KRGGKKRGGGRRRKKKK..YSSSS\n"
++".KRRRKKRGYGRRRKGGK....YSS\n"
++".KRRRKKGGYGGRRKGRK.....YY\n"
++".KRRRKKRRRRRRRKRRK.......\n"
++"..KKK.KRRRRRGGKRRK.......\n"
++"......KGGKRRGGGKKK.......\n"
++"......KRRGKGGGGK.........\n"
++".......KRRKKGGGK.........\n"
++"........KRRKGGGGK........\n"
++".........KKKGRRRK........\n"
++"...........KRRRRK........\n"
++"...........KRRRRRK.......\n"
++"...........KRRRRRK.......\n"
++"............KRRRRK.......\n"
++"............KRRRRK.......\n"
++"............KRRRRK.......\n"
++".............KKKK........\n"
++"[06A/7] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK......\n"
++"....KKGGGGKKKKRKK.....\n"
++"....KKWKKKWKKRRGK.....\n"
++"....KKWKKKWKRRGGK.....\n"
++".....KKSSKKSRRGGK.....\n"
++".....KSSSSSSRRGK......\n"
++".....KKSSSSKRKKKSS....\n"
++"....KKKKSSKKKKKKSSSS..\n"
++"...KGGKKKKKKKKKGYSSSS.\n"
++"..KGGGKGGGGGGGKGGGYSSS\n"
++".KRRGKKGGGGGGGKKGRRKSS\n"
++".KRRRK.KGGGGGK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRK.Y\n"
++"..KKKKKGGGGGGGKKKKK...\n"
++".....KGGGKKKGGGK......\n"
++"....KRRGK...KGRRK.....\n"
++"..KKRRRRK...KRRRRKK...\n"
++"KRRRRRRRK...KRRRRRRRK.\n"
++"KKKKKKKKK...KKKKKKKKK.\n"
++"[089/7] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK..KKK.\n"
++"....KKGGGGKKKKRKKKRRK.\n"
++"....KKWKKKWKKRRGKRRRK.\n"
++"....KKWKKKWKRRGGKRRGK.\n"
++".....KKSSKKSRRGGKRGK..\n"
++".....KSSSSSSRRGKGGK...\n"
++".....KKSSSSKRKKKSS....\n"
++"...KKKKKSSKKKKKKSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSS.\n"
++".KRGGKRGGGRRRRKGGRYSSS\n"
++".KRRKKRRGYGRRRKKRRKKSS\n"
++".KRRRKKRRRRRRRKRRRRKYS\n"
++".KRRRKKGGYGGGKKRRRRKYS\n"
++".KRRRKKKRRRRRRKKRRRK.Y\n"
++"..KKKKKGRRRRRGGKKKK...\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[093/7] x=-10 y=-11\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSS..\n"
++"..KKKKKSSKKSRRGGKRKYSSS.\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKSS\n"
++".KRRRKKKSSKKKKRRRRRRRKYS\n"
++"..KKKKKKKKKKKKGRRRRGK.YS\n"
++".KKKKKGGGGGGGGKGGGGK...Y\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKKGGK..KGGGKKKKK....\n"
++".KRRRRRRK..KRRRRRRRK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[099/7] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGKKKKKGGGRKKKK...\n"
++"....KKRRRRRKKKRKKRK...\n"
++"....KKKKRRRRRRKGKRK...\n"
++"....KKRRRRRRRRKGKGK...\n"
++"..KKKKKKKRRRRRGKKK....\n"
++"..KGGKSSSKKRRGGGK.....\n"
++"..KGGKKSSSSKGGGGKS....\n"
++"..KRGGKKSSKKKGGGKSSS..\n"
++"...KRKKKKKKKKGGKYSSSS.\n"
++"....KKRGGGRRRKK...YSSS\n"
++".....KRRGYGRRRK.....SS\n"
++"......KRRRRRRRK.....YS\n"
++"......KGGYGGGK......YS\n"
++".......KRRRRRRK......Y\n"
++"......KGRRRRRGGK......\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[09A/7] x=-10 y=-11\n"
++"........WWWWW.........\n"
++"......WWWWWWWW........\n"
++".....WWWWWWWWWW.......\n"
++".....WWWWWWWWWWW......\n"
++"....WWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWWWWW...\n"
++"..WWWWWWWWWWWWWWWW....\n"
++"..WWWWWWWWWWWWWWW.....\n"
++"..WWWWWWWWWWWWWWWW....\n"
++"..WWWWWWWWWWWWWWWWWW..\n"
++"...WWWWWWWWWWWWWWWWWW.\n"
++"....WWWWWWWWWWW...WWWW\n"
++".....WWWWWWWWWW.....WW\n"
++"......WWWWWWWWW.....WW\n"
++"......WWWWWWWW......WW\n"
++".......WWWWWWWW......W\n"
++"......WWWWWWWWWW......\n"
++"....WWWWWWWWWWWW......\n"
++"...WWWWWW..WWWWWWW....\n"
++".WWWWWWWW..WWWWWWWWW..\n"
++"WWWWWWWWW..WWWWWWWWWW.\n"
++"WWWWWWWWW..WWWWWWWWWW.\n"
++"[09B/7] x=-10 y=-10\n"
++"........KKKKK..........\n"
++"......KKRRRRRK.........\n"
++".....KRRGRRRRRK........\n"
++".....KRGGRRRRRRK.......\n"
++"....KGRGGRGGGGRK..KKK..\n"
++"....KKGGGGKKKKRKKKRRK..\n"
++"....KKWKKKWKKRRGKRRRK..\n"
++"....KKWKKKWKRRGGKRRGK..\n"
++".....KKSSKKSRRGGKRGK...\n"
++".....KSSSSSSRRGKGGK....\n"
++".....KKSSSSKRKKKSSS....\n"
++"...KKKKKSSKKKKKKSSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSSS.\n"
++".KRGGKRGGGRRRRKGGRYYSSS\n"
++".KRRKKRRGYGRRRKKRRKKYSS\n"
++".KRRRKKRRRRRRRKRRRRK.YY\n"
++".KRRRKKGGYGGGKKRRRRK...\n"
++".KRRRKKKRRRRRRKKRRRK...\n"
++"..KKKKKGRRRRRGGKKKK....\n"
++"....KKGGGKKKGGGK.......\n"
++".KKRRRRRK..KRRRRRRKK...\n"
++"KRRRRRRRK..KRRRRRRRRK..\n"
++"KKKKKKKKK..KKKKKKKKKK..\n"
++"[09C/7] x=-10 y=-12\n"
++"........KKKKK.............\n"
++"......KKRRRRRK............\n"
++".KKK.KRRGRRRRRK....KKK....\n"
++"KRRRKKRGGRRRRRRK..KRRRK...\n"
++"KRRRKGRGGRGGGGRK.KRRRRK...\n"
++".KRRKKGGGGKKKKRKKRRRGKWW..\n"
++".KGRKKWKKKWKKRRGKRRGKWWWW.\n"
++"WWKGKKWKKKWKRRGGKRGKWWWWWW\n"
++"WWWKKKKSSKKSRRGGKGKWWWWWWW\n"
++"WWWWWKSSSSSSRRGKSSSWWWWWWW\n"
++"WWWWWKKSSSSKRKKKSSSSSWWWWW\n"
++".WWKKKKKSSKKKKKKKYSSSSWWWW\n"
++"..KGGKKKKKKKKKKKKKYYSSSSWW\n"
++".KRGGKKRGGGRRRKKKKWWYSSSSW\n"
++".KRRRKKRGYGRRRKGGK.WWWYSS.\n"
++".KRRRKKGGYGGRRKGRK..WWWYY.\n"
++".KRRRKKRRRRRRRKRRK........\n"
++"..KKK.KRRRRRGGKRRK........\n"
++"......KGGKRRGGGKKK........\n"
++"......KRRGKGGGGK..........\n"
++".......KRRKKGGGK..........\n"
++"........KRRKGGGGK.........\n"
++".........KKKGRRRK.........\n"
++"...........KRRRRK.........\n"
++"...........KRRRRRK........\n"
++"...........KRRRRRK........\n"
++"............KRRRRK........\n"
++"............KRRRRK........\n"
++"............KRRRRK........\n"
++".............KKKK.........\n"
++"[09D/7] x=-10 y=-12\n"
++"........KKKKK............\n"
++"......KKRRRRRK...........\n"
++".KKK.KRRGRRRRRK....KKK...\n"
++"KRRRKKRGGRRRRRRK..KRRRK..\n"
++"KRRRKGRGGRGGGGRK.KRRRRK..\n"
++".KRRKKGGGGKKKKRKKRRRGK...\n"
++".KGRKKWKKKWKKRRGKRRGK....\n"
++"..KGKKWKKKWKRRGGKRGK.....\n"
++"...KKKKSSKKSRRGGKGK......\n"
++".....KSSSSSSRRGKSSS......\n"
++".....KKSSSSKRKKKSSSSS....\n"
++"...KKKKKSSKKKKKKKYSSSS...\n"
++"..KGGKKKKKKKKKKKKKYYSSSS.\n"
++".KRGGKKRGGGRRRKKKK..YSSSS\n"
++".KRRRKKRGYGRRRKGGK....YSS\n"
++".KRRRKKGGYGGRRKGRK.....YY\n"
++".KRRRKKRRRRRRRKRRK.......\n"
++"..KKK.KRRRRRGGKRRK.......\n"
++"......KGGKRRGGGKKK.......\n"
++"......KRRGKGGGGK.........\n"
++".......KRRKKGGGK.........\n"
++"........KRRKGGGGK........\n"
++".........KKKGRRRK........\n"
++"...........KRRRRK........\n"
++"...........KRRRRRK.......\n"
++"...........KRRRRRK.......\n"
++"............KRRRRK.......\n"
++"............KRRRRK.......\n"
++"............KRRRRK.......\n"
++".............KKKK........\n"
++"[09E/7] x=-10 y=-11\n"
++"........WWWWW...........\n"
++"......WWWWWWWW..........\n"
++".....WWWWWWWWWW.........\n"
++".....WWWWWWWWWWW........\n"
++"....WWWWWWWWWWWW........\n"
++"....WWWWWWWWWWWWW.......\n"
++"....WWWWWWWWWWWWWWWW....\n"
++"....WWWWWWWWWWWWWWWWWW..\n"
++"..WWWWWWWWWWWWWWWWWWWWW.\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++"..WWWWWWWWWWWWWWWWWWW.WW\n"
++".WWWWWWWWWWWWWWWWWWW...W\n"
++"WWWWWWWWWWWWWWWWWWWWW...\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++".WWWWWWWWWWWWWWWWWWWW...\n"
++".WWWWWWWW..WWWWWWWWW....\n"
++".WWWWWWWW..WWWWWWWWW....\n"
++"WWWWWWWWW..WWWWWWWWWW...\n"
++"WWWWWWWWW..WWWWWWWWWW...\n"
++"[034+shield] x=-16 y=-11\n"
++"..............KKKKK............\n"
++"..K.KKK.....KKRRRRRK.....KKK...\n"
++".KRKRRRKK..KRRGRRRRRK..KKRRRK..\n"
++"KGRRKRRRRK.KRGGRRRRRRKKRRRRRK..\n"
++"KGGRKRRRRRKGRGGRGGGGRKRRRRRRK..\n"
++"KGGRKRRRRRKKGGGGKKKKRKKRRRRK...\n"
++"KGGRKKKRRGKKWKKKWKKRRGKGRKK....\n"
++"KGGRK..KKGKKWKKKWKRRGGKGKKK....\n"
++"KGGRK....KGKKSSKKSRRGGKKRRRK...\n"
++"KGGRK....KKKSSSSSSRRGKGKGGK....\n"
++"KGGRK.....KKKSSSSKRKKSSSS......\n"
++"KGGRK......KKKSSKKKKRSSSSSS.SSS\n"
++"KGGRK......KKKKKKKKK..YYSSSSSSY\n"
++"KGGRK......KRGGGRRRK....YYYYY..\n"
++"KGRRK......KRGYGRRRK...........\n"
++".KRK....KKKKKGGGGGRK...........\n"
++"..K....KRGGGGRRRRRRK...........\n"
++".......KRRGGGGRRRRGK...........\n"
++"......KRRRRKKKKRGGGK...........\n"
++"......KRRRRK..KGGGGK...........\n"
++".....KRRRRK...KGGGGK...........\n"
++".....KRRRRRK..KKGGRK...........\n"
++"......KKKKK....KRRRK...........\n"
++"...............KRRRK...........\n"
++"...............KRRRRK..........\n"
++"...............KRRRRK..........\n"
++"...............KRRRRK..........\n"
++"...............KRRRRK..........\n"
++"...............KRRRK...........\n"
++"................KKK............\n";
++static const char mm6_suit_power[]=
++"[04A] x=-11 y=-11\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSS..\n"
++"..KKKKKSSKKSRRGGKRKYSSS.\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKSS\n"
++".KRRRKKKSSKKKKRRRRRRRKYS\n"
++"..KKKKKKKKKKKKGRRRRGK.YS\n"
++".KKKKKGGGGGGGGKGGGGK...Y\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKKGGK..KGGGKKKKK....\n"
++".KRRRRRRK..KRRRRRRRK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[04B] x=-11 y=-11\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKKKKKKKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSS..\n"
++"..KKKKKSSKKSRRGGKRKYSSS.\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKSS\n"
++".KRRRKKKSSKKKKRRRRRRRKYS\n"
++"..KKKKKKKKKKKKGRRRRGK.YS\n"
++".KKKKKGGGGGGGGKGGGGK...Y\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKKGGK..KGGGKKKKK....\n"
++".KRRRRRRK..KRRRRRRRK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[04C] x=-11 y=-11\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSS..\n"
++"..KKKKKSSKKSRRGGKRKYSSS.\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKSS\n"
++".KRRRKKKSSKKKKRRRRRRRKYS\n"
++"..KKKKKKKKKKKKGRRRRGK.YS\n"
++".KKKKKGGGGGGGGKGGGGK...Y\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKKKGGK..KGGKKKKK....\n"
++"...KRRRRRRK.KRRRRRRRK...\n"
++"..KRRRRRRRK.KRRRRRRRRK..\n"
++"..KKKKKKKKK.KKKKKKKKKK..\n"
++"[04D] x=-14 y=-8\n"
++".........KKKKK................\n"
++".......KKRRRRRK...............\n"
++"......KRRGRRRRRK..............\n"
++"......KRGGRRRRRRK.......SS....\n"
++".....KGRGGRGGGGRKSSSSSSSSSSS..\n"
++".....KKGGGGKKKKRKKSSSSSSY.YSS.\n"
++".....KKWKKKWKKRRGKYYYYYRK...YY\n"
++".KKK.KKWKKKWKRRGGKKRRRRRRK....\n"
++"KRRRKKKKSSKKSRRGGKKRRRRRWRK...\n"
++"KRWRRKKSSSSSSRRGKRGKRRRRWRK...\n"
++"KRWRRKKKSSSSKRKKRGGKRRRRRRK...\n"
++"KRRRRRKKKSSKKKRRGGKKKRRRRK....\n"
++".KRRRRKKKKKKKKKKKK...KKKK.....\n"
++".KRRRRGGKGGGGGRRKKKKKK........\n"
++"..KRRRGGKGGGGGRRKKRRRRK.......\n"
++"...KKKKKKKGGGRRRKKRRRRRK......\n"
++".........KGGGYRGGGGRRRRRK.....\n"
++"........KGGGGGKKGGGRRRRRK.....\n"
++".......KRRGGGK..KGGKRRKK......\n"
++".......KRRRRRK...KKKKK........\n"
++"......KRRRRRRK................\n"
++"......KKKKKKKK................\n"
++"[04E] x=-12 y=-8\n"
++"......KKKKK...............\n"
++"....KKRRRRRK..............\n"
++"...KRRGRRRRRK.............\n"
++"...KRGGRRRRRRK............\n"
++"..KGRGGRGGGGRKSS..........\n"
++"..KKGGGGKKKKRKKSSSS..SSS..\n"
++"..KKWKKKWKKRRGKSSSSSSSSSSS\n"
++"..KKWKKKWKRRGKKKKYYYYYY.YY\n"
++"...KKSSKKSRRKRRRKRRK......\n"
++"...KSSSSSSRKRWRRRKRRK.....\n"
++"..KKKKKKSKRKRWRRRKRRK.....\n"
++".KRRRRRRKKKKRRRRGKRK......\n"
++"KRWWRRRRGGKKGRRGGKK.......\n"
++"KRWRRRRRGGKKKGGGK.........\n"
++"KRRRRRRRGGKKKKKKKKK.......\n"
++"KRRRRRRRKKRRRRKRRRRK......\n"
++".KRRRRRKGGRRRKRRRRRRK.....\n"
++"..KKKKKGGGYRRGGGRRRRRK....\n"
++"....KRRGGGK..KGGGKRRRK....\n"
++"...KRRRRRRK...KKKKKKK.....\n"
++"..KRRRRRRRK...............\n"
++"..KKKKKKKKK...............\n"
++"[04F] x=-11 y=-11\n"
++"....KKKKK...............\n"
++"..KKRRRRRK..............\n"
++".KRRGRRRRRK.............\n"
++".KRGGRRRRRRK............\n"
++"KGRGGRGGGGRK............\n"
++"KKGGGGKKKKRKKSS.........\n"
++"KKWKKKWKKRRGKSSSSSS.....\n"
++"KKWKKKWKRRGGKRYSSSSSSS..\n"
++".KKSSKKSRRGGKRWRYYSSSSSS\n"
++".KSSSSSSRRGKRRWRRK.YYYYY\n"
++".KKSSSSKRKKRRRRRK.......\n"
++".KKKSSKKKKGRRRGGK.......\n"
++"KRRKKKKKKKKGGGKK........\n"
++"KRRRKGGGKRRRRRRK........\n"
++"KRRRKGGGKRWRRRRRK.......\n"
++".KKKKGYGKRWRRRRRK.......\n"
++"....KKKKKRRRRRRRK.......\n"
++".....KRRKKRRRRRK........\n"
++".....KRGGGKKKKK.........\n"
++"......KGGGGGK...........\n"
++"......KRRRRK............\n"
++".....KRRRRRRK...........\n"
++"....KRRRRRRRK...........\n"
++"....KKKKKKKKK...........\n"
++"[050] x=-12 y=-11\n"
++"...............WWWS......\n"
++"..............WWWWWS.....\n"
++"......KKKKK..WWWWWWS.....\n"
++"....KKRRRRRK.WWWWWWWS....\n"
++"...KRRGRRRRRKWWWWWWWS....\n"
++"...KRGGRRRRRRKSWWWWWS....\n"
++"..KGRGGRGGGGRKKSSSSS.....\n"
++"..KKGGGGKKKKRKK..........\n"
++"..KKWKKKWKKRRGKSSS.......\n"
++"..KKWKKKWKRRGKKKSSSSSSS..\n"
++"...KKSSKKSRRKRRRKYYYSSSSY\n"
++"...KSSSSSSRKRWRRRK.......\n"
++"..KKKKKKSKRKRWRRRK.......\n"
++".KRRRRRRKKKKRRRRGK.......\n"
++"KRWWRRRRGGKKGRRGGK.......\n"
++"KRWRRRRRGGKGKGGGK........\n"
++"KRRRRRRRGGKGRKKKKKKK.....\n"
++".KRRRRRRKKYRRRKKKRRRK....\n"
++"..KKKKKKGGGRRRGGRRRRRK...\n"
++".....KGGGGGGKGGGGRRRRK...\n"
++".....KRRGGKK..KGGKRRRK...\n"
++"...KKRRRRRK....KKKKKKK...\n"
++"..KRRRRRRRK..............\n"
++"..KKKKKKKKK..............\n"
++"[051] x=-16 y=-11\n"
++".........KKKKK...............\n"
++".......KKRRRRRKWWWW.W........\n"
++"....WWKRRGRRRRRK.............\n"
++"..SWWWKRGGRRRRRRK.WW.........\n"
++".SWWWKGRGGRGGGGRK............\n"
++"SWWWWKKGGGGKKKKRKKSS.........\n"
++"SWWWWKKWKKKWKKRRGKSSSSSS.....\n"
++"SWWWWKKWKKKWKRRGGKRYSSSSSSS..\n"
++"SWWWWWKKSSKKSRRGGKRWRYYSSSSSS\n"
++".SWWWWKSSSSSSRRGKRRWRRK.YYYYY\n"
++"..SWWWKKSSSSKRKKRRRRRK.......\n"
++"...SSSSKKSSKKKKGRRRGGK.......\n"
++".........KKKKKKKKGGKK........\n"
++".........KGGGKKRRRRRRK.......\n"
++".........KGGGKKRWRRRRRK......\n"
++".........KGYGKKRWRRRRRK......\n"
++".........KKKKKKRRRRRRRK......\n"
++"..........KRRKKKRRRRRK.......\n"
++"..........KRGGGKKKKKK........\n"
++"...........KGGGGGK...........\n"
++"...........KRRRRK............\n"
++"..........KRRRRRRK...........\n"
++".........KRRRRRRRK...........\n"
++".........KKKKKKKKK...........\n"
++"[052] x=-23 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSS..SSS.\n"
++".............KKGGGGKKKKRKKKSSSSSSSSSS\n"
++".....SWWWWWWWKKWKKKWKKRRGKRRKYYYYY.YY\n"
++"..SWWWWWWWWWWKKWKKKWKRRGGKRRRK.......\n"
++".SWWWWWWWWWWWWKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWWWWWWWKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWWWWWW.KKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWWWWS...KKSSKKKKKKGGGK........\n"
++".SWWWWWWWS........KKKKKKKKKK.........\n"
++"..SWWWWS.........KGGGGGRRK...........\n"
++"....SS...........KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[053] x=-23 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSSS.....\n"
++".............KKGGGGKKKKRKKKYSSSSSSSS.\n"
++"...SWWWW.....KKWKKKWKKRRGKRRKYYYSSSSS\n"
++".SWWWWWWKKKKKKKWKKKWKRRGGKRRRK...YYY.\n"
++".SWWWWWWGGGGGGKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWGGGGGGKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWGGGGGGKKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWKKKKKK.KKSSKKKKKKGGGK........\n"
++".SWWWWWW..........KKKKKKKKKK.........\n"
++".SSWWWWW.........KGGGGGRRK...........\n"
++"...SSSS..........KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[054] x=-23 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSSS........\n"
++".............KGRGGRGGGGRKSSSSSSSS....\n"
++".............KKGGGGKKKKRKKKKYSSSSSSS.\n"
++".............KKWKKKWKKRRGKRRK..YYYYYY\n"
++"..KKKKKK..KKKKKWKKKWKRRGGKRRRK.......\n"
++".KRRRRRRKKGGGGKKSSKKSRRGGKRRRK.......\n"
++"KRWWRRRRGKGGGGKSSSSSSRRGKRRRGK.......\n"
++"KRWRRRRRGGKGGGKKSSSSKRKKGRRGGK.......\n"
++"KRRRRRRRGGKKKK.KKSSKKKKKKGGGK........\n"
++"KRRRKRRRGK........KKKKKKKKKK.........\n"
++".KRRKKKKK........KGGGGGRRK...........\n"
++"..KKK............KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[055] x=-8 y=-11\n"
++".........KKKK...\n"
++"........KRRRRK..\n"
++"........KRRWRRK.\n"
++"........KRRWRRK.\n"
++".....KKKKKRRRRRK\n"
++"....KRRRRRKRRRRK\n"
++"...KRRRRRRRKKGGK\n"
++"..KRRRRRRRRRKGGK\n"
++".KKRRRRRRRRRKRRK\n"
++"KRKGRRRRRRRGKRRK\n"
++"KRKGGRRRRRGGKRRK\n"
++"KRRKGGRRRGGKRRRK\n"
++"KRRKKKKKKKKKRRK.\n"
++"KRRRSSSSSSSRRRK.\n"
++"KRWRRYSSSYGRRK..\n"
++".KRRRKSSSYGRKKK.\n"
++"....KKSSSYKGGGK.\n"
++"....KGSSYKGGGGGK\n"
++"....KGGYYKGRRRRK\n"
++"....KGGGKKRRRRRK\n"
++"...KRRGK.KRRRRK.\n"
++"..KRRRRK..KRRRK.\n"
++"..KRRRRK..KKRRK.\n"
++"..KRRRRK....KK..\n"
++"..KRRRRK........\n"
++"..KRRRK.........\n"
++"..KRRRK.........\n"
++"..KRRK..........\n"
++"..KRRK..........\n"
++"...KK...........\n"
++"[056] x=-8 y=-11\n"
++"...KKKK.........\n"
++"..KRRRRK........\n"
++".KRRWRRK........\n"
++".KRRWRRK........\n"
++"KRRRRRKKKKK.....\n"
++"KRRRRKRRRRRK....\n"
++"KGGKKRRRRRRRK...\n"
++"KGGKRRRRRRRRRK..\n"
++"KRRKRRRRRRRRRKK.\n"
++"KRRKGRRRRRRRGKRK\n"
++"KRRKGGRRRRRGGKRK\n"
++"KRRRKGGRRRGGKRRK\n"
++".KRRKKKKKKKKKRRK\n"
++".KRRSSSSSSSKRRRK\n"
++"..KRRYSSSYKRRWRK\n"
++".KKKRGSSSYKRRRK.\n"
++".KGGGKSSSYKK....\n"
++"KGGGGGKSSYGK....\n"
++"KRRRRGKYYGGK....\n"
++"KRRRRRKKGGGK....\n"
++".KRRRRK.KGRRK...\n"
++".KRRRK..KRRRRK..\n"
++".KRRKK..KRRRRK..\n"
++"..KK....KRRRRK..\n"
++"........KRRRRK..\n"
++".........KRRRK..\n"
++".........KRRRK..\n"
++"..........KRRK..\n"
++"..........KRRK..\n"
++"...........KK...\n"
++"[057] x=-8 y=-7\n"
++".....KKKKK......\n"
++"..KKKRRRRRKKKK..\n"
++".KRRKRRRRRKRRRK.\n"
++"KRWRKGRRRGKRWRRK\n"
++"KRWRRKKKKKRRWRRK\n"
++"KRRRSSSSSSSRRRRK\n"
++"KRRRGYSSSYGRRRRK\n"
++"KKGGKRSSSYKGGGK.\n"
++"KRKKRRSSSYRKKKRK\n"
++"KRRKRRSSYRRGGKRK\n"
++".KKKGRRYYRGGGGKK\n"
++"..KGGGRRRGGGGRRK\n"
++"..KGGGGKKKGGRRRK\n"
++"..KGGGK..KRRRRRK\n"
++"..KGGGK..KRRRRRK\n"
++"..KRRRK..KKKKKKK\n"
++"..KRRRRK........\n"
++"..KRRRRK........\n"
++"..KRRRRK........\n"
++"..KRRRRK........\n"
++"..KRRRK.........\n"
++"...KKK..........\n"
++"[058] x=-8 y=-11\n"
++".........KKKK...\n"
++"........KRRRRK..\n"
++"......KKKKKWRRK.\n"
++"....KKRRRRRKRRK.\n"
++"...KRRGRRRRRKRRK\n"
++"...KRGGRRRRRRKRK\n"
++"..KGRGGRGGGGRKGK\n"
++"..KKGGGGKKKKRKKK\n"
++"..KKWKKKWKKRRGKK\n"
++"W.KKWKKKWKRRGGKK\n"
++"...KKSSKKSRRGGKK\n"
++"W..KSSSSSSRRGKRK\n"
++"...KKSSSSKRKKRRK\n"
++".SWWKKSSKKKSSSRK\n"
++"SWWWWWWWWWRYSSS.\n"
++"SWWWWWWWWWRRRSS.\n"
++"SWWWWWWWWWKGGYS.\n"
++".SWWWWWWWKGGGYSK\n"
++"..SWWWWWKKGRRRYK\n"
++"...SSSSGKKRRRRRK\n"
++"...KRRGK.KRRRRK.\n"
++"..KRRRRK..KRRRK.\n"
++"..KRRRRK..KKRRK.\n"
++"..KRRRRK....KK..\n"
++"..KRRRRK........\n"
++"..KRRRK.........\n"
++"..KRRRK.........\n"
++"..KRRK..........\n"
++"..KRRK..........\n"
++"...KK...........\n"
++"[059] x=-8 y=-11\n"
++".........KKKK...\n"
++"........KRRRRK..\n"
++"......KKKKKWRRK.\n"
++"....KKRRRRRKRRK.\n"
++"...KRRGRRRRRKRRK\n"
++"...KRGGRRRRRRKRK\n"
++"..KGRGGRGGGGRKGK\n"
++"..KKGGGGKKKKRKKK\n"
++"..KKWKKKWKKRRGKK\n"
++"..KKWKKKWKRRGGKK\n"
++"...KKSSKKSRRGGKK\n"
++"...SSWWWSSRRGKRK\n"
++".SWWWWWWWWSSKRRK\n"
++"SWWWWWWWWWWWWSRK\n"
++"SWWWWWWWWWWWWWWS\n"
++"SWWWWWWWWWWSSSS.\n"
++".SWWWWWWWWWWWSS.\n"
++"...SSWWWSSGGGYSK\n"
++"....KGGGKKGRRRYK\n"
++"....KGGGKKRRRRRK\n"
++"...KRRGK.KRRRRK.\n"
++"..KRRRRK..KRRRK.\n"
++"..KRRRRK..KKRRK.\n"
++"..KRRRRK....KK..\n"
++"..KRRRRK........\n"
++"..KRRRK.........\n"
++"..KRRRK.........\n"
++"..KRRK..........\n"
++"..KRRK..........\n"
++"...KK...........\n"
++"[05A] x=-16 y=-11\n"
++".................KKKK...\n"
++"................KRRRRK..\n"
++"..............KKKKKWRRK.\n"
++"............KKRRRRRKRRK.\n"
++"...........KRRGRRRRRKRRK\n"
++"...........KRGGRRRRRRKRK\n"
++"..........KGRGGRGGGGRKGK\n"
++"..........KKGGGGKKKKRKKK\n"
++"..........KKWKKKWKKRRGKK\n"
++"...SSWWWW.KKWKKKWKRRGGKK\n"
++".SWWWWWWWWWKKSSKKSRRGGKK\n"
++"SWWWWWWWWWWKSSSSSSRRGKRK\n"
++"SWWWWWWWWWWKKSSSSKRKKRRK\n"
++"SWWWWWWWWWWWKKSSKKKSSSRK\n"
++"SWWWWWWWWWWWWWWSRRRYSSS.\n"
++".SWWWWWWWWSSKGGGGRRRYSS.\n"
++"...SSSSS....KKRRRRKGSSY.\n"
++"............KGGRRKGGSYGK\n"
++"............KGGGKKGRYRRK\n"
++"............KGGGKKRRRRRK\n"
++"...........KRRGK.KRRRRK.\n"
++"..........KRRRRK..KRRRK.\n"
++"..........KRRRRK..KKRRK.\n"
++"..........KRRRRK....KK..\n"
++"..........KRRRRK........\n"
++"..........KRRRK.........\n"
++"..........KRRRK.........\n"
++"..........KRRK..........\n"
++"..........KRRK..........\n"
++"...........KK...........\n"
++"[05B] x=-16 y=-11\n"
++".................KKKK...\n"
++"................KRRRRK..\n"
++"..............KKKKKWRRK.\n"
++"............KKRRRRRKRRK.\n"
++"...........KRRGRRRRRKRRK\n"
++"...........KRGGRRRRRRKRK\n"
++"..........KGRGGRGGGGRKGK\n"
++"..........KKGGGGKKKKRKKK\n"
++"...SWWWW..KKWKKKWKKRRGKK\n"
++".SWWWWWW..KKWKKKWKRRGGKK\n"
++".SWWWWWW...KKSSKKSRRGGKK\n"
++"SWWWWWWWKKKKSSSSSSRRGKRK\n"
++"SWWWWWWWGGGGKKKKSKRKKRRK\n"
++"SWWWWWWWGGGKRWRRKKKSSSRK\n"
++".SWWWWWWGGGKRRRGKRRYSSS.\n"
++".SSWWWWWKKKKRRGGKRRRYSS.\n"
++"...SSSS.....KKKKRRKGSSY.\n"
++"............KGGRRKGGSYGK\n"
++"............KGGGKKGRYRRK\n"
++"............KGGGKKRRRRRK\n"
++"...........KRRGK.KRRRRK.\n"
++"..........KRRRRK..KRRRK.\n"
++"..........KRRRRK..KKRRK.\n"
++"..........KRRRRK....KK..\n"
++"..........KRRRRK........\n"
++"..........KRRRK.........\n"
++"..........KRRRK.........\n"
++"..........KRRK..........\n"
++"..........KRRK..........\n"
++"...........KK...........\n"
++"[05C] x=-16 y=-11\n"
++".................KKKK...\n"
++"................KRRRRK..\n"
++"..............KKKKKWRRK.\n"
++"............KKRRRRRKRRK.\n"
++"...........KRRGRRRRRKRRK\n"
++"...........KRGGRRRRRRKRK\n"
++"..........KGRGGRGGGGRKGK\n"
++"..........KKGGGGKKKKRKKK\n"
++"..........KKWKKKWKKRRGKK\n"
++"..KKKKKK..KKWKKKWKRRGGKK\n"
++".KRRRRRRKKKKKSSKKSRRGGKK\n"
++"KRWWRRRRGKKKSSSSSSRRGKRK\n"
++"KRWRRRRRGGKKKKKKSKRKKRRK\n"
++"KRRRRRRRGGKKRWRRKKKSSSRK\n"
++"KRRRKRRRGK.KRRRGKRRYSSS.\n"
++".KRRKKKKK..KRRGGKRRRYSS.\n"
++"..KKK.......KKKKRRKGSSY.\n"
++"............KGGRRKGGSYGK\n"
++"............KGGGKKGRYRRK\n"
++"............KGGGKKRRRRRK\n"
++"...........KRRGK.KRRRRK.\n"
++"..........KRRRRK..KRRRK.\n"
++"..........KRRRRK..KKRRK.\n"
++"..........KRRRRK....KK..\n"
++"..........KRRRRK........\n"
++"..........KRRRK.........\n"
++"..........KRRRK.........\n"
++"..........KRRK..........\n"
++"..........KRRK..........\n"
++"...........KK...........\n"
++"[05D] x=-11 y=-10\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSSS.\n"
++"..KKKKKSSKKSRRGGKRKYSSSS\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKYS\n"
++".KRRRKKKSSKKKKRRRRRRRK.Y\n"
++"..KKKKKKKKKKKKGRRRRGK...\n"
++".KKKKKGGGGGGGGKGGGGK....\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKRRRK..KRRRKKKKK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[05E] x=-14 y=-11\n"
++"............KKKKK............\n"
++"..........KKRRRRRK...........\n"
++".........KRRGRRRRRK..........\n"
++".........KRGGRRRRRRK.........\n"
++"........KGRGGRGGGGRK.........\n"
++"........KKGGGGKKKKRKK........\n"
++"........KKWKKKWKKRRGK....SS..\n"
++"........KKWKKKWKRRGGKSSSSSSSS\n"
++".........KKSSKKSRRGGKSSSSSYY.\n"
++".....KKK.KSSSSSSRRGKKSYYY....\n"
++"..KKKRRRKKKSSSSKRKKKKRRKKK...\n"
++".KRRRRKRRKKKSSKKKKKKRRKRRRRK.\n"
++"KRWRRRRKRRKKKKKKKKKRRKRRWRRK.\n"
++"KRWRRRRGKKGGGGGGGGKKKGRRWRRK.\n"
++"KRRRRRRGKKKGGGYGGGK.KGRRRRRK.\n"
++".KRRRRKKKKKKRRRRRKK..KKRRRK..\n"
++"..KKKK..KKGGRRRRRRK....KKK...\n"
++".......KRGGGGRRRGGK..........\n"
++"......KRRRGGKKGGGGGK.........\n"
++"......KRRRRK..KGGGGK.........\n"
++".....KRRRRK...KKGGRK.........\n"
++"....KRRRRRK....KRRRK.........\n"
++"....KKKKKK....KRRRRK.........\n"
++".............KRRRRK..........\n"
++".............KRRRRK..........\n"
++".............KRRRRRK.........\n"
++"..............KKRRRK.........\n"
++"................KKK..........\n"
++"[05F] x=-11 y=-11\n"
++".........KKKKK............\n"
++".KKKKK.KKRRRRRK...KKKK....\n"
++"KRRRRRKRRGRRRRRK.KRRRRK...\n"
++"KRWRRRKRGGRRRRRRKRRRWRRK..\n"
++"KRWRRKGRGGRGGGGRKRRRWRRK..\n"
++"KRRRRKKGGGGKKKKRKKRRRRRK..\n"
++"KRRRRKKWKKKWKKRRGKRRRRK...\n"
++".KRRGKKWKKKWKRRGGKGRRK....\n"
++"..KGGKKKSSKKSRRGGKSSK.....\n"
++"..KKRRKSSSSSSRRGKSSSSS.SSS\n"
++"...KRRKKSSSSKRKKRYYSSSSSSY\n"
++"....KRRKKSSKKKKKRRRYYYYY..\n"
++".....KRRKKKKKKKRRRK.......\n"
++".....KKKKGGGGRKKKK........\n"
++"......KGGYGGRRK...........\n"
++"...KKKKKKKRRRRK...........\n"
++"..KRGGGGRRRRRRK...........\n"
++"..KRRGGGGRRRRGK...........\n"
++".KRRRRKKKKRGGGK...........\n"
++".KRRRRK..KGGGGK...........\n"
++"KRRRRK...KGGGGK...........\n"
++"KRRRRRK..KKGGRK...........\n"
++".KKKKK....KRRRK...........\n"
++"..........KRRRK...........\n"
++"..........KRRRRK..........\n"
++"..........KRRRRK..........\n"
++"..........KRRRRK..........\n"
++"..........KRRRRK..........\n"
++"..........KRRRK...........\n"
++"...........KKK............\n"
++"[060] x=-11 y=-12\n"
++".................WWWS......\n"
++"................WWWWWS.....\n"
++"........KKKKK..WWWWWWS.....\n"
++"......KKRRRRRK.WWWWWWWS....\n"
++".....KRRGRRRRRKWWWWWWWS....\n"
++".....KRGGRRRRRRKSWWWWWS....\n"
++"....KGRGGRGGGGRKKSSSSS.....\n"
++"....KKGGGGKKKKRKK..........\n"
++"....KKWKKKWKKRRGKSSS.......\n"
++"....KKWKKKWKRRGKKKSSSSSSS..\n"
++".....KKSSKKSRRKRRRKYYYSSSSY\n"
++".....KSSSSSSRKRWRRRK.......\n"
++"....KKKKKKSKRKRWRRRK.......\n"
++"...KRRRRRRKKKKRRRRGK.......\n"
++"..KRWWRRRRGGKKGRRGGK.......\n"
++"..KRWRRRRRGGKRKGGGK........\n"
++"..KRRRRRRRGGKRKKKK.........\n"
++"..KKRRRRRRKKRRK............\n"
++"..KRKKKKKKRRRGK............\n"
++".KRRRRKKKKRGGGK............\n"
++".KRRRRK..KGGGGK............\n"
++"KRRRRK...KGGGGK............\n"
++"KRRRRRK..KKGGRK............\n"
++".KKKKK....KRRRK............\n"
++"..........KRRRK............\n"
++"..........KRRRRK...........\n"
++"..........KRRRRK...........\n"
++"..........KRRRRK...........\n"
++"..........KRRRRK...........\n"
++"..........KRRRK............\n"
++"...........KKK.............\n"
++"[061] x=-12 y=-10\n"
++".........KKKKK...............\n"
++".......KKRRRRRKWWWW.W........\n"
++"....WWKRRGRRRRRK.............\n"
++"..SWWWKRGGRRRRRRK.WW.........\n"
++".SWWWKGRGGRGGGGRK............\n"
++"SWWWWKKGGGGKKKKRKKSS.........\n"
++"SWWWWKKWKKKWKKRRGKSSSSSS.....\n"
++"SWWWWKKWKKKWKRRGGKRYSSSSSSS..\n"
++"SWWWWWKKSSKKSRRGGKWRKYYSSSSSS\n"
++".SWWWWKSSSSSSRRGKRWRRK..YYYYY\n"
++"..SWWWKKSSSSKRKKRRRRK........\n"
++"...SSSSKKSSKKKGRRRGGK........\n"
++"........KGGGGGKKGGKK.........\n"
++"........KGGYGKRRRRRRK........\n"
++".....KKKKKKKRKRWRRRRRK.......\n"
++"....KRGGGGRRRKRWRRRRRK.......\n"
++"....KRRGGGGRRKRRRRRRRK.......\n"
++"...KRRRRKKKKRGKRRRRRK........\n"
++"...KRRRRK..KGGGKKKKK.........\n"
++"..KRRRRK...KGGGGK............\n"
++"..KRRRRRK..KKGGRK............\n"
++"...KKKKK....KRRRK............\n"
++"............KRRRK............\n"
++"............KRRRRK...........\n"
++"............KRRRRK...........\n"
++"............KRRRRK...........\n"
++"............KRRRRK...........\n"
++"............KRRRK............\n"
++".............KKK.............\n"
++"[062] x=-20 y=-10\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSS..SSS.\n"
++".............KKGGGGKKKKRKKKSSSSSSSSSS\n"
++".....SWWWWWWWKKWKKKWKKRRGKRRKYYYYY.YY\n"
++"..SWWWWWWWWWWKKWKKKWKRRGGKRRRK.......\n"
++".SWWWWWWWWWWWWKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWWWWWWWKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWWWWWW.KKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWWWWS...KKSSKKKGRKGGGK........\n"
++".SWWWWWWWS......KGGYGGRRKKKK.........\n"
++"..SWWWWS.....KKKKKKKRRRRK............\n"
++"....SS......KRGGGGRRRRRRK............\n"
++"............KRRGGGGRRRRGK............\n"
++"...........KRRRRKKKKRGGGK............\n"
++"...........KRRRRK..KGGGGK............\n"
++"..........KRRRRK...KGGGGK............\n"
++"..........KRRRRRK..KKGGRK............\n"
++"...........KKKKK....KRRRK............\n"
++"....................KRRRK............\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRK............\n"
++".....................KKK.............\n"
++"[063] x=-20 y=-10\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSSS.....\n"
++".............KKGGGGKKKKRKKKYSSSSSSSS.\n"
++"...SWWWW.....KKWKKKWKKRRGKRRKYYYSSSSS\n"
++".SWWWWWWKKKKKKKWKKKWKRRGGKRRRK...YYY.\n"
++".SWWWWWWGGGGGGKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWGGGGGGKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWGGGGGGKKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWKKKKKK.KKSSKKKGRKGGGK........\n"
++".SWWWWWW........KGGYGGRRKKKK.........\n"
++".SSWWWWW.....KKKKKKKRRRRK............\n"
++"...SSSS.....KRGGGGRRRRRRK............\n"
++"............KRRGGGGRRRRGK............\n"
++"...........KRRRRKKKKRGGGK............\n"
++"...........KRRRRK..KGGGGK............\n"
++"..........KRRRRK...KGGGGK............\n"
++"..........KRRRRRK..KKGGRK............\n"
++"...........KKKKK....KRRRK............\n"
++"....................KRRRK............\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRK............\n"
++".....................KKK.............\n"
++"[064] x=-20 y=-10\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSSS........\n"
++".............KGRGGRGGGGRKSSSSSSSS....\n"
++".............KKGGGGKKKKRKKKKYSSSSSSS.\n"
++".............KKWKKKWKKRRGKRRK..YYYYYY\n"
++"..KKKKKK..KKKKKWKKKWKRRGGKRRRK.......\n"
++".KRRRRRRKKGGGGKKSSKKSRRGGKRRRK.......\n"
++"KRWWRRRRGKGGGGKSSSSSSRRGKRRRGK.......\n"
++"KRWRRRRRGGKGGGKKSSSSKRKKGRRGGK.......\n"
++"KRRRRRRRGGKKKK.KKSSKKKGRKGGGK........\n"
++"KRRRKRRRGK......KGGYGGRRKKKK.........\n"
++".KRRKKKKK....KKKKKKKRRRRK............\n"
++"..KKK.......KRGGGGRRRRRRK............\n"
++"............KRRGGGGRRRRGK............\n"
++"...........KRRRRKKKKRGGGK............\n"
++"...........KRRRRK..KGGGGK............\n"
++"..........KRRRRK...KGGGGK............\n"
++"..........KRRRRRK..KKGGRK............\n"
++"...........KKKKK....KRRRK............\n"
++"....................KRRRK............\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRRK...........\n"
++"....................KRRRK............\n"
++".....................KKK.............\n"
++"[06A/5] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK......\n"
++"....KKGGGGKKKKRKK.....\n"
++"....KKWKKKWKKRRGK.....\n"
++"....KKWKKKWKRRGGK.....\n"
++".....KKSSKKSRRGGK.....\n"
++".....KSSSSSSRRGK......\n"
++".....KKSSSSKRKKKSS....\n"
++"....KKKKSSKKKKKKSSSS..\n"
++"...KGGKKKKKKKKKGYSSSS.\n"
++"..KGGGKGGGGGGGKGGGYSSS\n"
++".KRRGKKGGGGGGGKKGRRKSS\n"
++".KRRRK.KGGGGGK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRK.Y\n"
++"..KKKKKGGGGGGGKKKKK...\n"
++".....KGGGKKKGGGK......\n"
++"....KRRGK...KGRRK.....\n"
++"..KKRRRRK...KRRRRKK...\n"
++"KRRRRRRRK...KRRRRRRRK.\n"
++"KKKKKKKKK...KKKKKKKKK.\n"
++"[07E/5] x=-10 y=-11\n"
++"........WWWWW...........\n"
++"......WWWWWWWW..........\n"
++".....WWWWWWWWWW.........\n"
++".....WWWWWWWWWWW........\n"
++"....WWWWWWWWWWWW........\n"
++"....WWWWWWWWWWWWW.......\n"
++"....WWWWWWWWWWWWWWWW....\n"
++"....WWWWWWWWWWWWWWWWWW..\n"
++"..WWWWWWWWWWWWWWWWWWWWW.\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++"..WWWWWWWWWWWWWWWWWWW.WW\n"
++".WWWWWWWWWWWWWWWWWWW...W\n"
++"WWWWWWWWWWWWWWWWWWWWW...\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++".WWWWWWWWWWWWWWWWWWWW...\n"
++".WWWWWWWW..WWWWWWWWW....\n"
++".WWWWWWWW..WWWWWWWWW....\n"
++"WWWWWWWWW..WWWWWWWWWW...\n"
++"WWWWWWWWW..WWWWWWWWWW...\n"
++"[07F/5] x=-10 y=-10\n"
++"........KKKKK...........\n"
++"......KKSSSSSK..........\n"
++".....KSSGSSSSSK.........\n"
++".....KSGGSSSSSSK........\n"
++"....KGSGGSGGGGSK........\n"
++"....KKGGGGKKKKSKK.......\n"
++"....KKWKKKWKKSSGKSSS....\n"
++"....KKWKKKWKSSGGKSSSSSS.\n"
++"..KKKKKSSKKSSSGGKSKYSSSS\n"
++".KSSKKSSSSSSSSGKSWSSKYSS\n"
++".KSSSKKSSSSKSKKSSWSSSKYS\n"
++".KSSSKKKSSKKKKSSSSSSSK.Y\n"
++"..KKKKKKKKKKKKGSSSSGK...\n"
++".KKKKKGGGGGGGGKGGGGK....\n"
++"KSSSSKGGGGGGGKKKKKKKK...\n"
++"KSWSSSKGGYGGGKSWSSSSSK..\n"
++"KSWSSSKKKYKKKKSWSSSSSK..\n"
++"KSSSSSKSSSSSSKSSSSSSSK..\n"
++"KSSSSSKSGGGGSKSSSSSSSK..\n"
++".KSSSKGGGKKGGGKSSSSSK...\n"
++".KKKKSSSK..KSSSKKKKK....\n"
++"KSSSSSSSK..KSSSSSSSSK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[080/5] x=-10 y=-11\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSS..\n"
++"..KKKKKSSKKSRRGGKRKYSSS.\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKSS\n"
++".KRRRKKKSSKKKKRRRRRRRKYS\n"
++"..KKKKKKKKKKKKGRRRRGK.YS\n"
++".KKKKKGGGGGGGGKGGGGK...Y\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKKGGK..KGGGKKKKK....\n"
++".KRRRRRRK..KRRRRRRRK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[081/5] x=-12 y=-11\n"
++"...............WWWS......\n"
++"..............WWWWWS.....\n"
++"......KKKKK..WWWWWWS.....\n"
++"....KKRRRRRK.WWWWWWWS....\n"
++"...KRRGRRRRRKWWWWWWWS....\n"
++"...KRGGRRRRRRKSWWWWWS....\n"
++"..KGRGGRGGGGRKKSSSSS.....\n"
++"..KKGGGGKKKKRKK..........\n"
++"..KKWKKKWKKRRGKSSS.......\n"
++"..KKWKKKWKRRGKKKSSSSSSS..\n"
++"...KKSSKKSRRKRRRKYYYSSSSY\n"
++"...KSSSSSSRKRWRRRK.......\n"
++"..KKKKKKSKRKRWRRRK.......\n"
++".KRRRRRRKKKKRRRRGK.......\n"
++"KRWWRRRRGGKKGRRGGK.......\n"
++"KRWRRRRRGGKGKGGGK........\n"
++"KRRRRRRRGGKGRKKKKKKK.....\n"
++".KRRRRRRKKYRRRKKKRRRK....\n"
++"..KKKKKKGGGRRRGGRRRRRK...\n"
++".....KGGGGGGKGGGGRRRRK...\n"
++".....KRRGGKK..KGGKRRRK...\n"
++"...KKRRRRRK....KKKKKKK...\n"
++"..KRRRRRRRK..............\n"
++"..KKKKKKKKK..............\n"
++"[082/5] x=-19 y=-11\n"
++".........KKKKK...............\n"
++".......KKRRRRRKWWWW.W........\n"
++"....WWKRRGRRRRRK.............\n"
++"..SWWWKRGGRRRRRRK.WW.........\n"
++".SWWWKGRGGRGGGGRK............\n"
++"SWWWWKKGGGGKKKKRKKSS.........\n"
++"SWWWWKKWKKKWKKRRGKSSSSSS.....\n"
++"SWWWWKKWKKKWKRRGGKRYSSSSSSS..\n"
++"SWWWWWKKSSKKSRRGGKRWRYYSSSSSS\n"
++".SWWWWKSSSSSSRRGKRRWRRK.YYYYY\n"
++"..SWWWKKSSSSKRKKRRRRRK.......\n"
++"...SSSSKKSSKKKKGRRRGGK.......\n"
++".........KKKKKKKKGGKK........\n"
++".........KGGGKKRRRRRRK.......\n"
++".........KGGGKKRWRRRRRK......\n"
++".........KGYGKKRWRRRRRK......\n"
++".........KKKKKKRRRRRRRK......\n"
++"..........KRRKKKRRRRRK.......\n"
++"..........KRGGGKKKKKK........\n"
++"...........KGGGGGK...........\n"
++"...........KRRRRK............\n"
++"..........KRRRRRRK...........\n"
++".........KRRRRRRRK...........\n"
++".........KKKKKKKKK...........\n"
++"[083/5] x=-31 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSS..SSS.\n"
++".............KKGGGGKKKKRKKKSSSSSSSSSS\n"
++".....SWWWWWWWKKWKKKWKKRRGKRRKYYYYY.YY\n"
++"..SWWWWWWWWWWKKWKKKWKRRGGKRRRK.......\n"
++".SWWWWWWWWWWWWKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWWWWWWWKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWWWWWW.KKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWWWWS...KKSSKKKKKKGGGK........\n"
++".SWWWWWWWS........KKKKKKKKKK.........\n"
++"..SWWWWS.........KGGGGGRRK...........\n"
++"....SS...........KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[084/5] x=-31 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSSS.....\n"
++".............KKGGGGKKKKRKKKYSSSSSSSS.\n"
++"...SWWWW.....KKWKKKWKKRRGKRRKYYYSSSSS\n"
++".SWWWWWWKKKKKKKWKKKWKRRGGKRRRK...YYY.\n"
++".SWWWWWWSSSGGGKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWSSSGGGKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWSSSGGGKKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWKKKKKK.KKSSKKKKKKGGGK........\n"
++".SWWWWWW..........KKKKKKKKKK.........\n"
++".SSWWWWW.........KGGGGGRRK...........\n"
++"...SSSS..........KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[085/5] x=-31 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSSS........\n"
++".............KGRGGRGGGGRKSSSSSSSS....\n"
++".............KKGGGGKKKKRKKKKYSSSSSSS.\n"
++".............KKWKKKWKKRRGKRRK..YYYYYY\n"
++"..KKKKKK..KKKKKWKKKWKRRGGKRRRK.......\n"
++".KRRRRRRKKGGGGKKSSKKSRRGGKRRRK.......\n"
++"KRWWRRRRGKGGGGKSSSSSSRRGKRRRGK.......\n"
++"KRWRRRRRGGKGGGKKSSSSKRKKGRRGGK.......\n"
++"KRRRRRRRGGKKKK.KKSSKKKKKKGGGK........\n"
++"KRRRKRRRGK........KKKKKKKKKK.........\n"
++".KRRKKKKK........KGGGGGRRK...........\n"
++"..KKK............KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[06A/6] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK......\n"
++"....KKGGGGKKKKRKK.....\n"
++"....KKWKKKWKKRRGK.....\n"
++"....KKWKKKWKRRGGK.....\n"
++".....KKSSKKSRRGGK.....\n"
++".....KSSSSSSRRGK......\n"
++".....KKSSSSKRKKKSS....\n"
++"....KKKKSSKKKKKKSSSS..\n"
++"...KGGKKKKKKKKKGYSSSS.\n"
++"..KGGGKGGGGGGGKGGGYSSS\n"
++".KRRGKKGGGGGGGKKGRRKSS\n"
++".KRRRK.KGGGGGK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRKYS\n"
++".KRRRK.KRRRRRK.KRRRK.Y\n"
++"..KKKKKGGGGGGGKKKKK...\n"
++".....KGGGKKKGGGK......\n"
++"....KRRGK...KGRRK.....\n"
++"..KKRRRRK...KRRRRKK...\n"
++"KRRRRRRRK...KRRRRRRRK.\n"
++"KKKKKKKKK...KKKKKKKKK.\n"
++"[089/6] x=-10 y=-11\n"
++"........KKKKK.........\n"
++"......KKRRRRRK........\n"
++".....KRRGRRRRRK.......\n"
++".....KRGGRRRRRRK......\n"
++"....KGRGGRGGGGRK..KKK.\n"
++"....KKGGGGKKKKRKKKRRK.\n"
++"....KKWKKKWKKRRGKRRRK.\n"
++"....KKWKKKWKRRGGKRRGK.\n"
++".....KKSSKKSRRGGKRGK..\n"
++".....KSSSSSSRRGKGGK...\n"
++".....KKSSSSKRKKKSS....\n"
++"...KKKKKSSKKKKKKSSSS..\n"
++"..KGGKKKKKKKKKKGYSSSS.\n"
++".KRGGKRGGGRRRRKGGRYSSS\n"
++".KRRKKRRGYGRRRKKRRKKSS\n"
++".KRRRKKRRRRRRRKRRRRKYS\n"
++".KRRRKKGGYGGGKKRRRRKYS\n"
++".KRRRKKKRRRRRRKKRRRK.Y\n"
++"..KKKKKGRRRRRGGKKKK...\n"
++"....KKGGGKKKGGGK......\n"
++"...KRRGGK..KGGRRKK....\n"
++".KKRRRRRK..KRRRRRRKK..\n"
++"KRRRRRRRK..KRRRRRRRRK.\n"
++"KKKKKKKKK..KKKKKKKKKK.\n"
++"[08A/6] x=-10 y=-11\n"
++"........WWWWW.........\n"
++"......WWWWWWWW........\n"
++".....WWWWWWWWWW.......\n"
++".....WWWWWWWWWWW......\n"
++"....WWWWWWWWWWWW..WWW.\n"
++"....WWWWWWWWWWWWWWWWW.\n"
++"....WWWWWWWWWWWWWWWWW.\n"
++"....WWWWWWWWWWWWWWWWW.\n"
++".....WWWWWWWWWWWWWWW..\n"
++".....WWWWWWWWWWWWWW...\n"
++".....WWWWWWWWWWWWW....\n"
++"...WWWWWWWWWWWWWWWWW..\n"
++"..WWWWWWWWWWWWWWWWWWW.\n"
++".WWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWW.W\n"
++"..WWWWWWWWWWWWWWWWW...\n"
++"....WWWWWWWWWWWW......\n"
++"...WWWWWW..WWWWWWW....\n"
++".WWWWWWWW..WWWWWWWWW..\n"
++"WWWWWWWWW..WWWWWWWWWW.\n"
++"WWWWWWWWW..WWWWWWWWWW.\n"
++"[091/6] x=-10 y=-11\n"
++"........WWWWW...........\n"
++"......WWWWWWWW..........\n"
++".....WWWWWWWWWW.........\n"
++".....WWWWWWWWWWW........\n"
++"....WWWWWWWWWWWW........\n"
++"....WWWWWWWWWWWWW.......\n"
++"....WWWWWWWWWWWWWWWW....\n"
++"....WWWWWWWWWWWWWWWWWW..\n"
++"..WWWWWWWWWWWWWWWWWWWWW.\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++".WWWWWWWWWWWWWWWWWWWWWWW\n"
++"..WWWWWWWWWWWWWWWWWWW.WW\n"
++".WWWWWWWWWWWWWWWWWWW...W\n"
++"WWWWWWWWWWWWWWWWWWWWW...\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++"WWWWWWWWWWWWWWWWWWWWWW..\n"
++".WWWWWWWWWWWWWWWWWWWW...\n"
++".WWWWWWWW..WWWWWWWWW....\n"
++".WWWWWWWW..WWWWWWWWW....\n"
++"WWWWWWWWW..WWWWWWWWWW...\n"
++"WWWWWWWWW..WWWWWWWWWW...\n"
++"[092/6] x=-10 y=-10\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSSS.\n"
++"..KKKKKSSKKSRRGGKRKYSSSS\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKYS\n"
++".KRRRKKKSSKKKKRRRRRRRK.Y\n"
++"..KKKKKKKKKKKKGRRRRGK...\n"
++".KKKKKGGGGGGGGKGGGGK....\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKRRRK..KRRRKKKKK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[093/6] x=-10 y=-11\n"
++"........KKKKK...........\n"
++"......KKRRRRRK..........\n"
++".....KRRGRRRRRK.........\n"
++".....KRGGRRRRRRK........\n"
++"....KGRGGRGGGGRK........\n"
++"....KKGGGGKKKKRKK.......\n"
++"....KKWKKKWKKRRGKSSS....\n"
++"....KKWKKKWKRRGGKSSSSS..\n"
++"..KKKKKSSKKSRRGGKRKYSSS.\n"
++".KRRKKSSSSSSRRGKRWRRKYSS\n"
++".KRRRKKSSSSKRKKRRWRRRKSS\n"
++".KRRRKKKSSKKKKRRRRRRRKYS\n"
++"..KKKKKKKKKKKKGRRRRGK.YS\n"
++".KKKKKGGGGGGGGKGGGGK...Y\n"
++"KRRRRKGGGGGGGKKKKKKKK...\n"
++"KRWRRRKGGYGGGKRWRRRRRK..\n"
++"KRWRRRKKKYKKKKRWRRRRRK..\n"
++"KRRRRRKRRRRRRKRRRRRRRK..\n"
++"KRRRRRKRGGGGRKRRRRRRRK..\n"
++".KRRRKGGGKKGGGKRRRRRK...\n"
++".KKKKKGGK..KGGGKKKKK....\n"
++".KRRRRRRK..KRRRRRRRK....\n"
++"KRRRRRRRK..KRRRRRRRRK...\n"
++"KKKKKKKKK..KKKKKKKKKK...\n"
++"[094/6] x=-12 y=-11\n"
++"...............WWWS......\n"
++"..............WWWWWS.....\n"
++"......KKKKK..WWWWWWS.....\n"
++"....KKRRRRRK.WWWWWWWS....\n"
++"...KRRGRRRRRKWWWWWWWS....\n"
++"...KRGGRRRRRRKSWWWWWS....\n"
++"..KGRGGRGGGGRKKSSSSS.....\n"
++"..KKGGGGKKKKRKK..........\n"
++"..KKWKKKWKKRRGKSSS.......\n"
++"..KKWKKKWKRRGKKKSSSSSSS..\n"
++"...KKSSKKSRRKRRRKYYYSSSSY\n"
++"...KSSSSSSRKRWRRRK.......\n"
++"..KKKKKKSKRKRWRRRK.......\n"
++".KRRRRRRKKKKRRRRGK.......\n"
++"KRWWRRRRGGKKGRRGGK.......\n"
++"KRWRRRRRGGKGKGGGK........\n"
++"KRRRRRRRGGKGRKKKKKKK.....\n"
++".KRRRRRRKKYRRRKKKRRRK....\n"
++"..KKKKKKGGGRRRGGRRRRRK...\n"
++".....KGGGGGGKGGGGRRRRK...\n"
++".....KRRGGKK..KGGKRRRK...\n"
++"...KKRRRRRK....KKKKKKK...\n"
++"..KRRRRRRRK..............\n"
++"..KKKKKKKKK..............\n"
++"[095/6] x=-19 y=-11\n"
++".........KKKKK...............\n"
++".......KKRRRRRKWWWW.W........\n"
++"....WWKRRGRRRRRK.............\n"
++"..SWWWKRGGRRRRRRK.WW.........\n"
++".SWWWKGRGGRGGGGRK............\n"
++"SWWWWKKGGGGKKKKRKKSS.........\n"
++"SWWWWKKWKKKWKKRRGKSSSSSS.....\n"
++"SWWWWKKWKKKWKRRGGKRYSSSSSSS..\n"
++"SWWWWWKKSSKKSRRGGKRWRYYSSSSSS\n"
++".SWWWWKSSSSSSRRGKRRWRRK.YYYYY\n"
++"..SWWWKKSSSSKRKKRRRRRK.......\n"
++"...SSSSKKSSKKKKGRRRGGK.......\n"
++".........KKKKKKKKGGKK........\n"
++".........KGGGKKRRRRRRK.......\n"
++".........KGGGKKRWRRRRRK......\n"
++".........KGYGKKRWRRRRRK......\n"
++".........KKKKKKRRRRRRRK......\n"
++"..........KRRKKKRRRRRK.......\n"
++"..........KRGGGKKKKKK........\n"
++"...........KGGGGGK...........\n"
++"...........KRRRRK............\n"
++"..........KRRRRRRK...........\n"
++".........KRRRRRRRK...........\n"
++".........KKKKKKKKK...........\n"
++"[096/6] x=-30 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSS..SSS.\n"
++".............KKGGGGKKKKRKKKSSSSSSSSSS\n"
++".....SWWWWWWWKKWKKKWKKRRGKRRKYYYYY.YY\n"
++"..SWWWWWWWWWWKKWKKKWKRRGGKRRRK.......\n"
++".SWWWWWWWWWWWWKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWWWWWWWKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWWWWWW.KKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWWWWS...KKSSKKKKKKGGGK........\n"
++".SWWWWWWWS........KKKKKKKKKK.........\n"
++"..SWWWWS.........KGGGGGRRK...........\n"
++"....SS...........KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[097/6] x=-30 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSS.........\n"
++".............KGRGGRGGGGRKSSSSSSS.....\n"
++".............KKGGGGKKKKRKKKYSSSSSSSS.\n"
++"...SWWWW.....KKWKKKWKKRRGKRRKYYYSSSSS\n"
++".SWWWWWWKKKKKKKWKKKWKRRGGKRRRK...YYY.\n"
++".SWWWWWWGGGGGGKKSSKKSRRGGKRRRK.......\n"
++"SWWWWWWWGGGGGGKSSSSSSRRGKRRRGK.......\n"
++"SWWWWWWWGGGGGGKKSSSSKRKKGRRGGK.......\n"
++"SWWWWWWWKKKKKK.KKSSKKKKKKGGGK........\n"
++".SWWWWWW..........KKKKKKKKKK.........\n"
++".SSWWWWW.........KGGGGGRRK...........\n"
++"...SSSS..........KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[098/6] x=-30 y=-9\n"
++".................KKKKK...............\n"
++"...............KKRRRRRK..............\n"
++"..............KRRGRRRRRK.............\n"
++"..............KRGGRRRRRRKSSSS........\n"
++".............KGRGGRGGGGRKSSSSSSSS....\n"
++".............KKGGGGKKKKRKKKKYSSSSSSS.\n"
++".............KKWKKKWKKRRGKRRK..YYYYYY\n"
++"..KKKKKK..KKKKKWKKKWKRRGGKRRRK.......\n"
++".KRRRRRRKKGGGGKKSSKKSRRGGKRRRK.......\n"
++"KRWWRRRRGKGGGGKSSSSSSRRGKRRRGK.......\n"
++"KRWRRRRRGGKGGGKKSSSSKRKKGRRGGK.......\n"
++"KRRRRRRRGGKKKK.KKSSKKKKKKGGGK........\n"
++"KRRRKRRRGK........KKKKKKKKKK.........\n"
++".KRRKKKKK........KGGGGGRRK...........\n"
++"..KKK............KGGGGGRRKK.KKK......\n"
++"..................KGGYRRRKKKRRRK.....\n"
++".................KGGGGRRRGGRRRRRK....\n"
++"................KGGGGGGKGGGGRRRRK....\n"
++"................KRRGGKK..KGGKRRRK....\n"
++"..............KKRRRRRK....KKKKKKK....\n"
++".............KRRRRRRRK...............\n"
++".............KKKKKKKKK...............\n"
++"[05F+shield] x=-14 y=-11\n"
++"............KKKKK............\n"
++"..K.KKKKK.KKRRRRRK...KKKK....\n"
++".KRKRRRRRKRRGRRRRRK.KRRRRK...\n"
++"KGRRKWRRRKRGGRRRRRRKRRRWRRK..\n"
++"KGGRKWRRKGRGGRGGGGRKRRRWRRK..\n"
++"KGGRKRRRKKGGGGKKKKRKKRRRRRK..\n"
++"KGGRKRRRKKWKKKWKKRRGKRRRRK...\n"
++"KGGRKRRGKKWKKKWKRRGGKGRRK....\n"
++"KGGRKKGGKKKSSKKSRRGGKSSK.....\n"
++"KGGRKKKRRKSSSSSSRRGKSSSSS.SSS\n"
++"KGGRK.KRRKKSSSSKRKKRYYSSSSSSY\n"
++"KGGRK..KRRKKSSKKKKKRRRYYYYY..\n"
++"KGGRK...KRRKKKKKKKRRRK.......\n"
++"KGGRK...KKKKGGGGRKKKK........\n"
++"KGRRK....KGGYGGRRK...........\n"
++".KRK..KKKKKKKRRRRK...........\n"
++"..K..KRGGGGRRRRRRK...........\n"
++".....KRRGGGGRRRRGK...........\n"
++"....KRRRRKKKKRGGGK...........\n"
++"....KRRRRK..KGGGGK...........\n"
++"...KRRRRK...KGGGGK...........\n"
++"...KRRRRRK..KKGGRK...........\n"
++"....KKKKK....KRRRK...........\n"
++".............KRRRK...........\n"
++".............KRRRRK..........\n"
++".............KRRRRK..........\n"
++".............KRRRRK..........\n"
++".............KRRRRK..........\n"
++".............KRRRK...........\n"
++"..............KKK............\n";
 diff --git a/src/mm6_view.c b/src/mm6_view.c
-index 9ecf508..8866c13 100644
+index 9ecf508..0bd43a7 100644
 --- a/src/mm6_view.c
 +++ b/src/mm6_view.c
-@@ -78,6 +78,25 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {
+@@ -20,7 +20,7 @@ typedef struct {
+     uint8_t tiles[2][30][33],palettes[2][30][33],present[2][30][33];
+ } ViewFrame;
+ static ViewFrame s_build,s_frame;
+-static int s_enabled,s_coop,s_no_flicker,s_wide,s_adapter_drawn,s_panel_drawing,s_capture_policy=-1;
++static int s_enabled,s_coop,s_no_flicker,s_wide,s_panel_drawing,s_capture_policy=-1;
+ static uint32_t s_bg[256*240];
+ static uint8_t s_opaque[864*240],s_claimed[864*240],s_allowed[64][240];
+ static uint32_t s_panel[2][256*240];
+@@ -51,6 +51,8 @@ static int actor(uint16_t address) {
+     (void)address;if(cyc_mod_isolated())return 0;
+     CycModRegs r;cyc_mod_regs(&r);s_build.owner=r.x;
+     if(!r.x){mm6_proto_body(&s_build.body);s_build.valid=1;}
++    /* In the suit-up scene the player is another slot: treat it as slot 0. */
++    else if(mm6_proto_scene(&s_build.body,r.x)){s_build.owner=0;s_build.valid=1;}
+     return 0;
+ }
+ static int part(uint16_t address) {
+@@ -70,7 +72,7 @@ static int animation(uint16_t address) {
+ static uint32_t color(int index,const Mm6ProtoBody *b) {
+     const CycProtoAtlas *atlas=mm6_proto_atlas();uint32_t c=atlas->colors[index-1];
+     unsigned red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
+-    if(b->native_palette || b->weapon || b->charge>=0x24) {
++    if(b->native_palette || b->weapon || (b->charge>=0x24 && b->charge!=0xFF)) { /* FF: a Power punch, after the charge */
+         if(!red && !green && !blue)c=cyc_render_color_value(b->palette[1]);
+         else if(red==green && green==blue && red>32 && red<240)c=cyc_render_color_value(b->palette[2]);
+         else if(red>64 && red>green+blue)c=cyc_render_color_value(b->palette[3]);
+@@ -78,7 +80,37 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {
      if(b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)c=0xff000000u;
      return c;
  }
@@ -766,15 +3475,27 @@ index 9ecf508..8866c13 100644
 +    return parts>3;
 +}
 +static uint32_t held_fade(uint32_t c) {
-+    int step=cyc_mod_peek(0x48)>>4,out=0;if(cyc_mod_peek(0x3a0) || !step)return c;
++    int step=cyc_mod_peek(0x48)>>4,out=0;if(!step)return c;
 +    if(step>4)step=4;
 +    for(int shift=0;shift<=16;shift+=8)out|=(int)((c>>shift)&255)*(4-step)/4<<shift;
 +    return 0xff000000u|(uint32_t)out;
 +}
++static void suit_body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,const Mm6SuitPose *p) {
++    for(int y=0;y<p->height;y++)for(int x=0;x<p->width;x++) {
++        int index=p->pixels[y][x];if(!index)continue;
++        int dx=p->left+x,dy=p->top+y,px=origin+b->x+(b->right?-dx-1:dx),py=b->y+(b->flipped?1-dy:dy);
++        if(px<0 || px>=W || py<0 || py>=240 || !(cyc_render_line_mask(py)&16) ||
++            (!s_panel_drawing && px<8 && !(cyc_render_line_mask(py)&4)))continue;
++        int at=py*W+px;if(s_claimed[at])continue;s_claimed[at]=1;
++        if(!b->behind || !s_opaque[at])out[at]=held_fade(color(index,b));
++    }
++}
  static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
++    if(mm6_proto_suit(b->pose)){suit_body(out,W,origin,b,mm6_proto_suit(b->pose));return;}
      const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
      const CycProtoPose *p=&atlas->poses[b->pose];
-@@ -88,7 +107,7 @@ static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
+     for(int y=0;y<p->height;y++)for(int x=0;x<p->width;x++) {
+@@ -88,36 +120,12 @@ static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
          if(origin+px<0 || origin+px>=W || py<0 || py>=240 || !(cyc_render_line_mask(py)&16) ||
              (!s_panel_drawing && origin+px<8 && !(cyc_render_line_mask(py)&4)))continue;
          int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
@@ -783,21 +3504,113 @@ index 9ecf508..8866c13 100644
      }
  }
  void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *b){body(out,width,origin,b);}
-@@ -174,7 +193,7 @@ static int panels(uint32_t *out,int width,int height){
+-int mm6_view_adapter_head_mask(const Mm6ProtoBody *b,int x,int y) {
+-    if(b->active!=2)return 0;
+-    int dx=x-b->x,dy=b->flipped?b->y-y:y-b->y-1;
+-    if(b->right)dx=-dx-1;
+-    return dx>=-8 && dx<=8 && dy>=-13 && dy<=-1;
+-}
+-void mm6_view_draw_adapter_head(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
+-    const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->active!=2)return;
+-    const CycProtoPose *p=&atlas->poses[CYC_PROTO_IDLE0];
+-    /* The credited idle's helmet, visor and scarf share the native adapter's
+-     * body anchor. Its lower body is deliberately excluded. Wings, shoulder
+-     * armor, punches, exhaust and their animation remain native packets. */
+-    for(int y=8;y<20;y++)for(int x=0;x<p->width;x++) {
+-        int index=p->pixels[y*32+x];if(!index)continue;
+-        int dx=x-p->origin_x,dy=y+p->top_y;
+-        int px=origin+b->x+(b->right?-dx-1:dx),py=b->y+(b->flipped?-dy:dy+1);
+-        if(px<0 || px>=W || py<0 || py>=240 || !(cyc_render_line_mask(py)&16) ||
+-            (!s_panel_drawing && px<8 && !(cyc_render_line_mask(py)&4)))continue;
+-        int at=py*W+px;if(s_claimed[at])continue;s_claimed[at]=1;
+-        if(!b->behind || !s_opaque[at])out[at]=color(index,b);
+-    }
+-}
+ static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
+     const uint8_t *o=oam+slot*4;
+-    int adapter=s_frame.owners[slot]==0 && s_frame.body.active==2;
+-    if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
+     int top=o[0]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
+     for(int y=0;y<height;y++) {
+             int py=top+y;if(py>=240 || (!s_no_flicker && !s_allowed[slot][py]) || !(cyc_render_line_mask(py)&16))continue;
+@@ -128,7 +136,6 @@ static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
+         for(int x=0;x<8;x++) {
+             int px=o[3]+x,bit=(o[2]&64)?x:7-x,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
+             if(!v || origin+px>=W || (!s_panel_drawing && origin+px<8 && !(cyc_render_line_mask(py)&4)))continue;
+-            if(adapter && mm6_view_adapter_head_mask(&s_frame.body,px,py))continue;
+             int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
+             if(!(o[2]&32) || !s_opaque[at]){
+                 int palette=o[2]&3;
+@@ -171,18 +178,35 @@ static int panels(uint32_t *out,int width,int height){
+     }
+     cyc_render_set_native_origin(0);return 1;
+ }
++/* The menu's suit-up scene with Proto Man in it, as a native 256x240 picture. */
++static const uint32_t *suit_scene(void) {
++    static uint32_t picture[256*240];
++    const Mm6SuitPose *pose=mm6_proto_suit(s_frame.body.pose);
++    if(!s_frame.valid || s_frame.body.active!=1 || !s_frame.body.form || !(cyc_mod_peek(0x3b7)&2) || (pose && !pose->scene) || !cyc_render_background(picture))return NULL;
++    const uint8_t *oam=cyc_render_oam();int drawn=0;
++    memcpy(s_opaque,cyc_frame_bg_opaque(),256*240);memset(s_claimed,0,256*240);memset(s_allowed,1,sizeof s_allowed);
++    for(int slot=0;slot<64;slot++) {
++        if(s_frame.owners[slot]){sprite(picture,256,0,slot,oam);continue;}
++        if(!drawn && oam[slot*4]<239){body(picture,256,0,&s_frame.body);drawn=1;}
++    }
++    return picture;
++}
  static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
-     (void)ctx;(void)native_x0;(void)native;
-     if(mm6_menu_draw(out,W,H,native))return 1;
+-    (void)ctx;(void)native_x0;(void)native;
+-    if(mm6_menu_draw(out,W,H,native))return 1;
 -    if(cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2))return 0;
++    (void)ctx;(void)native_x0;
++    const uint32_t *scene=suit_scene();
++    if(mm6_menu_draw(out,W,H,scene?scene:native))return 1;
++    if(scene && W>=256 && H==240) {
++        int left=(W-256)/2;for(int i=0;i<W*H;i++)out[i]=0xff000000u;
++        for(int y=0;y<240;y++)memcpy(out+y*W+left,scene+y*256,256*sizeof *out);
++        cyc_render_set_native_origin(left);return 1;
++    }
 +    if((cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2)) && !scene_held())return 0;
      if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return 1;
      int replace=s_enabled && s_frame.valid && s_frame.body.active==1;
-     int adapter=s_enabled && s_frame.valid && s_frame.body.active==2;
+-    int adapter=s_enabled && s_frame.valid && s_frame.body.active==2;
+-    if((!replace && !adapter && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
++    if((!replace && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+     mm6_world_audit(s_bg);
+     int origin=(W-256)/2;
+     memset(s_opaque,0,sizeof s_opaque);memset(s_claimed,0,(size_t)W*H);
+-    s_adapter_drawn=0;
+     for(int i=0;i<W*H;i++)out[i]=0xff000000u;
+     const uint8_t *opaque=cyc_frame_bg_opaque();
+     for(int y=0;y<H;y++) {
+@@ -253,7 +277,7 @@ static int valid(const uint8_t *in,int len) {
+     for(int i=0;i<2;i++) {
+         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
+         const Mm6ProtoBody *b=&p[i].body;
+-        if(b->pose>=CYC_PROTO_POSE_COUNT || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
++        if(!mm6_proto_pose_valid(b->pose) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
+         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
+         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
+     }
+diff --git a/src/mm6_world.c b/src/mm6_world.c
+index 44cc68f..f3a3310 100644
+--- a/src/mm6_world.c
++++ b/src/mm6_world.c
+@@ -34,7 +34,7 @@ int mm6_world_bounds(int *left,int *right){
+         else if(flags==2){
+             if(start>=0 && page>=start && page<=p){*left=start*256;*right=(p+1)*256;return 1;}
+             start=-1;
+-        }else{
++        }else if(flags!=3){ /* MMMulti: 3 allows both directions: an event inside a room. */
+             start=-1;if(p==page){*left=p*256;*right=(p+1)*256;return 1;}
+         }
+     }
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..19c4398
+index 0000000..c505c24
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,157 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in a pit, then the survivor walks through the exit
@@ -813,7 +3626,7 @@ index 0000000..19c4398
 +way, and fire a charged shot when they let go. Only the start room, positions
 +and suit are set up; no checkpoint, charge or shot result is written.
 +"""
-+import argparse,json,os,pathlib,struct,subprocess,sys
++import argparse,json,os,pathlib,struct,subprocess,sys,zlib
 +from concurrent.futures import ThreadPoolExecutor
 +PORT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(PORT/'tools'))
 +import qa_route
@@ -835,9 +3648,22 @@ index 0000000..19c4398
 +        pos+=8+n
 +    raise AssertionError('missing native RAM')
 +
++def picture(path):
++    """The rows of a picture from --present-out (RGB, unfiltered)."""
++    b=path.read_bytes();pos=8;data=b''
++    while pos<len(b):
++        n,tag=struct.unpack_from('>I4s',b,pos)
++        if tag==b'IHDR':w,_,depth,kind=struct.unpack_from('>IIBB',b,pos+8)
++        elif tag==b'IDAT':data+=b[pos+8:pos+8+n]
++        pos+=n+12
++    raw=zlib.decompress(data);wide=w*3+1
++    assert (depth,kind)==(8,2) and not any(raw[::wide]),'unexpected picture format'
++    return [raw[y+1:y+wide] for y in range(0,len(raw),wide)]
++
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    p.add_argument('--only',help='respawn, doors, icy, bar, split_menu or charge')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,stage,page,lines,flags,frames,saves=()):
@@ -917,9 +3743,26 @@ index 0000000..19c4398
 +        moved=pages[1][0]==pages[1][1]==page+1
 +        ok=moved and not early and all((min(kept[s])==full and big in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(icy,s) for s in (0,1)]+[(bar,s) for s in (0,1)]
++    def split_menu(weapons):
++        # The game draws the opener's half and the port draws the other, so
++        # each half must look the same whoever opens the menu, also as it
++        # closes.
++        shots=[]
++        for opener in (0,1):
++            name=f'split-menu-{"all" if weapons else "none"}-{opener+1}';pad='2:' if opener else '';d=a.out/name;d.mkdir(parents=True,exist_ok=True)
++            own=[x for s in (0,1) for w in range(0x689,0x692) for x in ('--mm6-coop-poke',f'2900:{s}:{w:X}:1B')] if weapons else []
++            run(name,2,1,[f'3000 {pad}START',f'3004 {pad}-',f'3100 {pad}START',f'3104 {pad}-'],[*own,'--coop-view','split','--present-out',str(d/'p.png'),'--present-every','51'],3112)
++            shots.append([row for f in (3060,3111) for row in picture(d/f'p_{f:05}.png')]) # open, then fading out
++        half=len(shots[0][0])//2;same=[]
++        for side in (0,1):
++            one,two=[b''.join(row[side*half:(side+1)*half] for row in shot) for shot in shots]
++            same.append(round(sum(one[i:i+3]==two[i:i+3] for i in range(0,len(one),3))*300/len(one),2))
++        shown=len(set(zip(*[iter(b''.join(shots[0]))]*3)))
++        return f'split-menu-{"all" if weapons else "none"}',min(same)>=99 and shown>4,dict(same_percent=same,colors=shown)
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(icy,s) for s in (0,1)]+[(bar,s) for s in (0,1)]+[(split_menu,w) for w in (0,1)]
 +    jobs+=[(charge,(k,l,h,0,0)) for k in LINKS for l in (0,1) for h in ('both','leader','partner')]
 +    jobs+=[(charge,(k,l,'both',1,0)) for k in LINKS for l in (0,1)]+[(charge,('right',l,'both',0,2)) for l in (0,1)]
++    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)
@@ -927,10 +3770,10 @@ index 0000000..19c4398
 +if __name__=='__main__':main()
 diff --git a/tests/coop/shared_screen.py b/tests/coop/shared_screen.py
 new file mode 100644
-index 0000000..17ff68b
+index 0000000..ba3eaf1
 --- /dev/null
 +++ b/tests/coop/shared_screen.py
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,104 @@
 +"""Shared screen: nobody drags the other player along.
 +
 +Walk: one player stands still while the other walks off, both ways and also
@@ -938,6 +3781,8 @@ index 0000000..17ff68b
 +walker stops 208 pixels away, and the camera sits in the middle of the two.
 +Exits: one player takes a ladder or a drop with the partner far behind, so the
 +camera is not on that page yet. The original room script must still accept it.
++Event rooms: the same in rooms with an event in the middle (a graphics change),
++where the partner was dragged into walls. Both players are held in the air.
 +Survivor: when one player dies far away the camera returns to the other.
 +Only the start room, positions and enemies are set up.
 +"""
@@ -958,6 +3803,7 @@ index 0000000..17ff68b
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    p.add_argument('--only',help='walk, after_room, event_room, leave or survivor')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,stage,page,lines,flags,frames,saves=()):
@@ -1001,6 +3847,18 @@ index 0000000..17ff68b
 +        moved=next((f for f in range(2898,3105) if rows[f]['scene']==2),None);end=camera(d/'3105.cycstate')
 +        res=dict(camera_off=camera(d/'2895.cycstate')-page*256,moved=moved,pages=last['pages'],dead=last['dead'],camera=[end>>8,end&255])
 +        return name,res['camera_off']!=0 and moved is not None and res['pages'][0]==res['pages'][1] and abs(end//256-page)==1 and not any(res['dead']) and res['camera']==[res['pages'][0],0],res
++    # stage, page, column: open air in each room with an event inside it.
++    EVENTS=((2,15,140),(6,11,40),(10,13,120))
++    def event_room(job):
++        stage,page,column,walker=job;name=f'event-room-{stage}-{walker+1}';left=page*256+column;flags=[]
++        for i in range(76):
++            f,x=2886+2*i,left+min(204,4*max(0,i-10))
++            flags+=poke(f,walker,{0x486:x&255,0x46F:x>>8,0x4CB:70,0x5C8:0})
++            flags+=poke(f,walker^1,{0x4CB:70,0x5C8:0} if i>4 else {0x486:left&255,0x46F:left>>8,0x4CB:70,0x5C8:0})
++        d,rows=run(name,stage,page,['2811 HOLD 0071 03'],flags,3040,[3030])
++        xs=[where(rows[f]) for f in range(2900,3036)];idle={x[walker^1] for x in xs}
++        res=dict(idle=[min(idle)-left,max(idle)-left],apart=max(abs(x-y) for x,y in xs),pages=rows[3030]['pages'],dead=rows[3030]['dead'])
++        return name,len(idle)==1 and res['apart']==204 and not any(res['dead']),res
 +    def survivor(leader):
 +        name=f'survivor-{leader+1}'
 +        flags=body(2890,leader,384+90,148)+body(2890,leader^1,384-90,148)+poke(3000,leader^1,{0x3E5:255})
@@ -1009,10 +3867,12 @@ index 0000000..17ff68b
 +        return name,bool(res['dead'][leader^1]) and not res['dead'][leader] and res['before']>60 and res['after']==0,res
 +    jobs=[(walk,(w,g,0)) for w in (0,1) for g in ('RIGHT','LEFT')]+[(walk,(1,'LEFT',1))]
 +    jobs+=[(after_room,(l,w)) for l in (0,1) for w in (0,1)]
++    jobs+=[(event_room,(*e,w)) for e in EVENTS for w in (0,1)]
 +    jobs+=[(leave,(k,l,0)) for k in EXITS for l in (0,1)]+[(leave,('drop',1,1))]+[(survivor,l) for l in (0,1)]
++    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
-+    for name in ('walk-left-2','exit-drop-2'):
++    for name in ('walk-left-2','exit-drop-2') if not a.only else ():
 +        same=(a.out/name/'run.hash').read_bytes()==(a.out/(name+'-interp')/'run.hash').read_bytes()
 +        print('ok  ' if same else 'FAIL',name,'same in the interpreter');done.append((name+'-same',same,{}))
 +    assert all(ok for _,ok,_ in done)
@@ -1020,10 +3880,10 @@ index 0000000..17ff68b
 +if __name__=='__main__':main()
 diff --git a/tests/coop/suits.py b/tests/coop/suits.py
 new file mode 100644
-index 0000000..cf6c9ab
+index 0000000..cad548c
 --- /dev/null
 +++ b/tests/coop/suits.py
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,194 @@
 +"""Quick weapon switching with the Rush Power and Jet suits.
 +
 +Order: L and R go through the Mega Buster, the weapons, the Power suit and the
@@ -1036,16 +3896,22 @@ index 0000000..cf6c9ab
 +Sound: a switch while charging stops the charging sound at once. It starts again
 +with the new charge if the button is still held and the new weapon can charge.
 +In co-op, a partner who is still charging keeps the sound.
++Look: Proto Man is drawn complete in every suit animation and in the menu's
++suit-up scenes. The cartridge's own suit red must never show where he stands.
 +Only the start, owned equipment and positions are set up; every switch is a
 +real button press.
 +"""
-+import argparse,json,os,pathlib,struct,subprocess,sys
++import argparse,json,os,pathlib,struct,subprocess,sys,zlib
 +from concurrent.futures import ThreadPoolExecutor
 +PORT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(PORT/'tools'))
 +import qa_route
 +from options import personal
 +BOOT=[x for x in qa_route.expand(PORT/'tests/routes/proto-fixture.route')[1] if int(x.split()[0])<2800]
 +POWER,JET=2,1
++# Every animation the suits use in play: stand, step, run, climb, climb-top, fly,
++# jump, the same while attacking, land and hurt ($E111-$E143, $802A, $852E).
++JET_ANIMS=(0x1B,0x1C,0x1D,0x20,0x21,0x25,0x23,0x1F,0x1E,0x2F,0x26,0x67,0x24,0x27)
++POWER_ANIMS=(0x29,0x2A,0x2B,0x2D,0x2E,0x32,0x34,0x22,0x33,0x31,0x36)
 +FIELDS=dict(suit=0x9B,weapon=0x699,full=0x6AB,charge=0x9E,arm=0xA5,packet=0xAE,pose=0x94,seq_lo=0x53E,seq_hi=0x527)
 +
 +def chunks(path):
@@ -1054,9 +3920,24 @@ index 0000000..cf6c9ab
 +        tag,n=struct.unpack_from('<4sI',b,pos);out.setdefault(tag,b[pos+8:pos+8+n]);pos+=8+n
 +    return out
 +
++def colors(path,box):
++    """The colors inside a box of a picture from --present-out (RGB, unfiltered)."""
++    x0,y0,x1,y1=box;b=path.read_bytes();pos=8;data=b'';seen=set()
++    while pos<len(b):
++        n,tag=struct.unpack_from('>I4s',b,pos)
++        if tag==b'IHDR':w,_,depth,kind=struct.unpack_from('>IIBB',b,pos+8)
++        elif tag==b'IDAT':data+=b[pos+8:pos+8+n]
++        pos+=n+12
++    raw=zlib.decompress(data);wide=w*3+1
++    assert (depth,kind)==(8,2) and not any(raw[::wide]),'unexpected picture format'
++    for y in range(y0,y1):
++        row=raw[y*wide+1+x0*3:y*wide+1+x1*3];seen.update(zip(row[::3],row[1::3],row[2::3]))
++    return seen
++
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    p.add_argument('--only',help='order, menu, partner, move, sound or look')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,lines,frames,flags=(),saves=(),suits=3,stage=None):
@@ -1125,6 +4006,29 @@ index 0000000..cf6c9ab
 +        # D0/D1 point at the sound effect being played, 0 for none.
 +        got={f:any(chunks(d/f'{f}.cycstate')[b'HW  '][23+0xD0:23+0xD2]) for f in want}
 +        return 'sound-'+name,got==want,dict(playing=got)
++    prg=a.rom.read_bytes()[16:]
++    def look(job):
++        name,flags,lines,first,last,box,count=job
++        d=a.out/('look-'+name);d.mkdir(parents=True,exist_ok=True)
++        for old in d.glob('p_*.png'):old.unlink()
++        _,rows=run('look-'+name,lines,last+1,[*flags,'--present-out',str(d/'p.png'),'--present-every','2'])
++        native,proto,frames=[],0,0
++        for path in sorted(d.glob('p_*.png')):
++            f=int(path.stem[2:])
++            if not first<=f<=last or 0x24<=rows[f]['charge']<255:continue
++            seen=colors(path,box);frames+=1
++            proto+=(0xD8,0x28,0) in seen
++            # At 3300-3308 Rush's own armour reaches him in the suit-up scene.
++            if (0xC6,0x35,0) in seen and not ('scene' in name and 3300<=f<=3308):native.append(f)
++        return 'look-'+name,not native and proto>=count,dict(frames=frames,proto=proto,native=native[:8])
++    def gallery(suit,anims):
++        # Show each animation where he stands for 24 frames: its pointer is held.
++        lines=press(2900,'L','X1:')+(press(2910,'L','X1:') if suit==POWER else [])
++        for i,n in enumerate(anims):
++            f=2940+24*i;lo,hi=(prg[0x40000+base+n] for base in (0x600,0x700))
++            at=hi*256+lo;size=prg[(0x20+(at>=0xA000))*0x2000+(at&0x1FFF)]&127
++            lines+=[f'{f} HOLD 04F9 {size:02X}',f'{f} HOLD 053E {lo:02X}',f'{f} HOLD 0527 {hi:02X}',f'{f} POKE 0510 00',f'{f} POKE 0555 01']
++        return lines,2942,2940+24*len(anims)-1
 +    form=lambda rows,f:rows[f]['form'];kind=lambda rows,f:rows[f]['pose_kind']
 +    def slide(rows,d):
 +        during=[f for f in range(3000,3040) if kind(rows,f)==3]
@@ -1158,7 +4062,18 @@ index 0000000..cf6c9ab
 +        ('partner-charging',['2960 B','2960 2:B',*R(3080)],both,{3078:True,3086:True,3140:True})]
 +    jobs=[(order,(k,s,c)) for k in 'LR' for s in (0,1,2,3) for c in (0,1)]
 +    jobs+=[(menu,(s,c)) for s in (POWER,JET,0) for c in (0,1)]+[(partner,s) for s in (0,1)]+[(move,m) for m in moves]+[(sound,x) for x in sounds]
-+    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
++    anims={JET:JET_ANIMS,POWER:POWER_ANIMS};stand=(60,60,190,150)
++    for suit,label in ((JET,'jet'),(POWER,'power')):
++        for mode in ('protoman','megaman'):
++            lines,first,last=gallery(suit,anims[suit]);jobs.append((look,(f'{label}-{mode}',['--protoman','on','--proto-mode',mode,'--no-flicker','on' if mode=='protoman' else 'off'],lines,first,last,stand,len(anims[suit])*10)))
++    pick=lambda key,pad='':[f'3000 {pad}START',f'3004 {pad}-',f'3100 {pad}{key}',f'3102 {pad}-',f'3130 {pad}A',f'3134 {pad}-']
++    for name,flags,lines in (('scene-power',['--protoman','on'],pick('LEFT')),('scene-jet',['--protoman','on'],pick('RIGHT')),
++        ('swap-power',['--protoman','on'],press(2900,'L','X1:')+pick('RIGHT')),('swap-jet',['--protoman','on'],press(2900,'L','X1:')+press(2910,'L','X1:')+pick('LEFT')),
++        ('scene-player-2',['--coop','on'],pick('LEFT','2:'))):
++        # Rush keeps the cartridge's red: look only at the player's side, and before Rush lands on him in a swap.
++        jobs.append((look,(name,flags,lines,3220 if 'scene' in name else 3340,3560,(128,80,240,160) if 'scene' in name else (90,80,240,160),90)))
++    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
++    with ThreadPoolExecutor(10) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)
 +    (a.out/'summary.json').write_text(json.dumps(dict(result='pass',cases={n:r for n,_,r in done}),indent=2)+'\n')

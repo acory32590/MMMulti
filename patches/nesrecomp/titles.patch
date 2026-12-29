@@ -118,6 +118,21 @@ index c5dcb56..fabcea2 100644
      cyc_path_report_print(stdout, "exit");
      cyc_diagnostics_exit(result);
      return result;
+diff --git a/runner/cyc/cyc_mod.h b/runner/cyc/cyc_mod.h
+index 4f90cfa..5026449 100644
+--- a/runner/cyc/cyc_mod.h
++++ b/runner/cyc/cyc_mod.h
+@@ -29,7 +29,9 @@
+  * PPU dot, APU or mapper clock, DMA, interrupt or disk activity, so a routine
+  * that computes from memory (a level decoder, an object's movement) runs as it
+  * would in the game, while one that waits for the hardware runs out of its
+- * cycle budget and fails. cyc_mod_isolate_end() then restores everything the
++ * cycle budget and fails. $2006/$2007 writes take effect at once (MMMulti), so
++ * a routine that builds a screen can be read back from picture memory inside
++ * the scope. cyc_mod_isolate_end() then restores everything the
+  * calls and pokes changed - CPU, RAM, PRG/work RAM, CHR RAM, PPU, APU, mapper
+  * and FDS drive state, compiled-view validity - bit for bit, so the game's
+  * time line is exactly as if nothing ran. Hook sites do not fire and device
 diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
 index 002ebb7..508b55e 100644
 --- a/runner/cyc/cyc_sdl.c
@@ -549,6 +564,27 @@ index de18335..a55f51f 100644
  int cyc_widescreen_mode(const char *aspect)
  {
      if (aspect && !strcmp(aspect, "16-9")) return NES_VIDEO_16_9;
+diff --git a/runner/cyc/hw_ppu_native.inc b/runner/cyc/hw_ppu_native.inc
+index b871df8..9a1e4b9 100644
+--- a/runner/cyc/hw_ppu_native.inc
++++ b/runner/cyc/hw_ppu_native.inc
+@@ -1195,8 +1195,14 @@ void ppu_write(uint16_t addr, uint8_t value)
+             ppu.t = (uint16_t)((ppu.t & 0x7f00) | value);
+             if (content_write_hook && !hw_isolated)
+                 content_write_hook(6, ppu.t & 0x3fff, value, ppu.inc32 ? 32 : 1);
+-            ppu.nat.land_at[PN_LAND_ADDR] = now + (!hw_pal() && hw.align == 2 ? 5 : 4) - 1;
+-            ppu.nat.land_value[PN_LAND_ADDR] = ppu.t;
++            if (hw_isolated) {
++                /* MMMulti: no dots run in a mod's isolated call, so the
++                 * address would never land. Take it at once. */
++                ppu.v = ppu.t;
++            } else {
++                ppu.nat.land_at[PN_LAND_ADDR] = now + (!hw_pal() && hw.align == 2 ? 5 : 4) - 1;
++                ppu.nat.land_value[PN_LAND_ADDR] = ppu.t;
++            }
+         }
+         ppu.addr_latch = !ppu.addr_latch;
+         break;
 diff --git a/runner/cyc/project.cmake b/runner/cyc/project.cmake
 index 750dea4..d31cf70 100644
 --- a/runner/cyc/project.cmake

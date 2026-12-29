@@ -104,11 +104,13 @@ python tools/port_checks.py run --game mm4 --exe build/mmmulti/MMMulti.exe --out
 python tools/port_checks.py compare <earlier run> build/port-checks/mm4
 python tools/coop_pictures.py --exe build/mmmulti/MMMulti.exe --out build/coop-pictures
 python tools/one_process_check.py --exe build/mmmulti/MMMulti.exe --out build/one-process
+python tools/shared_view_check.py --exe build/mmmulti/MMMulti.exe --out build/shared-view
 ```
 
 The first runs a game's own automated checks, the second compares two runs
 frame by frame, the third checks what co-op's shared view shows in every game
-but Mega Man 3 (whose own checks cover it), and the fourth plays all six games
-in a row in one process.
+but Mega Man 3 (whose own checks cover it), the fourth plays all six games in
+a row in one process, and the fifth checks that co-op always uses the shared
+screen, even if an earlier build saved another view.
 Ten of MM1's 63 checks don't pass or don't run; `plans/PLANS.md` lists
 them ("MM1 test failures from plan 2").

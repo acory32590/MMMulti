@@ -21,21 +21,40 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm6_coop.c`, `mm6_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm6_coop.c`, `mm6_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
 
+**Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
+view" setting is gone from the Mods page and the in-game menu, and a split or
+single-player view saved earlier is ignored. The code for those views stays in
+place, and the `--coop-view` switch still reaches it for tests. Where:
+`mm6_host.c`, `mm6_net.c` and the co-op `manifest.toml`. Checked by
+`tools/shared_view_check.py`.
+
 ## Co-op fixes
 
 | Fix | Where | Cause |
 |-----|-------|-------|
 | **Each player keeps their own charge through a room change.** Before, the partner always lost theirs, and so did a player waiting at an exit with "Wait for both players" on. | `keep_charge`, used by `follow_room` and `room_check` in `mm6_coop.c` | Both places cleared the charge counter (`$9E`) and the Power suit's arm frame (`$A5`). They are now kept, unless `$9E` is above the suit's full charge (`$6AB`): that marks a Power punch in progress, which ends with the room change as before. |
 | **Neither player pulls the other along.** In the shared view the camera sits midway between the players, and a player 208 pixels from the partner stops until they follow, as in MM1, MM2, MM4 and MM5. Before, the camera followed only the player who led the last room change, and the screen edge pushed the other one. | `shared_camera` in `mm6_coop.c`, a new hook at `$8C09` (also listed in `game.toml`) | The original camera follows one player. The room script that runs ladder and drop exits only starts once the camera is on its page, so `leaving` and `pan_frame` scroll there first; the game pauses briefly for a drop. `hide_outside` hides a player beyond the edge during that scroll, whom the original would draw on the opposite side. Split and single-player views are unchanged. |
+| **The same in rooms with an event inside them:** the last part of Plant Man's stage, and one room each in Knight Man's and the third Mr. X stage. Before, the camera there still followed only the leader, and could drag the partner into a wall and defeat them. | `mm6_world_bounds` in `mm6_world.c` | A room event that allows scrolling both ways only runs code, such as loading graphics. It was read as the end of the room, so the room's edges weren't found. |
+| **Both halves of the split-view menu are drawn correctly.** Before, the half of the player who hadn't opened the menu was filled with stray tiles. | `send_queued` in `mm6_menu.c`; `hw_ppu_native.inc` in the engine (`patches/nesrecomp/README.md`) | That half is drawn by running the game's own menu code on a copy of the machine. Its picture addresses never took effect there, and the rows the game sends while it waits a frame were dropped. |
 | **The white burst flashes when Proto Man is hit,** as it does for Mega Man, solo and co-op. He held his hurt pose instead, and in the Power and Jet suits his head covered the burst. | `mm6_proto_body` in `mm6_proto.c` | The hit animations (`$B6EA`, Power `$B78B`, Jet `$B80C`) alternate the body with the burst. Proto Man was drawn over both. |
 | **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. Before, in the three stages run, they stayed out for the whole boss fight or came back only in the boss room. | `reach_checkpoint`, `room_end`, `safe_arrival` and `start_arrival` in `mm6_coop.c` | The cartridge records this checkpoint (`$684`) only in the boss room, and `safe_arrival` found no room there because boss rooms aren't in the stage's room list. The first door now counts, and the boss room is known, which also lets Select bring a player back there. A player defeated between the doors stays out at the second one. |
 | **A player can return onto ice.** In Blizzard Man's boss corridor a defeated player never came back, and Select couldn't bring one back either. | `ground_class`, used by `safe_arrival` in `mm6_coop.c` | The check for ground accepted only ordinary floor (type 1), not ice (type 5). |
 | **The boss's health bar stays when the leading player is defeated.** Before, it vanished for the rest of the fight. | `shared_boss` in `mm6_coop.c` | Eight shared bytes after the actor table (`$63B`-`$642`: boss identity, timers, bar switch) were treated as each player's own, so the new leader's old copy switched the bar off. |
 | **Proto Man stays until the end of the weapon scene,** solo and co-op. Before, its last second and a half showed Mega Man. | `scene_held` in `mm6_view.c` | The game removes the player's body and holds the last picture. With no body, the original sprites were shown. |
 | **"Quick weapon switching" includes the Rush suits (plan 6b),** solo and for each player in co-op. Before, it skipped them and stopped working while one was on. After the last weapon come the Power suit and the Jet suit, if won. | `dispatch`, `owned`, `pose_restart` in `mm6_host.c` | A switch sets what the menu's own exit (`$95CC`) sets: suit, charge time, graphics, colours and the current pose's animation. A held charge and the player's shots are cancelled, as with a weapon, and the charging sound stops at once (`charge_silence`); before, it went on until another effect played. It goes on if the co-op partner is still charging. Suit changes are refused in a slide, as in the menu, and nothing changes during a Power punch. Leaving the Jet suit in the air starts a normal fall. |
+| **Proto Man has complete sprites in the Rush Power and Jet suits (plan 6b).** Before, he was Mega Man's suit with Proto Man's head on top. This covers every move, and the menu's suit-up scenes, which showed Mega Man. The floating head in co-op was the menu's portraits staying in place while the page scrolled away. | `mm6_suit_art.h`, `suit_art`, `suit_pose`, `mm6_proto_scene` in `mm6_proto.c`; `suit_body`, `suit_scene` in `mm6_view.c`; `portrait` in `mm6_menu.c` | The art is text, one letter per pixel, and is drawn in place of the player's sprites. The frame is chosen from the one the game's own animation shows, so movement, attacks and timing are untouched. His shield shows in a jump only when it would block, so never with "Character behavior" on "Mega Man behavior". Only the white hit burst, Rush and his beam stay the cartridge's. Proto Man now fades with the picture when a menu opens or closes; before, he stayed bright. |
 
 ## Testing (2026-12-28)
 
+- **Split-view menu:** `tests/coop/options.py` (`--only split_menu`) opens the
+  menu as each player, with and without weapons. The game draws one half and
+  the port the other, so each half must look the same either way. All pixels
+  match, open and while closing; the previous build fails.
+- **Rooms with an event inside them:** six new cases in
+  `tests/coop/shared_screen.py` (`--only event_room`): in each of the three rooms
+  one player walks 204 pixels away and the other must not move. Five of the six
+  fail on the previous build. A recorded playtest in which Proto Man was dragged
+  into a wall and defeated was run again with the same input: he doesn't move.
 - **Quick switching with the suits:** `tests/coop/suits.py`, also run by
   `tools/port_checks.py`. The order with L and with R, with no suit, one or
   both, for each character; a switch leaves the same suit, weapon, charge time,
@@ -43,6 +62,14 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
   and switches in a jump, in flight, on a ladder, in a slide, with a held
   charge and during a punch. The charging sound stops on a switch and starts
   again with a new charge; those cases fail on the build before the fix.
+- **Proto Man's suit sprites:** the same file plays every suit animation, with
+  each "Character behavior" setting and "No sprite flicker" on and off, and the
+  suit-up scenes. The cartridge's suit red never shows on him; all nine cases
+  fail on the build before. `tools/suit_art.py check` compares each frame's
+  position and likeness with the cartridge's. Looked at by eye: ladders,
+  flight, punches, charging, and co-op in the shared, split and single views.
+- **Known, not changed:** in the split view, the other player's half of the
+  menu is garbled. It is in the oldest build at hand too.
 
 - **Blizzard Man hand test,** replayed: the boss bar stays after player 1 is
   defeated, and Proto Man stays until the scene fades out. `tests/coop/options.py`

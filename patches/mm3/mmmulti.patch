@@ -20,7 +20,7 @@ index 14faa9b..fa0dcf8 100644
  characters (`--coop-p1 megaman|protoman`), separate native player/Rush/projectile
  state, independent L/R equipment selection and current-build save/load. Player
 diff --git a/cycle_extras.c b/cycle_extras.c
-index 37a1b3a..6b84d8e 100644
+index 37a1b3a..f81b1b8 100644
 --- a/cycle_extras.c
 +++ b/cycle_extras.c
 @@ -27,7 +27,7 @@ static uint8_t previous_busy;
@@ -40,16 +40,62 @@ index 37a1b3a..6b84d8e 100644
          !mm3_coop_option("--coop",c.coop?"on":"off") ||
          !mm3_mods_option("--weapon-cycle",c.weapons?"on":"off")) return 0;
      if (!c.independent) view=0;else if (!view) view=local_seat==1?3:2;
-@@ -112,7 +113,7 @@ static const RecompRuntimeUiItem menu_items[] = {
+@@ -85,7 +86,6 @@ static void save_settings(void *ctx, FILE *f)
+ static int get_value(void *ctx, const RecompRuntimeUiItem *item, int *out)
+ {
+     (void)ctx;
+-    if (!strcmp(item->key, "mm3.coop_view")) { *out = mm3_coop_view_mode(); return 1; }
+     if (!strcmp(item->key, "mm3.no_flicker")) { *out = mm3_ws_no_flicker(); return 1; }
+     if (strcmp(item->key, "mm3.reduce_slowdown")) return 0;
+     *out = cyc_extra_scanlines() != 0;
+@@ -95,10 +95,6 @@ static int get_value(void *ctx, const RecompRuntimeUiItem *item, int *out)
+ static int set_value(void *ctx, const RecompRuntimeUiItem *item, int value)
+ {
+     (void)ctx;
+-    if (!strcmp(item->key, "mm3.coop_view")) {
+-        static const char *views[] = {"shared", "split", "p1", "p2"};
+-        return value >= 0 && value < 4 && mm3_coop_option("--coop-view", views[value]);
+-    }
+     if (!strcmp(item->key, "mm3.no_flicker")) return mm3_ws_set_no_flicker(value);
+     if (strcmp(item->key, "mm3.reduce_slowdown") || (value != 0 && value != 1)) return 0;
+     if (mm3_net_locked()) return 0;
+@@ -107,32 +103,19 @@ static int set_value(void *ctx, const RecompRuntimeUiItem *item, int value)
+     return 1;
+ }
+ 
+-static const char *const coop_view_choices[] = {"Shared screen", "Independent split screen", "Player one", "Player two"};
+ static const RecompRuntimeUiItem menu_items[] = {
      {.key = "mm3.no_flicker", .section = "Game", .label = "Remove sprite flicker",
       .description = "Draw enemies without the original sprite budget. Turn off for original sprite allocation.",
       .type = RECOMP_RUNTIME_UI_BOOL, .minimum = 0, .maximum = 1, .step = 1},
 -    {.key = "mm3.reduce_slowdown", .section = "Game", .label = "Reduce slowdown",
 +    {.key = "mm3.reduce_slowdown", .section = "Game", .label = "Slowdown reduction",
       .description = "Keep gameplay smooth in enemy-heavy scenes. Turn off for original NES timing.",
-      .type = RECOMP_RUNTIME_UI_BOOL, .minimum = 0, .maximum = 1, .step = 1},
-     {.key = "mm3.coop_view", .section = "Display", .label = "Two-player view",
-@@ -266,6 +267,7 @@ static void audio_mix(void *ctx, int16_t *samples, size_t count)
+-     .type = RECOMP_RUNTIME_UI_BOOL, .minimum = 0, .maximum = 1, .step = 1},
+-    {.key = "mm3.coop_view", .section = "Display", .label = "Two-player view",
+-     .description = "Choose a shared screen or either independent player view. Online matches keep their agreed shared or independent simulation.",
+-     .type = RECOMP_RUNTIME_UI_CHOICE, .minimum = 0, .maximum = 3, .step = 1,
+-     .choices = coop_view_choices, .choice_count = 4}
++     .type = RECOMP_RUNTIME_UI_BOOL, .minimum = 0, .maximum = 1, .step = 1}
+ };
+ static int menu_enabled(void *ctx, const RecompRuntimeUiItem *item)
+ {
+-    (void)ctx;
+-    if (!strcmp(item->key,"mm3.coop_view")) return mm3_coop_enabled();
++    (void)ctx;(void)item;
+     return !mm3_net_locked();
+ }
+-#ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
+-static bool netplay_menu_value_allowed(void *ctx, const RecompRuntimeUiItem *item, int value)
+-{
+-    (void)ctx;
+-    return !strcmp(item->key,"mm3.coop_view") && mm3_net_locked() && mm3_coop_independent() && value >= 1 && value <= 3;
+-}
+-#endif
+ static const RecompRuntimeUiCallbacks menu_callbacks = {.get_value = get_value, .set_value = set_value, .is_enabled = menu_enabled};
+ #endif
+ 
+@@ -266,6 +249,7 @@ static void audio_mix(void *ctx, int16_t *samples, size_t count)
      (void)ctx; mm3_charge_audio_mix(samples, count);
  }
  
@@ -57,7 +103,7 @@ index 37a1b3a..6b84d8e 100644
  const CycHostExtras *cyc_host_extras(void)
  {
      static const CycHostOption options[] = {
-@@ -282,12 +284,16 @@ const CycHostExtras *cyc_host_extras(void)
+@@ -282,19 +266,20 @@ const CycHostExtras *cyc_host_extras(void)
          {"--coop-p1", true, "megaman|protoman: complementary co-op roster"},
          {"--coop-view", true, "shared|split|p1|p2: co-op view"},
          {"--coop-wait-both", true, "on|off: both active players meet at room exits"},
@@ -74,6 +120,13 @@ index 37a1b3a..6b84d8e 100644
          .input = input, .input_profile = &mm3_input_profile,
          .audio_rate = 48000, .audio_mix = audio_mix,
  #ifdef CYC_WITH_RECOMP_UI
+         .menu_items = menu_items, .menu_item_count = sizeof menu_items / sizeof menu_items[0], .menu_callbacks = &menu_callbacks,
+-#ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
+-        .menu_netplay_value_allowed = netplay_menu_value_allowed,
+-#endif
+ #endif
+ #ifdef CYC_WITH_SDL
+         .tcp_setup = tcp_setup,
 diff --git a/mm3_charge.c b/mm3_charge.c
 index 44d563c..ab8bcaa 100644
 --- a/mm3_charge.c
@@ -114,7 +167,7 @@ index cb41f43..1e35fed 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..d53cbaf 100644
+index da3d2dc..10c77e5 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
 @@ -85,12 +85,15 @@ typedef struct {
@@ -527,7 +580,7 @@ index da3d2dc..d53cbaf 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,14 +1529,17 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,16 +1529,19 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -537,16 +590,20 @@ index da3d2dc..d53cbaf 100644
  {
      if (mm3_net_locked()) return;
 -    const char *package="mega-man-3-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off";
-+    const char *package="mega-man-3-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off",respawn[16]="true",no_ff[16]="true";
++    const char *package="mega-man-3-usa.coop";char roster[16]="megaman",wait[16]="off",respawn[16]="true",no_ff[16]="true";
      nes_mod_option_value(package,"coop","player-one",roster,sizeof roster);
-     nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
+-    nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
      nes_mod_option_value(package,"coop","wait-both",wait,sizeof wait);
 +    nes_mod_option_value(package,"coop","checkpoint-respawn",respawn,sizeof respawn);
 +    nes_mod_option_value(package,"coop","disable-fast-forward",no_ff,sizeof no_ff);
 +    s_checkpoint_respawn = !strcmp(respawn,"true");s_no_fast_forward = !strcmp(no_ff,"true");
      mm3_coop_option("--coop-p1",roster);mm3_coop_option("--coop-wait-both",wait);
-     mm3_coop_option("--coop","on");mm3_coop_option("--coop-view",view);
+-    mm3_coop_option("--coop","on");mm3_coop_option("--coop-view",view);
++    mm3_coop_option("--coop","on");
++    mm3_coop_option("--coop-view","shared"); /* MMMulti: no view setting; a saved one is ignored */
  }
+ #ifdef CYC_WITH_SDL
+ static void tcp(int id, const char *line)
 diff --git a/mm3_coop.h b/mm3_coop.h
 index f6d2992..554891d 100644
 --- a/mm3_coop.h
@@ -570,7 +627,7 @@ index f6d2992..554891d 100644
  int mm3_coop_world_slot(unsigned slot);
  int mm3_coop_helper_slot(unsigned slot);
 diff --git a/mm3_net.c b/mm3_net.c
-index 023a9ba..8e60a78 100644
+index 023a9ba..c26ad2d 100644
 --- a/mm3_net.c
 +++ b/mm3_net.c
 @@ -29,6 +29,7 @@ void mm3_net_note_option(const char *name)
@@ -581,8 +638,12 @@ index 023a9ba..8e60a78 100644
      if (!strcmp(name,"--coop-test-poke")) s_cli|=64;
  }
  #ifdef NESRECOMP_NET
-@@ -61,6 +62,7 @@ static Mm3Settings offer(void)
-             c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");
+@@ -58,9 +59,10 @@ static Mm3Settings offer(void)
+     if (cyc_session_mods_enabled()) {
+         const char *coop="mega-man-3-usa.coop",*proto="mega-man-3-usa.character.protoman",*charge="mega-man-3-usa.backport.mm4";
+         if (!(s_cli&1)) {
+-            c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");
++            c.coop=selected(coop,"coop");c.independent=0;
              c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-both","on","off");
          }
 +        if (!(s_cli&16)) c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");
@@ -876,7 +937,7 @@ index 4eec5d7..aeb9a4d 100644
  experimental = true
  
 diff --git a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-index ebb3352..ccc51bf 100644
+index ebb3352..d56380c 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 @@ -14,6 +14,7 @@ rom_crc32 = "603aaa57"
@@ -887,7 +948,32 @@ index ebb3352..ccc51bf 100644
  description = "Two simultaneous players. Assign controls in Controls. Hold Select to withdraw; release and press again on safe ground to rejoin."
  default_enabled = false
  experimental = true
-@@ -65,6 +66,20 @@ value = "on"
+@@ -23,24 +24,6 @@ feature = "coop"
+ id = "mega-man-3-usa.coop"
+ [[option]]
+ feature = "coop"
+-id = "coop-view"
+-label = "Two-player view"
+-type = "choice"
+-default = "shared"
+-[[option.choice]]
+-value = "shared"
+-label = "Shared screen"
+-[[option.choice]]
+-value = "split"
+-label = "Independent split screen"
+-[[option.choice]]
+-value = "p1"
+-label = "Independent: player one"
+-[[option.choice]]
+-value = "p2"
+-label = "Independent: player two"
+-[[option]]
+-feature = "coop"
+ id = "player-one"
+ label = "Player one character"
+ type = "choice"
+@@ -65,6 +48,20 @@ value = "on"
  label = "Both players meet at the exit"
  [[option]]
  feature = "coop"
