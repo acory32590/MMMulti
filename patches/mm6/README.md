@@ -28,9 +28,23 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Each player keeps their own charge through a room change.** Before, the partner always lost theirs, and so did a player waiting at an exit with "Wait for both players" on. | `keep_charge`, used by `follow_room` and `room_check` in `mm6_coop.c` | Both places cleared the charge counter (`$9E`) and the Power suit's arm frame (`$A5`). They are now kept, unless `$9E` is above the suit's full charge (`$6AB`): that marks a Power punch in progress, which ends with the room change as before. |
 | **Neither player pulls the other along.** In the shared view the camera sits midway between the players, and a player 208 pixels from the partner stops until they follow, as in MM1, MM2, MM4 and MM5. Before, the camera followed only the player who led the last room change, and the screen edge pushed the other one. | `shared_camera` in `mm6_coop.c`, a new hook at `$8C09` (also listed in `game.toml`) | The original camera follows one player. The room script that runs ladder and drop exits only starts once the camera is on its page, so `leaving` and `pan_frame` scroll there first; the game pauses briefly for a drop. `hide_outside` hides a player beyond the edge during that scroll, whom the original would draw on the opposite side. Split and single-player views are unchanged. |
 | **The white burst flashes when Proto Man is hit,** as it does for Mega Man, solo and co-op. He held his hurt pose instead, and in the Power and Jet suits his head covered the burst. | `mm6_proto_body` in `mm6_proto.c` | The hit animations (`$B6EA`, Power `$B78B`, Jet `$B80C`) alternate the body with the burst. Proto Man was drawn over both. |
+| **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. Before, in the three stages run, they stayed out for the whole boss fight or came back only in the boss room. | `reach_checkpoint`, `room_end`, `safe_arrival` and `start_arrival` in `mm6_coop.c` | The cartridge records this checkpoint (`$684`) only in the boss room, and `safe_arrival` found no room there because boss rooms aren't in the stage's room list. The first door now counts, and the boss room is known, which also lets Select bring a player back there. A player defeated between the doors stays out at the second one. |
+| **A player can return onto ice.** In Blizzard Man's boss corridor a defeated player never came back, and Select couldn't bring one back either. | `ground_class`, used by `safe_arrival` in `mm6_coop.c` | The check for ground accepted only ordinary floor (type 1), not ice (type 5). |
+| **The boss's health bar stays when the leading player is defeated.** Before, it vanished for the rest of the fight. | `shared_boss` in `mm6_coop.c` | Eight shared bytes after the actor table (`$63B`-`$642`: boss identity, timers, bar switch) were treated as each player's own, so the new leader's old copy switched the bar off. |
+| **Proto Man stays until the end of the weapon scene,** solo and co-op. Before, its last second and a half showed Mega Man. | `scene_held` in `mm6_view.c` | The game removes the player's body and holds the last picture. With no body, the original sprites were shown. |
 
 ## Testing (2026-12-28)
 
+- **Blizzard Man hand test,** replayed: the boss bar stays after player 1 is
+  defeated, and Proto Man stays until the scene fades out. `tests/coop/options.py`
+  checks the bar with each player leading; both fail on the previous build.
+  The weapon scene was checked by picture only.
+- **Boss doors:** `tests/coop/options.py` walks each player through both doors of
+  one stage with the partner out: option on, off, and defeated between the
+  doors. The two "on" cases fail on the previous build. A player
+  coming back onto Blizzard Man's ice has its own case, which fails without the
+  fix. A one-off script then had each player leave and come back in all 18 boss
+  corridors: they always landed on the floor and could walk.
 - **Hit burst:** `tools/coop_pictures.py` in this repository checks it in co-op,
   with each player, plain and in both suits; every case fails on the build
   before the fix. Solo was checked by picture.

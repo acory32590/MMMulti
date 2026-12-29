@@ -110,3 +110,17 @@ MM1, MM2, MM4, MM5 and MM6 in about 20 seconds; MM3 keeps its own check.
   head covered the burst; the tool now checks the suits too.
 - MM1's `coop/controls` passes after the change in goal 3.
 - Not covered: hits in the split and single-player views.
+
+**Boss doors, 2026-12-28.** Found by hand in MM6: a defeated player didn't
+return at the boss doors. The rule for every game is now MM2's: they return
+in the corridor after the first door, and the second door brings nobody back.
+
+| Game | Before | Now |
+|---|---|---|
+| MM1, MM2, MM5 | Works in the stages run; the checkpoint tables agree | No change |
+| MM3 | Missing at the first Doc Robots and in the Wily stages | Fixed |
+| MM4 | Missing in the Cossack and Wily stages, and too early in two others | Fixed |
+| MM6 | Missing, or only in the boss room | Fixed |
+
+The MM4 test also found that on the first Dr. Cossack stage's ice, a player
+standing still kept the other from walking. Fixed with it.
