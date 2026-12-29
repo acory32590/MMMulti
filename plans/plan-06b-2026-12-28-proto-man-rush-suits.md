@@ -143,6 +143,9 @@ accepted.
    blocks small shots in mid-air doesn't check for a suit, so it seems to work
    there already, unseen. Chunk 2 confirms this in the game.
    *Recommendation:* if it does block, show the shield. Otherwise leave it out.
+   *Added by the developer, 2026-12-28:* the jumping and falling frames of both
+   suits also need a version without the shield, for when the Proto Man mod's
+   "Character behavior" is set to "Mega Man behavior (reskin)".
 
 ## Affected games
 
@@ -173,6 +176,10 @@ states should stay compatible, because the pose is worked out each frame.
   with the cartridge's within 1 pixel, except where the brief says otherwise.
 - **Putting on and taking off,** frame by frame, for each player: the head is
   never away from the body.
+- **Shield, in both suits:** the jumping and falling picture shows it when Proto
+  Man plays as himself, and a small shot is blocked. With "Mega Man behavior
+  (reskin)", the picture has no shield and the shot hits. Solo, as
+  each player in co-op, and after changing the setting.
 - **Views:** solo, shared and split, "No sprite flicker" on and off, at the
   screen edges, and behind scenery.
 - **Hits:** the white burst still shows (`tools/coop_pictures.py`).
@@ -185,6 +192,11 @@ states should stay compatible, because the pose is worked out each frame.
 
 **Chunk 2, frame list and brief:** done 2026-12-28.
 
+**Chunk 3, the look:** drawn 2026-12-28 (12 frames, one round of corrections),
+waiting for the developer.
+
+From chunk 2:
+
 - `tools/suit_art.py` reads the cartridge's suit frames from the player's own
   ROM (pictures stay in `build/`), draws the text-grid art beside them, and
   checks position and likeness.
@@ -195,4 +207,6 @@ states should stay compatible, because the pose is worked out each frame.
 - Mega Man's suits are red and white, with no blue. So Proto Man's are set
   apart by grey in place of white, his helmet and visor, and the scarf.
 - His mid-air shield does block in both suits (tested in the game), so the
-  jumping and falling frames show it.
+  jumping and falling frames show it. Each suit's frame has two versions, with
+  and without the shield. The game shows the shield only when it would block:
+  never when he plays like Mega Man, attacks in the air or is hurt.

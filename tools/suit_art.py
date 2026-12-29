@@ -14,7 +14,7 @@ Text-grid art: one block per frame, one letter per pixel.
     ..KKK..
     .KRRRK.
 04A is the frame number in frames.json (a scene frame is 093/5, with its
-graphics set). x and y place the grid's top-left pixel from the player's
+graphics set; 034+shield is a second version that shows his shield). x and y place the grid's top-left pixel from the player's
 position, facing left as in the reference. "." is see-through; the letters are
 in COLORS below. A line starting with ";" is a comment.
 """
@@ -46,6 +46,9 @@ RGB = [0x626262, 0x001fb2, 0x2404c8, 0x5200b2, 0x730076, 0x800024, 0x730b00, 0x5
 
 # Proto Man's own six colours, from the port's sheet.
 COLORS = {'K': 0x000000, 'R': 0xD82800, 'G': 0xB8B8B8, 'W': 0xF8F8F8, 'S': 0xF8E0A0, 'Y': 0xF0B838}
+# Jumping and falling need two versions: with his shield, and without it for when he
+# plays like Mega Man.
+SHIELD = {'jet': '034', 'power': '05F'}
 SHEET = 'ports/MegaMan6NESRecomp/mods/preloaded/packages/mega-man-6-usa.character.protoman/1.0.0/assets/protoman.png'
 # Crops used by nesrecomp/content/megaman/cyc_protoman_atlas.c: x, y, w, h, origin x, y adjust.
 PROTO = {'idle': (60, 270, 24, 32, 12, 1), 'run-1': (193, 270, 32, 32, 16, 1), 'run-2': (226, 270, 24, 32, 12, 1), 'run-3': (251, 278, 32, 24, 16, 1),
@@ -190,7 +193,7 @@ def read_grids(path):
     frames, current = {}, None
     for n, line in enumerate(pathlib.Path(path).read_text(encoding='utf-8').splitlines(), 1):
         line = line.rstrip()
-        head = re.fullmatch(r'\[([0-9A-F]{3}(?:/\d)?)\] x=(-?\d+) y=(-?\d+)', line)
+        head = re.fullmatch(r'\[([0-9A-F]{3}(?:/\d|\+shield)?)\] x=(-?\d+) y=(-?\d+)', line)
         if head:
             if head[1] in frames:
                 raise SystemExit(f'{path}:{n}: frame {head[1]} is there twice')
@@ -233,7 +236,7 @@ def draw(args):
     picked = [k for k in sorted(ours, key=lambda k: (k[4:], k[:3])) if not args.only or k in args.only]
     cells = []
     for k in picked:
-        cells += [theirs.get(k, {}).get('pixels', {}), {xy: COLORS[c] for xy, c in ours[k].items()}]
+        cells += [theirs.get(k.removesuffix('+shield'), {}).get('pixels', {}), {xy: COLORS[c] for xy, c in ours[k].items()}]
     sheet(pathlib.Path(args.out), cells, 6, 5, (-32, -28, 24, 22))
     print(len(picked), 'frames, 3 pairs a row:', ' '.join(picked))
 
@@ -248,27 +251,29 @@ def same(ours, theirs):
 def check(args):
     ours, theirs, wrong = read_grids(args.art), cartridge(args.rom)[args.suit], 0
     for k in sorted(ours, key=lambda k: (k[4:], k[:3])):
-        if k not in theirs:
+        base = k.removesuffix('+shield')
+        if base not in theirs or (base != k and base != SHIELD[args.suit]):
             print('WRONG', k, 'is not a frame of this suit')
             wrong += 1
             continue
-        a, b, notes = ours[k], theirs[k]['kinds'], []
+        a, b, notes = ours[k], theirs[base]['kinds'], []
         ys, yt = [y for _, y in a], [y for _, y in b]
+        shield = base != k  # it may reach out in front and move the middle
         if max(ys) != max(yt):
             notes.append(f'lowest pixel at y={max(ys)}, the cartridge\'s at y={max(yt)}')
         middle = lambda p: sum(x for x, _ in p) / len(p)
-        if abs(middle(a) - middle(b)) > 2:
+        if not shield and abs(middle(a) - middle(b)) > 2:
             notes.append(f'body is {middle(a) - middle(b):+.1f} pixels to the side')
         # The scarf may reach out; everything else stays near the cartridge's outline.
-        far = [xy for xy, c in a.items() if c not in 'YK' and min(max(abs(xy[0] - x), abs(xy[1] - y)) for x, y in b) > 2]
-        if far:
+        far = [xy for xy, c in a.items() if c not in 'SYK' and min(max(abs(xy[0] - x), abs(xy[1] - y)) for x, y in b) > 2]
+        if far and not shield:
             notes.append(f'{len(far)} pixels more than 2 away from the cartridge\'s outline, first {far[0]}')
         alike = same(a, b)
         if alike > args.alike:
             notes.append(f'{alike:.0%} the same as the cartridge\'s frame')
         wrong += bool(notes)
         print('WRONG' if notes else 'ok   ', k, f'alike {alike:.0%}', '; '.join(notes))
-    left = [k for k in theirs if k not in ours]
+    left = [k for k in [*theirs, SHIELD[args.suit] + '+shield'] if k not in ours]
     print(len(ours), 'drawn,', wrong, 'wrong,', len(left), 'not drawn:', ' '.join(left))
     return 1 if wrong else 0
 
