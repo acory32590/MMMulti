@@ -690,10 +690,41 @@ index 4fcafde..d744391 100644
  #ifdef CYC_WITH_RECOMP_UI
          .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,
 diff --git a/src/mm6_menu.c b/src/mm6_menu.c
-index 333abf6..3d16d18 100644
+index 333abf6..1001589 100644
 --- a/src/mm6_menu.c
 +++ b/src/mm6_menu.c
-@@ -188,21 +188,22 @@ static void portrait(uint32_t *out,int width,int origin,int span,int seat){
+@@ -27,10 +27,18 @@ static int build(int seat,uint8_t input,int healing,int finish);
+ static Choice read_choice(void){Choice c={R(0x6A4),R(0x6A2),R(0x6A3),R(0x9B),R(0x699),R(0x3E5)};return c;}
+ static void project_choice(Choice c){P(0x6A4,c.page);P(0x6A2,c.column);P(0x6A3,c.row);P(0x9B,c.form);P(0x699,c.weapon);P(0x3E5,c.hp);}
+ static int stop(void){CycModRegs r;cyc_mod_regs(&r);r.s=s_stack;cyc_mod_set_regs(&r);s_stop=1;return 1;}
++/* MMMulti: the frame interrupt sends queued pictures during a wait. Private
++ * waits have no interrupt, so send them here: menu rows ($60), then tiles. */
++static void send_queued(void){
++    CycModRegs before,r;cyc_mod_regs(&before);r=before;
++    if(R(0x60))cyc_mod_call(0xC7DE,&r);
++    else if(R(0x47))cyc_mod_call(0xC6D7,&r);
++    cyc_mod_set_regs(&before);
++}
+ static int boundary(uint16_t a){
+     if(cyc_mod_isolated()){
+         if(!s_capture)return 0;
+-        if(a==0xC5F6 || a==0xC62B)return 1; /* Private waits, never the live clock. */
++        if(a==0xC5F6 || a==0xC62B){send_queued();return 1;} /* Private waits, never the live clock. */
+         if(a==0x9366 && s_operation!=0)return 0;
+         if(a==0x953D){
+             if(s_heal_step){s_heal_step=0;return 0;}
+@@ -133,7 +141,9 @@ static int build(int seat,uint8_t input,int healing,int finish){
+         project_choice(next);P(0x47,0);s_operation=1;ok=call(0x9366) && flush();next=read_choice();
+         if(ok && next.page==0 && M.preview_valid[seat] && M.preview_form[seat]==next.form)
+             for(int field=0;field<30;field++)P(0x3A6+field*23,M.preview[seat][field]);
+-        cyc_mod_regs(&r);if(ok)ok=cyc_mod_call(0xE1DD,&r) && pixels(seat);
++        cyc_mod_regs(&r);
++        /* MMMulti: a finished half already has the stage's graphics back. Keep its last picture. */
++        if(ok)ok=cyc_mod_call(0xE1DD,&r) && (commit || pixels(seat));
+         if(ok){
+             M.preview_valid[seat]=(uint8_t)(next.page==0);M.preview_form[seat]=next.form;
+             if(M.preview_valid[seat])for(int field=0;field<30;field++)M.preview[seat][field]=R(0x3A6+field*23);
+@@ -188,21 +198,22 @@ static void portrait(uint32_t *out,int width,int origin,int span,int seat){
      if(!atlas || !mm6_coop_character_for(seat))return;
      const CycProtoPose *pose=&atlas->poses[CYC_PROTO_IDLE0];
      int shade=M.closing?R(0x48):0;
@@ -3490,10 +3521,10 @@ index 44cc68f..f3a3310 100644
      }
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..19c4398
+index 0000000..c505c24
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,157 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in a pit, then the survivor walks through the exit
@@ -3509,7 +3540,7 @@ index 0000000..19c4398
 +way, and fire a charged shot when they let go. Only the start room, positions
 +and suit are set up; no checkpoint, charge or shot result is written.
 +"""
-+import argparse,json,os,pathlib,struct,subprocess,sys
++import argparse,json,os,pathlib,struct,subprocess,sys,zlib
 +from concurrent.futures import ThreadPoolExecutor
 +PORT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(PORT/'tools'))
 +import qa_route
@@ -3531,9 +3562,22 @@ index 0000000..19c4398
 +        pos+=8+n
 +    raise AssertionError('missing native RAM')
 +
++def picture(path):
++    """The rows of a picture from --present-out (RGB, unfiltered)."""
++    b=path.read_bytes();pos=8;data=b''
++    while pos<len(b):
++        n,tag=struct.unpack_from('>I4s',b,pos)
++        if tag==b'IHDR':w,_,depth,kind=struct.unpack_from('>IIBB',b,pos+8)
++        elif tag==b'IDAT':data+=b[pos+8:pos+8+n]
++        pos+=n+12
++    raw=zlib.decompress(data);wide=w*3+1
++    assert (depth,kind)==(8,2) and not any(raw[::wide]),'unexpected picture format'
++    return [raw[y+1:y+wide] for y in range(0,len(raw),wide)]
++
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    p.add_argument('--only',help='respawn, doors, icy, bar, split_menu or charge')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,stage,page,lines,flags,frames,saves=()):
@@ -3613,9 +3657,26 @@ index 0000000..19c4398
 +        moved=pages[1][0]==pages[1][1]==page+1
 +        ok=moved and not early and all((min(kept[s])==full and big in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(icy,s) for s in (0,1)]+[(bar,s) for s in (0,1)]
++    def split_menu(weapons):
++        # The game draws the opener's half and the port draws the other, so
++        # each half must look the same whoever opens the menu, also as it
++        # closes.
++        shots=[]
++        for opener in (0,1):
++            name=f'split-menu-{"all" if weapons else "none"}-{opener+1}';pad='2:' if opener else '';d=a.out/name;d.mkdir(parents=True,exist_ok=True)
++            own=[x for s in (0,1) for w in range(0x689,0x692) for x in ('--mm6-coop-poke',f'2900:{s}:{w:X}:1B')] if weapons else []
++            run(name,2,1,[f'3000 {pad}START',f'3004 {pad}-',f'3100 {pad}START',f'3104 {pad}-'],[*own,'--coop-view','split','--present-out',str(d/'p.png'),'--present-every','51'],3112)
++            shots.append([row for f in (3060,3111) for row in picture(d/f'p_{f:05}.png')]) # open, then fading out
++        half=len(shots[0][0])//2;same=[]
++        for side in (0,1):
++            one,two=[b''.join(row[side*half:(side+1)*half] for row in shot) for shot in shots]
++            same.append(round(sum(one[i:i+3]==two[i:i+3] for i in range(0,len(one),3))*300/len(one),2))
++        shown=len(set(zip(*[iter(b''.join(shots[0]))]*3)))
++        return f'split-menu-{"all" if weapons else "none"}',min(same)>=99 and shown>4,dict(same_percent=same,colors=shown)
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(icy,s) for s in (0,1)]+[(bar,s) for s in (0,1)]+[(split_menu,w) for w in (0,1)]
 +    jobs+=[(charge,(k,l,h,0,0)) for k in LINKS for l in (0,1) for h in ('both','leader','partner')]
 +    jobs+=[(charge,(k,l,'both',1,0)) for k in LINKS for l in (0,1)]+[(charge,('right',l,'both',0,2)) for l in (0,1)]
++    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)

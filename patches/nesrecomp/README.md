@@ -7,7 +7,7 @@ not sent upstream. Apply them in this order:
 | Patch | Adds | Used by |
 |-------|------|---------|
 | `mm2-coop.patch` | An `order` field for mod features, and a way for a game to block fast-forward (`patches/mm2/README.md`) | the combined program and MM2's separate build |
-| `titles.patch` | Several different games in one program | the combined program |
+| `titles.patch` | Several different games in one program, and picture writes in private calls (below) | the combined program |
 
 ## titles.patch
 
@@ -27,9 +27,15 @@ the rules are in `runner/cyc/cyc_titles.h`. In short:
 - **`--then`:** plays several games in one process, for
   `tools/one_process_check.py`.
 
-It is built only with `NESRECOMP_CYC_TITLES` on. Without it the engine
+The titles code is built only with `NESRECOMP_CYC_TITLES` on. Without it the engine
 behaves as before, so the ports' separate builds can use the same clone.
 MSVC only so far.
+
+**Picture writes in private calls:** a mod can run a game routine on a copy of
+the machine (`cyc_mod_isolate_begin`). No picture clock runs there, so an
+address written to `$2006` never took effect and the routine's picture went to
+the wrong place. It now takes effect at once. MM6's split-view menu needs this
+(`patches/mm6/README.md`).
 
 ## Refresh a patch
 
