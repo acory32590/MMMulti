@@ -51,6 +51,13 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 Neither option is stored in save states, so co-op states made before them still
 load.
 
+**Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
+view" setting is gone from the Mods page and the in-game menu, and a split or
+single-player view saved earlier is ignored. The code for those views stays in
+place, and the `--coop-view` switch still reaches it for tests. Where:
+`mm1_coop.c`, `mm1_host.c`, `mm1_net.c` and the co-op `manifest.toml`. Checked by
+`tools/shared_view_check.py`.
+
 **Mods page (plan 6):** the Gameplay mods are in the order agreed for every
 game, and mods have the same names as in the other games: "Slowdown reduction"
 (was "Reduce slowdown") and the package "Mega Man 4 Backports" (was "Mega Man 4

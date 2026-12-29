@@ -78,10 +78,10 @@ index 38f310e..053d1ac 100644
  id = "mm2.coop.boss-ai-begin" # project a living combat target for the shared boss AI
  addr = 0xC5A9
 diff --git a/mods/coop_plugin.c b/mods/coop_plugin.c
-index 096d4e0..81f5d6b 100644
+index 096d4e0..a102f92 100644
 --- a/mods/coop_plugin.c
 +++ b/mods/coop_plugin.c
-@@ -4,26 +4,22 @@
+@@ -4,26 +4,21 @@
  #include <string.h>
  
  static const char PACKAGE[] = "mega-man-2-usa.coop";
@@ -92,19 +92,22 @@ index 096d4e0..81f5d6b 100644
 -    mm2_coop_set_learner(1,!strcmp(health,"true"));
 -}
  static void activate(void) {
-     char view[16]="shared",p1[16]="megaman",wait[16]="false",tanks[16]="true";
-     nes_mod_option_value(PACKAGE,"coop","coop-view",view,sizeof view);
+-    char view[16]="shared",p1[16]="megaman",wait[16]="false",tanks[16]="true";
+-    nes_mod_option_value(PACKAGE,"coop","coop-view",view,sizeof view);
++    char p1[16]="megaman",wait[16]="false",tanks[16]="true";
      nes_mod_option_value(PACKAGE,"coop","player-one",p1,sizeof p1);
      nes_mod_option_value(PACKAGE,"coop","wait-both",wait,sizeof wait);
      nes_mod_option_value(PACKAGE,"coop","separate-etanks",tanks,sizeof tanks);
+-    int mode=!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0;
+-    mm2_coop_configure(1,mode!=0,!strcmp(p1,"protoman"),mode,!strcmp(wait,"true"),!strcmp(tanks,"true"));
 +    char respawn[16]="true";
 +    nes_mod_option_value(PACKAGE,"coop","checkpoint-respawn",respawn,sizeof respawn);
 +    mm2_coop_set_checkpoint_respawn(!strcmp(respawn,"true"));
 +    char no_ff[16]="true";
 +    nes_mod_option_value(PACKAGE,"coop","disable-fast-forward",no_ff,sizeof no_ff);
 +    mm2_coop_set_fast_forward_disabled(!strcmp(no_ff,"true"));
-     int mode=!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0;
-     mm2_coop_configure(1,mode!=0,!strcmp(p1,"protoman"),mode,!strcmp(wait,"true"),!strcmp(tanks,"true"));
++    /* MMMulti: no view setting; co-op uses the shared screen and a saved view is ignored. */
++    mm2_coop_configure(1,0,!strcmp(p1,"protoman"),0,!strcmp(wait,"true"),!strcmp(tanks,"true"));
  }
  NES_MOD_CONSTRUCTOR(register_mm2_coop_mod) {
 -    if(!nes_mod_register_reset_callback(reset_learner))
@@ -208,7 +211,7 @@ index 8f1dc61..0000000
 -type = "boolean"
 -default = false
 diff --git a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
-index dda44f4..056ede9 100644
+index dda44f4..4a0425c 100644
 --- a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
 @@ -17,6 +17,7 @@ id = "coop"
@@ -219,7 +222,33 @@ index dda44f4..056ede9 100644
  default_enabled = false
  requires = ["mega-man-2-usa.character.protoman/protoman"]
  migrate_from_option = "mega-man-2-usa.character.protoman/protoman/two-player"
-@@ -52,6 +53,14 @@ description = "Shutters stay closed until both players reach them. At vertical e
+@@ -25,25 +26,6 @@ migrate_from_option = "mega-man-2-usa.character.protoman/protoman/two-player"
+ feature = "coop"
+ id = "mega-man-2-usa.coop"
+ 
+-[[option]]
+-feature = "coop"
+-id = "coop-view"
+-label = "Two-player view"
+-type = "choice"
+-default = "shared"
+-[[option.choice]]
+-value = "shared"
+-label = "Shared screen"
+-[[option.choice]]
+-value = "split"
+-label = "Independent split screen"
+-[[option.choice]]
+-value = "p1"
+-label = "Independent: player one"
+-[[option.choice]]
+-value = "p2"
+-label = "Independent: player two"
+-
+ [[option]]
+ feature = "coop"
+ id = "wait-both"
+@@ -52,6 +34,14 @@ description = "Shutters stay closed until both players reach them. At vertical e
  type = "boolean"
  default = false
  
@@ -234,7 +263,7 @@ index dda44f4..056ede9 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -88,3 +97,11 @@ label = "Separate E-tanks"
+@@ -88,3 +78,11 @@ label = "Separate E-tanks"
  description = "Each player collects and uses their own E-tanks, up to four each. Turn off to share one stock of four tanks."
  type = "boolean"
  default = true
@@ -828,7 +857,7 @@ index 51877af..d5f2ee1 100644
      s_merged.option_count = s_option_count;
      s_merged.option = m_option;
 diff --git a/src/mm2_net.c b/src/mm2_net.c
-index ec144fe..d0039f0 100644
+index ec144fe..1bceb92 100644
 --- a/src/mm2_net.c
 +++ b/src/mm2_net.c
 @@ -20,7 +20,7 @@ int mm2_net_locked(void){return s_sealed&&!s_applying;}
@@ -858,7 +887,12 @@ index ec144fe..d0039f0 100644
      return c;
  }
  static Settings offer(void) {
-@@ -66,8 +66,7 @@ static Settings offer(void) {
+@@ -62,12 +62,11 @@ static Settings offer(void) {
+     }
+     if(!(s_cli&1)) {
+         c.coop=selected(COOP,"coop");
+-        c.independent=!option_is(COOP,"coop","coop-view","shared","shared");
++        c.independent=0;
          c.roster=option_is(COOP,"coop","player-one","protoman","megaman");
          c.wait_both=option_is(COOP,"coop","wait-both","true","false");
          c.separate_etanks=option_is(COOP,"coop","separate-etanks","true","true");
@@ -879,7 +913,14 @@ index ec144fe..d0039f0 100644
  }
  static int settings_get(char *out,int cap){return describe(current(),out,cap);}
  static int settings_offer(char *out,int cap){s_offer=offer();return describe(s_offer,out,cap);}
-@@ -115,16 +114,16 @@ static void apply(Settings c) {
+@@ -108,23 +107,19 @@ static void apply(Settings c) {
+     mm2_ws_set_mod_enabled(c.wide);mm2_ws_configure(local_aspect,c.spawns==MM2_SPAWN_CLASSIC?"classic":"widened",c.hud?"edges":"center");
+     mm2_noflicker_set(c.flicker);mm2_slowdown_set((unsigned)c.lines);
+     int view=mm2_coop_view_mode();
+-    if(cyc_session_mods_enabled() && !(s_cli&1)) {
+-        char v[16];if(nes_mod_option_value(COOP,"coop","coop-view",v,sizeof v))
+-            view=!strcmp(v,"split")?1:!strcmp(v,"p1")?2:!strcmp(v,"p2")?3:0;
+-    }
      if(c.independent&&!view)view=nes_netplay_local_slot()==1?3:2;
      if(!c.independent)view=0;
      mm2_coop_configure(c.coop,c.independent,c.roster,view,c.wait_both,c.separate_etanks);
