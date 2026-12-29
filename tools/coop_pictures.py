@@ -38,7 +38,7 @@ sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'ports/MegaMan2NESRecomp/tools')
 import qa_route  # noqa: E402
 from port_checks import GAMES, ROMS, env  # noqa: E402
 
-# Mega Man 6: suit, its weapon and its fuel, for no suit, Power and Jet.
+# Mega Man 6: suit, its weapon and its fuel, for no suit, Jet and Power.
 SUIT = ({}, {0x9B: 1, 0x699: 1, 0x9C: 27}, {0x9B: 2, 0x699: 7, 0x9C: 27})
 CONTACT = 6     # frames the enemy stays: it must be gone before the pictures count
 
@@ -196,7 +196,7 @@ def check(game, exe, out):
         return name, got == want, {'want': want, 'got': got}
 
     def hit(seat, first, suit=0):
-        name = f'{("hit", "suit-power", "suit-jet")[suit]}-{"proto" if seat != first else "mega"}-as-{seat + 1}'
+        name = f'{("hit", "suit-jet", "suit-power")[suit]}-{"proto" if seat != first else "mega"}-as-{seat + 1}'
         x, place = s['at'][0], s['ready'] + 5
         pokes = poke(place, seat, {s['x']: s['at'][0], **s['pose'], **SUIT[suit]}) + poke(place, seat ^ 1, {s['x']: s['at'][1]})
         pictures = shots(name, first, [*s['foe'](hit_at, x), f'{hit_at + CONTACT} POKE {s["gone"]:04X} 00'], pokes,
