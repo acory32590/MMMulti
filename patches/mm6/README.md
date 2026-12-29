@@ -41,9 +41,25 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 | **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. Before, in the three stages run, they stayed out for the whole boss fight or came back only in the boss room. | `reach_checkpoint`, `room_end`, `safe_arrival` and `start_arrival` in `mm6_coop.c` | The cartridge records this checkpoint (`$684`) only in the boss room, and `safe_arrival` found no room there because boss rooms aren't in the stage's room list. The first door now counts, and the boss room is known, which also lets Select bring a player back there. A player defeated between the doors stays out at the second one. |
 | **A player can return onto ice.** In Blizzard Man's boss corridor a defeated player never came back, and Select couldn't bring one back either. | `ground_class`, used by `safe_arrival` in `mm6_coop.c` | The check for ground accepted only ordinary floor (type 1), not ice (type 5). |
 | **The boss's health bar stays when the leading player is defeated.** Before, it vanished for the rest of the fight. | `shared_boss` in `mm6_coop.c` | Eight shared bytes after the actor table (`$63B`-`$642`: boss identity, timers, bar switch) were treated as each player's own, so the new leader's old copy switched the bar off. |
+| **The ground under one player no longer changes how the other moves.** With the partner on oil, a player jumped 34 pixels high instead of 52 and walked 17 pixels instead of 45. | `addresses` in `mm6_coop.c` | The kind of ground under a player (`$64B`, and the previous kind, `$67C`) was shared between the players. Each now has their own. |
+| **Either player can take a teleporter to the boss rematches,** and the final one, and the other comes along. Before, both had to stand in it. With "Wait for both players" on, both still must. | `teleporter`, `in_tube` in `mm6_coop.c`; hooks `mm6.coop.teleporter-in` (`$39:89A5`) and `mm6.coop.teleporter-room` (`$39:8E47`) | The game asks for the tube's kind of ground, which was shared, so one player alone never counted. |
+| **Both keep their own health, weapon, suit and weapon energy through it.** Before, the partner got the leader's. A defeated partner now returns only with "Respawn at checkpoints" on. | `initialize_moved` in `mm6_coop.c` | The teleporter reloads the stage, and co-op started over from the leader's state. |
 | **Proto Man stays until the end of the weapon scene,** solo and co-op. Before, its last second and a half showed Mega Man. | `scene_held` in `mm6_view.c` | The game removes the player's body and holds the last picture. With no body, the original sprites were shown. |
 | **"Quick weapon switching" includes the Rush suits (plan 6b),** solo and for each player in co-op. Before, it skipped them and stopped working while one was on. After the last weapon come the Power suit and the Jet suit, if won. | `dispatch`, `owned`, `pose_restart` in `mm6_host.c` | A switch sets what the menu's own exit (`$95CC`) sets: suit, charge time, graphics, colours and the current pose's animation. A held charge and the player's shots are cancelled, as with a weapon, and the charging sound stops at once (`charge_silence`); before, it went on until another effect played. It goes on if the co-op partner is still charging. Suit changes are refused in a slide, as in the menu, and nothing changes during a Power punch. Leaving the Jet suit in the air starts a normal fall. |
 | **Proto Man has complete sprites in the Rush Power and Jet suits (plan 6b).** Before, he was Mega Man's suit with Proto Man's head on top. This covers every move, and the menu's suit-up scenes, which showed Mega Man. The floating head in co-op was the menu's portraits staying in place while the page scrolled away. | `mm6_suit_art.h`, `suit_art`, `suit_pose`, `mm6_proto_scene` in `mm6_proto.c`; `suit_body`, `suit_scene` in `mm6_view.c`; `portrait` in `mm6_menu.c` | The art is text, one letter per pixel, and is drawn in place of the player's sprites. The frame is chosen from the one the game's own animation shows, so movement, attacks and timing are untouched. His shield shows in a jump only when it would block, so never with "Character behavior" on "Mega Man behavior". Only the white hit burst, Rush and his beam stay the cartridge's. Proto Man now fades with the picture when a menu opens or closes; before, he stayed bright. |
+
+## Testing (2026-12-29)
+
+- **Teleporters:** `tools/teleporter_check.py` in this repository, with each
+  player: alone, both, "Wait for both players", a defeated partner with respawn
+  on and off, the return after the win, and the final teleporter. Every case
+  fails on the previous build except waiting.
+- **Ground:** `tests/coop/options.py` (`--only ground`) has each player jump and
+  walk with the partner on ordinary floor and on oil in Flame Man's stage. All
+  four cases fail on the previous build.
+- **MM6 checks:** all 27 pass. Five co-op runs take a slightly different path
+  through the code for a stretch, with the same pictures and the same memory at
+  the end; the rest match.
 
 ## Testing (2026-12-28)
 
