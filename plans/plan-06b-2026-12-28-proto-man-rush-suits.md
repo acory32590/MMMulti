@@ -4,8 +4,8 @@
 questions and added quick switching to the suits (goal 5). Comes next, before
 the rest of plan 7 (developer, 2026-12-28). It doesn't depend on plan 7 or 8,
 and plan 7's Jet suit check is then done on the finished suits. While art waits
-for a review, plan 7 can go on. Chunk 1 (quick switching) is done; its results
-are in `patches/mm6/README.md`.
+for a review, plan 7 can go on. Chunks 1 and 2 are
+done (see Outcome).
 
 In MM6, Proto Man in a Rush suit is Mega Man's suit with Proto Man's head
 drawn on top. While a suit is put on, the head floats, because it is drawn at
@@ -181,4 +181,18 @@ states should stay compatible, because the pose is worked out each frame.
 
 ## Outcome
 
-Not started.
+**Chunk 1, quick switching:** done 2026-12-28, see `patches/mm6/README.md`.
+
+**Chunk 2, frame list and brief:** done 2026-12-28.
+
+- `tools/suit_art.py` reads the cartridge's suit frames from the player's own
+  ROM (pictures stay in `build/`), draws the text-grid art beside them, and
+  checks position and likeness.
+- The cartridge has 55 Jet and 64 Power frames, counting the menu's
+  suit-up scenes. In play it uses 22 and 27 of them, plus the shared white hit
+  burst, which stays. In the scenes, Rush and the beam stay the cartridge's; Proto Man's
+  own frames there, and the white flashes in his shape, are for chunk 6.
+- Mega Man's suits are red and white, with no blue. So Proto Man's are set
+  apart by grey in place of white, his helmet and visor, and the scarf.
+- His mid-air shield does block in both suits (tested in the game), so the
+  jumping and falling frames show it.
