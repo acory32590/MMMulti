@@ -1,12 +1,14 @@
 # 2026-12-28 — Proto Man's own Rush Power and Jet suits (MM6)
 
-**Status:** Draft, 2026-12-28, waiting for review. Starts after plan 7 and
+**Status:** Reviewed 2026-12-28: the developer answered the three open
+questions and added quick switching to the suits (goal 5). Starts after plan 7 and
 before plan 9 (four-player co-op); it doesn't depend on plan 8.
 
 In MM6, Proto Man in a Rush suit is Mega Man's suit with Proto Man's head
 drawn on top. While a suit is put on, the head floats, because it is drawn at
 the standing position whatever the body is doing. This plan gives Proto Man
-complete sprites for both suits.
+complete sprites for both suits. It also makes "Quick weapon switching" work
+with the suits, for both characters.
 
 ## Goals
 
@@ -17,8 +19,12 @@ complete sprites for both suits.
    floating head.
 3. **The same in every view:** solo, the shared view, the split view, and
    with "No sprite flicker" on or off.
-4. **Nothing but the picture changes:** movement, attacks, hit areas, energy
-   and timing stay the cartridge's.
+4. **The new sprites change nothing but the picture:** movement, attacks, hit
+   areas, energy and timing stay the cartridge's.
+5. **"Quick weapon switching" includes the suits** (developer, 2026-12-28). L
+   and R put a suit on, change suits and take one off, without the menu or a
+   pause, and the sprites change with it at once. For Mega Man and Proto Man,
+   solo and for each player in co-op.
 
 ## Non-goals
 
@@ -40,7 +46,32 @@ complete sprites for both suits.
   on (animation table at `$8600`/`$8700` in bank `$20`). Some are shared or
   repeated. Chunk 1 makes the exact list.
 
+- "Quick weapon switching" (`dispatch` and `safe_for` in `mm6_host.c`) goes
+  through the ten weapon slots only, and turns itself off while a suit is on
+  (`$9B` isn't 0). So a suit can't be put on, taken off or changed with L or R.
+- The game's own menu keeps the suits apart from the weapons (`$9B`: 0 none,
+  1 Power, 2 Jet) and offers only those the player has won. It won't change
+  suits during a slide, and choosing a weapon takes the suit off. Holding a
+  button skips the putting-on animation, so the game already has a way to
+  change at once.
+
 ## Approach
+
+### Quick switching
+
+- **Order:** the Mega Buster, the weapons, the Power suit, the Jet suit, then
+  back to the Mega Buster. R works as today until the last weapon, and one
+  press of L from the Mega Buster reaches the suits. Suits and weapons the
+  player hasn't won are skipped.
+- **The change itself** does what the menu does when its animation is skipped:
+  sets the suit, clears the weapon, loads the suit's graphics, colours and
+  charge time, restarts the current pose, and cancels a held charge and the
+  player's shots, as a weapon change does today.
+- **When it is refused:** during a slide, as in the menu, and whenever switching
+  is already refused (being hurt, defeated, or in a scene). Chunk 1 also checks
+  changes on a ladder, in flight, under a low ceiling and in the middle of a
+  punch, and refuses any that leave the player stuck or change the game's rules.
+- **The putting-on animation** still plays when a suit is chosen in the menu.
 
 ### Who does what
 
@@ -49,9 +80,9 @@ and checks it (developer, 2026-12-28).
 
 | Role | Where | Does |
 |---|---|---|
-| **Claude Art** | A new herdr tab named "Claude Art", in the same space as this session | Draws the frames and corrects them. Writes only in `build/claude-art/` |
+| **Claude Art** | A new herdr tab named "Claude Art", in the same space as this session | Draws the frames and corrects them. Writes only in `build/MMMulti-art/` |
 | **This session** | "Claude Dev" | Writes the brief, puts the art in the game, checks it, and sends corrections back |
-| **Developer** | | Approves the look (chunk 2) and the finished suits by hand |
+| **Developer** | | Approves the look (chunk 3) and the finished suits by hand |
 
 Rounds work like this:
 
@@ -76,21 +107,26 @@ grids into pictures for review, and the build turns them into the game's data.
 
 ### Chunks
 
-1. **Frame list and brief.** List every suit frame: which animation uses it,
+1. **Quick switching with the suits.** Its own pull request, because it needs no
+   new art. Until chunk 6, Proto Man in a suit keeps today's drawing.
+2. **Frame list and brief.** List every suit frame: which animation uses it,
    its size, anchor and how long it shows. Build the picture tool, and take
    reference pictures (they stay in `build/`). Write the brief.
-2. **Look.** The agent draws standing, running and one attack for each suit.
+3. **Look.** The agent draws standing, running and one attack for each suit.
    **Stops for the developer to approve the look.**
-3. **Power suit.** All frames, in the game, corrected until the checks pass.
-4. **Jet suit.** The same, with flying.
-5. **Putting on and taking off,** both suits. The floating head ends here, and
+4. **Power suit.** All frames, in the game, corrected until the checks pass.
+5. **Jet suit.** The same, with flying.
+6. **Putting on and taking off,** both suits, from the menu and with L and R. The floating head ends here, and
    the old head drawing is removed.
-6. **Checks and pull request,** then the developer's hand test.
+7. **Checks and pull request,** then the developer's hand test.
 
 Until a suit has all its frames, it keeps today's drawing, so the game never
 shows a mix.
 
 ## Open questions
+
+All three answered by the developer on 2026-12-28: each recommendation is
+accepted.
 
 1. **May the agent look at the cartridge's suit sprites?** `DESIGN.md` allows
    no graphics extracted from a ROM in this repository.
@@ -103,7 +139,7 @@ shows a mix.
    suits show blue. The scarf should move when he runs and flies.
 3. **Should the jumping pose in a suit show Proto Man's shield?** The code that
    blocks small shots in mid-air doesn't check for a suit, so it seems to work
-   there already, unseen. Chunk 1 confirms this in the game.
+   there already, unseen. Chunk 2 confirms this in the game.
    *Recommendation:* if it does block, show the shield. Otherwise leave it out.
 
 ## Affected games
@@ -112,17 +148,24 @@ MM6 only.
 
 | File | Change |
 |---|---|
+| `mm6_host.c`, the mod's `manifest.toml` | Quick switching: include the suits, and say so in the mod's description |
 | `mm6_proto.c`, `mm6_proto.h` | Choose the suit pose from the cartridge's current frame; add the art to the online version check |
 | `mm6_view.c`, `mm6_sprites.c`, `mm6_coop.c` | Draw the whole body in place of the head |
 | New art file and loader | The suit frames |
 | `tools/coop_pictures.py` | Suit cases check the whole body |
 
-Online play compares both players' art, so both need the same build. Save
+Online play compares both players' art, and quick switching must behave the
+same on both sides, so both players need the same build. Save
 states should stay compatible, because the pose is worked out each frame.
 
 ## Testing
 
-- **Every frame covered:** each suit animation from chunk 1's list has a Proto
+- **Quick switching:** through the whole order with L and with R; with no suit,
+  one suit and both; as each character, solo and as each player in co-op. The
+  result must match choosing the same thing in the menu: suit, weapon, colours,
+  graphics and charge time. The partner's suit, weapon and colours must not
+  change. Also standing, running, jumping, on a ladder, sliding and flying.
+- **Every frame covered:** each suit animation from chunk 2's list has a Proto
   Man frame, and none falls back to Mega Man's.
 - **Position:** for each frame, facing both ways, the feet and body line up
   with the cartridge's within 1 pixel, except where the brief says otherwise.
