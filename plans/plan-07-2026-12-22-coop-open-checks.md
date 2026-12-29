@@ -125,3 +125,26 @@ in the corridor after the first door, and the second door brings nobody back.
 
 The MM4 test also found that on the first Dr. Cossack stage's ice, a player
 standing still kept the other from walking. Fixed with it.
+
+**Chunk 2, 2026-12-29.** `tools/boss_clear_check.py` beats a boss with one
+player out, plays on into the next stage, and has each player walk, jump and
+shoot there. It takes under a minute for all six games.
+
+| Who is out when the boss falls | MM1 | MM2 | MM3 | MM4 | MM5 | MM6 |
+|---|---|---|---|---|---|---|
+| Player 1, robot master stage | Pass | Pass | Pass | Pass | Pass | Pass |
+| Player 2, robot master stage | Pass | Pass | Pass | Pass | Pass | Pass |
+| Nobody, robot master stage | Pass | Pass | Pass | Pass | Pass | Pass |
+| Player 1, fortress stage | Pass | Pass | Pass | Pass | Pass | Pass |
+| Player 2, fortress stage | Pass | Pass | Pass | Pass | Pass | Pass |
+
+- **MM1's bug isn't in the other games,** so nothing needed a fix. The tool does
+  catch it: with MM1's fix removed, all five MM1 cases fail, with player 2 unable
+  to move.
+- **Fortress stages:** Wily 3 in MM1 and MM2, a Doc Robot stage in MM3, Dr.
+  Cossack 1 in MM4, Proto Man's castle 1 in MM5, and stage 12 (Dr. Wily's
+  castle) in MM6.
+- **Limits:** the script lowers each boss's health, and places the players. In
+  MM2's fortress it also ends the fight, because the port's route can't hit Guts
+  Tank's head. MM6's run goes back to the stage select, as its castle isn't
+  unlocked. Other fortress stages and online play aren't covered.

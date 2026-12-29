@@ -131,7 +131,7 @@ came from is marked **fixed**.
 | Playtest fix | What to check in each game | MM1 | MM2 | MM3 | MM4 | MM5 | MM6 |
 |--------------|----------------------------|-----|-----|-----|-----|-----|-----|
 | **A refill keeps a held charge** (MM1) | Picking up energy while charging doesn't fire the charged shot when the refill ends (games with charge, native or backported). | fixed | not possible | not possible | not possible | not possible | not possible |
-| **Partner revives after a stage clear** (MM1) | A partner who was dead at a boss clear arrives and can move at the next stage. | fixed | unknown | unknown | unknown | unknown | unknown |
+| **Partner revives after a stage clear** (MM1) | A partner who was dead at a boss clear arrives and can move at the next stage. | fixed | works (plan 7) | works (plan 7) | works (plan 7) | works (plan 7) | works (plan 7) |
 | **Boss intro sprites** (MM5) | With no-flicker or co-op, boss intro art draws whole (sprite capture uses the CHR banks the game sets). | not possible | not possible | not possible | not possible | fixed | not possible |
 | **Music after one player dies** (MM5) | The music keeps playing when one player dies and the other lives. | handled | handled | handled | handled | fixed | handled |
 | **Shared view terrain** (MM5) | In shared view, the sides rebuilt from the level map line up with the picture on every screen. | not possible | not possible | handled | handled | fixed | unknown |
