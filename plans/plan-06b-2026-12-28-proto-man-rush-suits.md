@@ -199,7 +199,7 @@ approved by the developer the same day.
 87 frames: 28 Power and 23 Jet for play, 20 and 16 for the scenes. The art's home is
 `mm6_suit_art.h` in the port. The old head drawing is removed.
 
-**Chunk 7:** checks done (see the patch README); waiting for the developer's hand test.
+**Chunk 7:** checks done (see the patch README). The developer tested both suits by hand on 2026-12-28 and approved them.
 
 From chunk 2:
 
