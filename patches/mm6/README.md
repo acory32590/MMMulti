@@ -30,9 +30,15 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **The white burst flashes when Proto Man is hit,** as it does for Mega Man, solo and co-op. He held his hurt pose instead, and in the Power and Jet suits his head covered the burst. | `mm6_proto_body` in `mm6_proto.c` | The hit animations (`$B6EA`, Power `$B78B`, Jet `$B80C`) alternate the body with the burst. Proto Man was drawn over both. |
 | **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. Before, in the three stages run, they stayed out for the whole boss fight or came back only in the boss room. | `reach_checkpoint`, `room_end`, `safe_arrival` and `start_arrival` in `mm6_coop.c` | The cartridge records this checkpoint (`$684`) only in the boss room, and `safe_arrival` found no room there because boss rooms aren't in the stage's room list. The first door now counts, and the boss room is known, which also lets Select bring a player back there. A player defeated between the doors stays out at the second one. |
 | **A player can return onto ice.** In Blizzard Man's boss corridor a defeated player never came back, and Select couldn't bring one back either. | `ground_class`, used by `safe_arrival` in `mm6_coop.c` | The check for ground accepted only ordinary floor (type 1), not ice (type 5). |
+| **The boss's health bar stays when the leading player is defeated.** Before, it vanished for the rest of the fight. | `shared_boss` in `mm6_coop.c` | Eight shared bytes after the actor table (`$63B`-`$642`: boss identity, timers, bar switch) were treated as each player's own, so the new leader's old copy switched the bar off. |
+| **Proto Man stays until the end of the weapon scene,** solo and co-op. Before, its last second and a half showed Mega Man. | `scene_held` in `mm6_view.c` | The game removes the player's body and holds the last picture. With no body, the original sprites were shown. |
 
 ## Testing (2026-12-28)
 
+- **Blizzard Man hand test,** replayed: the boss bar stays after player 1 is
+  defeated, and Proto Man stays until the scene fades out. `tests/coop/options.py`
+  checks the bar with each player leading; both fail on the previous build.
+  The weapon scene was checked by picture only.
 - **Boss doors:** `tests/coop/options.py` walks each player through both doors of
   one stage with the partner out: option on, off, and defeated between the
   doors. The two "on" cases fail on the previous build. A player
