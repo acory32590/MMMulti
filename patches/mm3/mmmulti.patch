@@ -128,11 +128,35 @@ index 37a1b3a..f81b1b8 100644
  #ifdef CYC_WITH_SDL
          .tcp_setup = tcp_setup,
 diff --git a/mm3_charge.c b/mm3_charge.c
-index 44d563c..ab8bcaa 100644
+index 44d563c..224dd2d 100644
 --- a/mm3_charge.c
 +++ b/mm3_charge.c
-@@ -98,6 +98,20 @@ void mm3_charge_cancel(void)
-     if (activity) cyc_mm4_audio_reset();
+@@ -86,18 +86,42 @@ static void palette(int counter)
+     }
+     poke(0x18, 3); C.flashing = counter >= HALF_AT && s_flash_enabled;
+ }
++static int busy(const Charge *c)
++{
++    return c->counter || c->pending || c->shots[1].kind || c->shots[2].kind || c->shots[3].kind;
++}
++/* Scenes that stop both players also stop the end of their last sound. */
++void mm3_charge_silence(void) { if (s_on && cyc_mm4_audio_owned_channels()) cyc_mm4_audio_reset(); }
++unsigned mm3_charge_sound_channels(void) { return s_on ? cyc_mm4_audio_owned_channels() : 0; }
+ void mm3_charge_cancel(void)
+ {
+     if (!s_on) return;
+-    int activity = C.counter || C.pending || cyc_mm4_audio_owned_channels();
++    /* MMMulti: both players share one sound player, and a dead or departing
++     * partner is cancelled every frame. That must not silence the other one. */
++    int coop = mm3_coop_enabled();
++    int activity = C.counter || C.pending || (!coop && cyc_mm4_audio_owned_channels());
+     if (C.counter || C.pending) C.cancelled++;
+     C.counter = C.pending = 0;
+     for (int slot = 1; slot <= 3; slot++) if (C.shots[slot].kind) {
+         poke(0x300 + slot, 0); memset(&C.shots[slot], 0, sizeof C.shots[slot]); activity = 1;
+     }
+-    if (activity) cyc_mm4_audio_reset();
++    if (activity && !(coop && busy(&s_states[mm3_coop_seat()^1]))) cyc_mm4_audio_reset();
      if (ram(0xA0)) C.flashing = 0; else palette(0);
  }
 +/* MMMulti: a room change removes the shots in flight but, as in solo play,
@@ -153,13 +177,15 @@ index 44d563c..ab8bcaa 100644
  {
      for (int i = 1; i <= 3; i++) if (C.shots[i].kind == 2 && (ram(0x300 + i) & 0x80) &&
 diff --git a/mm3_charge.h b/mm3_charge.h
-index cb41f43..1e35fed 100644
+index cb41f43..404b78a 100644
 --- a/mm3_charge.h
 +++ b/mm3_charge.h
-@@ -10,6 +10,9 @@ int mm3_charge_configure(int enabled,int sound,int flash);
+@@ -10,6 +10,11 @@ int mm3_charge_configure(int enabled,int sound,int flash);
  int mm3_charge_counter(void);
  void mm3_charge_dispatch(void);
  void mm3_charge_cancel(void);
++void mm3_charge_silence(void);
++unsigned mm3_charge_sound_channels(void); /* for --mm3-coop-log */
 +void mm3_charge_keep(void);
 +int mm3_charge_seat_counter(int seat);
 +int mm3_charge_seat_shots(int seat);
@@ -167,7 +193,7 @@ index cb41f43..1e35fed 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..d7ad405 100644
+index da3d2dc..96c9883 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
 @@ -85,12 +85,15 @@ typedef struct {
@@ -197,7 +223,15 @@ index da3d2dc..d7ad405 100644
  int mm3_coop_view_locked(void) { return T.active || ram(0x50) || !(ram(0x2A)&0x20); }
  void mm3_coop_view_policy(void)
  {
-@@ -321,6 +326,10 @@ static int source_camera(int next)
+@@ -312,6 +317,7 @@ static void paired_script(unsigned active)
+         for (int slot = 1; slot < 16; slot++) if (!mm3_coop_world_slot(slot)) poke(0x300+slot,0);
+         poke(0x5B,0);poke(0x5C,0);poke(0x32,0); poke(0xB5,0); capture(&C.players[seat]);
+     }
++    mm3_charge_silence();
+     C.current = C.anchor; project(&C.players[C.anchor]); T.active = (uint8_t)active; T.priming = 0;
+     follow_partner();
+ }
+@@ -321,6 +327,10 @@ static int source_camera(int next)
      int old = ram(0xF9)*256+ram(0xFC);
      if (next == old) return 1;
      int cursor = ram(0x29)*32+ram(0x24)+next/8-old/8;
@@ -208,7 +242,7 @@ index da3d2dc..d7ad405 100644
      int base = ram(0xF9)-ram(0x2D);
      /* Finish the picture already drawn before replacing the PPU's backing
       * ring. The next native draw and NMI publish the new camera together. */
-@@ -383,24 +392,96 @@ static void wait_hold(int seat,int direction)
+@@ -383,24 +393,96 @@ static void wait_hold(int seat,int direction)
  static void wait_hide(int seat,int direction,int camera)
  {
      int previous = C.current;
@@ -309,7 +343,7 @@ index da3d2dc..d7ad405 100644
      }
      int entry[2] = {0,0},request[2],allowed[2] = {0,0},blocked = 0;
      request[0] = exit_request(0,lo,hi,&entry[0]);request[1] = exit_request(1,lo,hi,&entry[1]);
-@@ -424,9 +505,20 @@ static int before_camera(uint16_t address)
+@@ -424,9 +506,20 @@ static int before_camera(uint16_t address)
      if (!alive(C.anchor) && alive(C.anchor^1)) change_anchor(C.anchor^1);
      int lead = allowed[C.anchor] ? C.anchor : allowed[C.anchor^1] ? C.anchor^1 : -1;
      if (lead >= 0) {
@@ -331,7 +365,7 @@ index da3d2dc..d7ad405 100644
      int old = ram(0xF9)*256+ram(0xFC),x = ram(0x360)+ram(0x380)*256;
      if (x >= old && x < old+256) return blocked;
      int next = x-128;
-@@ -434,6 +526,7 @@ static int before_camera(uint16_t address)
+@@ -434,6 +527,7 @@ static int before_camera(uint16_t address)
      if (next+256 > hi) next = hi-256;
      source_camera(next);return blocked;
  }
@@ -339,7 +373,7 @@ index da3d2dc..d7ad405 100644
  static int transition_begin(uint16_t address)
  {
      if (!s_on || !C.initialized || s_inside || C.scope || C.ai || cyc_mod_isolated() || T.active) return 0;
-@@ -441,8 +534,13 @@ static int transition_begin(uint16_t address)
+@@ -441,8 +535,13 @@ static int transition_begin(uint16_t address)
      if (r.s < 6) { C.failures++; return 0; }
      wait_finish(0);
      capture(&C.players[C.anchor]);
@@ -354,7 +388,7 @@ index da3d2dc..d7ad405 100644
          for (int slot = 1; slot < 16; slot++) if (!mm3_coop_world_slot(slot)) poke(0x300+slot,0);
          poke(0x5B,0);poke(0x5C,0);poke(0x32,0); poke(0xB5,0); capture(&C.players[seat]);
      }
-@@ -451,6 +549,10 @@ static int transition_begin(uint16_t address)
+@@ -451,6 +550,10 @@ static int transition_begin(uint16_t address)
      T.banks[0] = ram(0xF4); T.banks[1] = ram(0xF5);
      memcpy(T.scratch,cyc_cpu_ram(),sizeof T.scratch);
      if (address == 0xE2A5) T.horizontal++; else T.vertical++;
@@ -365,7 +399,7 @@ index da3d2dc..d7ad405 100644
      follow_partner();
      /* The native shutter waits reuse old OAM. Publish the paired entry pose
       * before them, then restore the native PRG mapping and entry temporaries.
-@@ -482,7 +584,10 @@ static int checkpoint(void)
+@@ -482,7 +585,10 @@ static int checkpoint(void)
          if (!bytes || size < 0x40000 || cyc_mod_copy_cart_payload(bytes,size) != size) {
              free(bytes); s_checkpoint_tables = -1; C.failures++; return -1;
          }
@@ -377,7 +411,7 @@ index da3d2dc..d7ad405 100644
          free(bytes); s_checkpoint_tables = 1;
      }
      if (s_checkpoint_tables < 0 || ram(0x22) >= 23) return -1;
-@@ -493,6 +598,16 @@ static int checkpoint(void)
+@@ -493,6 +599,16 @@ static int checkpoint(void)
      }
      return index;
  }
@@ -394,7 +428,7 @@ index da3d2dc..d7ad405 100644
  static void initialize(void)
  {
      memset(&E,0,sizeof E);
-@@ -618,9 +733,41 @@ static int pool_boundary(uint16_t address)
+@@ -618,9 +734,41 @@ static int pool_boundary(uint16_t address)
      C.current = (uint8_t)chosen; project_combat(&C.players[chosen]); poke(0x27, ram(0x360));
      return 0;
  }
@@ -436,7 +470,7 @@ index da3d2dc..d7ad405 100644
      if (!s_on || !C.ai || s_inside || C.scope || cyc_mod_isolated()) return 0;
      CycModRegs r = {0}; cyc_mod_regs(&r);
      if (r.s != C.ai_stack) return 0;
-@@ -667,16 +814,21 @@ int mm3_coop_dispatch(void)
+@@ -667,16 +815,21 @@ int mm3_coop_dispatch(void)
           * both controllers instead of following until a stage exit. */
          follow_partner();T.active = 0;
      }
@@ -462,7 +496,7 @@ index da3d2dc..d7ad405 100644
      int guest = C.anchor ^ 1;
      if ((E.waiting|E.resume)&(1u<<guest)) return 0;
      CycModRegs original = {0}, r; cyc_mod_regs(&original); r = original;
-@@ -685,16 +837,26 @@ int mm3_coop_dispatch(void)
+@@ -685,16 +838,26 @@ int mm3_coop_dispatch(void)
      s_inside = 1; C.current = (uint8_t)guest; project(&C.players[guest]); controls(&C.players[guest]);
      int teleport = L.teleport[guest];
      if (teleport) { poke(0x14, 0); poke(0x16, 0); poke(0x39, 2); }
@@ -492,7 +526,7 @@ index da3d2dc..d7ad405 100644
      if (ok && teleport == TELE_OUT && ram(0x3E0)) {
          L.teleport[guest] = TELE_HIDDEN; poke(0x300, 0);
      } else if (ok && teleport == TELE_OPEN && !ram(0x30)) {
-@@ -706,7 +868,7 @@ int mm3_coop_dispatch(void)
+@@ -706,7 +869,7 @@ int mm3_coop_dispatch(void)
          poke(0x30, ram(0x3D)); poke(0x3D, 0);
          if (ram(0x30) == 0x0E) { if (!alive(C.anchor)) sound(0xF2); sound(0x17); }
      }
@@ -501,7 +535,7 @@ index da3d2dc..d7ad405 100644
      if (ok) { capture(&C.players[guest]); C.updates++; } else C.failures++;
      C.current = C.anchor; project(&C.players[C.anchor]); s_inside = 0;
      for (unsigned i = 0; i < 4; i++) poke(0x14 + i, input[i]);
-@@ -879,25 +1041,51 @@ static void select_tick(void)
+@@ -879,25 +1042,51 @@ static void select_tick(void)
              transport(seat,0,0,0,0); L.hold[seat] = 0; L.armed[seat] = 0;
          }
      }
@@ -544,7 +578,7 @@ index da3d2dc..d7ad405 100644
 +            mm3_coop_read(seat,0x360)+mm3_coop_read(seat,0x380)*256,mm3_coop_read(seat,0x3C0),mm3_coop_read(seat,0x3E0),mm3_coop_read(seat,0x30),
 +            mm3_coop_read(seat,0xA2)&31,L.teleport[seat],mm3_charge_seat_counter(seat),shots,mm3_charge_seat_shots(seat));
 +    }
-+    fprintf(s_log,"],\"pose\":%d}\n",mm3_proto_pose());
++    fprintf(s_log,"],\"pose\":%d,\"charge_sound\":%u}\n",mm3_proto_pose(),mm3_charge_sound_channels());
 +}
 +static void frame_end(void)
  {
@@ -557,7 +591,7 @@ index da3d2dc..d7ad405 100644
      if (!alive(C.anchor) && alive(C.anchor ^ 1)) {
          change_anchor(C.anchor^1);
          poke(0x14, 0); poke(0x16, C.players[C.anchor].held);
-@@ -905,6 +1093,7 @@ void mm3_coop_frame_end(void)
+@@ -905,6 +1094,7 @@ void mm3_coop_frame_end(void)
      poke(0x15, 0); poke(0x17, 0); poke(0x98, 0);
      for (int i = 0; i < 2; i++) C.players[i].previous = C.players[i].held;
  }
@@ -565,7 +599,7 @@ index da3d2dc..d7ad405 100644
  void mm3_coop_frame_begin(void)
  {
      L.advanced = 0;
-@@ -1041,6 +1230,9 @@ void mm3_coop_primary_done(void)
+@@ -1041,6 +1231,9 @@ void mm3_coop_primary_done(void)
  int mm3_coop_primary_seen(void) { return P.seen; }
  static int picture_owner(void)
  { return P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown) ? P.shown_owner : C.anchor; }
@@ -575,7 +609,7 @@ index da3d2dc..d7ad405 100644
  int mm3_coop_insert_slot(void)
  {
      int owner = picture_owner();
-@@ -1196,9 +1388,14 @@ bool mm3_coop_option(const char *name, const char *value)
+@@ -1196,9 +1389,14 @@ bool mm3_coop_option(const char *name, const char *value)
          if (strcmp(value,"on") && strcmp(value,"off")) return false;
          s_wait_both = !strcmp(value,"on");return true;
      }
@@ -591,7 +625,7 @@ index da3d2dc..d7ad405 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,16 +1533,19 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,16 +1534,19 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -1063,10 +1097,10 @@ index 0000000..8e4f459
 +def where(row):return [p['x'] for p in row['players']]
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..e61084f
+index 0000000..2695d59
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,122 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in the pit before Snake Man's last checkpoint and
@@ -1086,6 +1120,8 @@ index 0000000..e61084f
 +B through a ladder and a door, each player leading, also with "Wait for both".
 +Whoever holds must keep the charge, fire nothing on the way, and fire a full
 +charge on letting go; the other must never fire.
++Charge sound: each player holds B with the partner present, defeated, defeated
++halfway through the charge, or gone with Select. It must be heard throughout.
 +"""
 +import argparse,json,pathlib
 +from concurrent.futures import ThreadPoolExecutor
@@ -1167,10 +1203,21 @@ index 0000000..e61084f
 +        res=dict(rooms=rooms,kept=kept,early=early,lemons=lemons,full=full,after=plain,failures=rows[end+30]['failures'])
 +        ok=rooms[1]==rooms[0]+1 and not any(early) and not any(lemons) and not res['failures']
 +        return name,ok and all((kept[s]>=0x5C and full[s] and plain[s]==1) if holding[s] else (not kept[s] and not plain[s]) for s in (0,1)),res
++    def sound(job):
++        who,partner=job;name=f'charge-sound-{partner}-{who+1}';me,peer=pad(who),pad(who^1)
++        pokes=place(7347,0,200,60)+place(7347,1,232,60)+[x for f in range(7347,7700,100) for s in ((0,1) if partner in ('here','away') else (who,)) for x in poke(f,s,hurt=127)]
++        if partner in ('out','dies'):pokes+=poke(7400 if partner=='out' else 7560,who^1,high=1,y=20)
++        lines=[f'7480 {me}B',f'7680 {me}-']+([f'7380 {peer}SELECT',f'7476 {peer}-'] if partner=='away' else [])
++        _,rows=run.case(name,'charge',FIRST,lines,pokes,7700);p=lambda f,s:rows[f]['players'][s]
++        held=[f for f in range(7485,7678) if p(f,who)['charge']>=0x36 or f>7560];silent=[f for f in held if not rows[f]['charge_sound']]
++        gone=p(7670,who^1)['state']==14 or p(7670,who^1)['beam']==4 or rows[7670]['withdrawn']>0
++        res=dict(held=len(held),silent=len(silent),first=silent[:3],full=p(7670,who)['charge'],gone=gone,failures=rows[7698]['failures'])
++        return name,len(held)>120 and not silent and res['full']>=0x5C and gone==(partner!='here') and not res['failures'],res
 +    mm4=['--charge','on','--mm4-donor',str(a.donor.resolve())]
 +    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('magnet',[],['6800 HOLD 0022 01']),('wily2',[],['6405 HOLD 0022 0D']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
 +    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(f,l) for f in (floor,direct) for l in (0,1)]+[(leaving,0)]+[(pull,l) for l in (0,1)]
 +    jobs+=[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    jobs+=[(sound,(s,w)) for s in (0,1) for w in ('here','out','dies','away')]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)
