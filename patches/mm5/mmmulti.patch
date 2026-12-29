@@ -65,7 +65,7 @@ index 88096dd..8fbbfb6 100644
  experimental = true
  
 diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-index eddd6d1..7180c0b 100644
+index eddd6d1..efd6c4a 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 @@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
@@ -76,7 +76,33 @@ index eddd6d1..7180c0b 100644
  description = "Two simultaneous players. Assign controllers or keyboard in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
  default_enabled = false
  experimental = true
-@@ -71,6 +72,22 @@ label = "Mega Man"
+@@ -25,25 +26,6 @@ requires = ["mega-man-5-usa.character.protoman/protoman"]
+ feature = "coop"
+ id = "mega-man-5-usa.coop"
+ 
+-[[option]]
+-feature = "coop"
+-id = "coop-view"
+-label = "Two-player view"
+-type = "choice"
+-default = "shared"
+-[[option.choice]]
+-value = "shared"
+-label = "Shared screen"
+-[[option.choice]]
+-value = "split"
+-label = "Independent split screen"
+-[[option.choice]]
+-value = "p1"
+-label = "Independent: player one"
+-[[option.choice]]
+-value = "p2"
+-label = "Independent: player two"
+-
+ [[option]]
+ feature = "coop"
+ id = "wait-for-both"
+@@ -71,6 +53,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
  
@@ -401,7 +427,7 @@ index 53c4f23..bac14f5 100644
  int mm5_coop_menu_cursor(int seat);
  int mm5_coop_shared_left(int proposed,int width,int lo,int hi);
 diff --git a/src/mm5_host.c b/src/mm5_host.c
-index 14db452..9647aca 100644
+index 14db452..390e512 100644
 --- a/src/mm5_host.c
 +++ b/src/mm5_host.c
 @@ -31,17 +31,17 @@ static void activate_slowdown(void) {if(!mm5_net_locked())timing(262);}
@@ -425,25 +451,26 @@ index 14db452..9647aca 100644
  /* Mega Man 5's projection on the engine's Widescreen mod (cyc_widescreen.h). */
  static void engine_widescreen(void *ctx,bool on,const char *aspect) {
      (void)ctx;if(mm5_net_locked())return;
-@@ -60,13 +60,16 @@ static void activate_proto(void) {
+@@ -60,13 +60,15 @@ static void activate_proto(void) {
  }
  static void activate_coop(void) {
      if(mm5_net_locked())return;
 -    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off";
-+    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off",respawn[16]="true",no_ff[16]="true";
++    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",wait[16]="off",respawn[16]="true",no_ff[16]="true";
      nes_mod_option_value(package,"coop","player-one",roster,sizeof roster);
-     nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
+-    nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
      nes_mod_option_value(package,"coop","wait-for-both",wait,sizeof wait);
 +    nes_mod_option_value(package,"coop","checkpoint-respawn",respawn,sizeof respawn);
 +    nes_mod_option_value(package,"coop","disable-fast-forward",no_ff,sizeof no_ff);
      activate_proto();s_coop_roster=!strcmp(roster,"protoman");mm5_coop_set(1,s_coop_roster);
-     mm5_coop_view_set(!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0);
+-    mm5_coop_view_set(!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0);
++    mm5_coop_view_set(0); /* MMMulti: no view setting; a saved one is ignored */
      mm5_coop_wait_both_set(!strcmp(wait,"on"));
 +    mm5_coop_checkpoint_respawn_set(!strcmp(respawn,"true"));mm5_coop_no_fast_forward_set(!strcmp(no_ff,"true"));
  }
  NES_MOD_CONSTRUCTOR(register_mm5) {
      mm5_weapons_register();
-@@ -117,6 +120,12 @@ static bool option(void *ctx, const char *name, const char *value) {
+@@ -117,6 +119,12 @@ static bool option(void *ctx, const char *name, const char *value) {
          if(strcmp(value,"on") && strcmp(value,"off"))return false;
          mm5_coop_wait_both_set(!strcmp(value,"on"));return true;
      }
@@ -456,7 +483,45 @@ index 14db452..9647aca 100644
      if(!strcmp(name,"--coop-view")) {
          int mode=!strcmp(value,"shared")?0:!strcmp(value,"split")?1:!strcmp(value,"p1")?2:!strcmp(value,"p2")?3:-1;
          if(mode<0)return false;mm5_coop_view_set(mode);return true;
-@@ -205,6 +214,7 @@ static const RecompRuntimeUiItem menu_items[]={
+@@ -170,8 +178,7 @@ static void tcp(void *ctx) { (void)ctx; cyc_tcp_register("mm5_state", "MM5 state
+ static int menu_get(void *ctx,const RecompRuntimeUiItem *item,int *out) {
+     (void)ctx;
+     if(!strcmp(item->key,"mm5.coop_wait_both")){*out=mm5_coop_wait_both();return 1;}
+-    if(strcmp(item->key,"mm5.coop_view"))return 0;
+-    *out=mm5_coop_view_mode();return 1;
++    return 0;
+ }
+ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
+     (void)ctx;
+@@ -179,32 +186,20 @@ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
+         if(!mm5_coop_enabled() || mm5_net_locked() || value<0 || value>1)return 0;
+         mm5_coop_wait_both_set(value);return mm5_coop_wait_both()==value;
+     }
+-    if(strcmp(item->key,"mm5.coop_view") || !mm5_coop_enabled() || value<0 || value>3)return 0;
+-    if(mm5_net_locked() && (value!=0)!=mm5_coop_independent())return 0;
+-    mm5_coop_view_set(value);return mm5_coop_view_mode()==value;
++    return 0;
+ }
+ static int menu_enabled(void *ctx,const RecompRuntimeUiItem *item) {
+     (void)ctx;
+-    return (!strcmp(item->key,"mm5.coop_view") || !strcmp(item->key,"mm5.coop_wait_both")) && mm5_coop_enabled();
+-}
+-#ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
+-static bool menu_netplay_value_allowed(void *ctx,const RecompRuntimeUiItem *item,int value) {
+-    (void)ctx;
+-    return !strcmp(item->key,"mm5.coop_view") && mm5_net_locked() &&
+-        mm5_coop_independent() && value>=1 && value<=3;
++    return !strcmp(item->key,"mm5.coop_wait_both") && mm5_coop_enabled();
+ }
+-#endif
+-static const char *const view_choices[]={"Shared screen","Split screen","Player one","Player two"};
+ static const RecompRuntimeUiItem menu_items[]={
+-    {.key="mm5.coop_view",.section="Display",.label="Two-player view",
+-     .description="Choose a view. Online matches keep their camera mode.",
+-     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=3,.step=1,.choices=view_choices,.choice_count=4},
+     {.key="mm5.coop_wait_both",.section="Game",.label="Wait for both players",
+      .description="Wait at room exits. A lone survivor can continue.",
+      .type=RECOMP_RUNTIME_UI_BOOL,.minimum=0,.maximum=1,.step=1}
  };
  static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
  #endif
@@ -464,7 +529,7 @@ index 14db452..9647aca 100644
  const CycHostExtras *cyc_host_extras(void) {
      static const CycInputProfile profile = {
          .id = "megaman-weapons-1", .game_label = {"Previous weapon (L)", "Next weapon (R)"},
-@@ -226,9 +236,11 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -226,15 +221,14 @@ const CycHostExtras *cyc_host_extras(void) {
          {"--no-flicker", true, "on|off: retain complete actors beyond scanline and OAM limits"},
          {"--coop-view", true, "shared|split|p1|p2: co-op display and independent native cameras"},
          {"--coop-wait-both", true, "on|off: wait for both players at room exits (default off)"},
@@ -477,8 +542,14 @@ index 14db452..9647aca 100644
          .option = option, .options = options, .option_count = sizeof options/sizeof options[0], .input_profile = &profile,
  #ifdef CYC_WITH_RECOMP_UI
          .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof menu_items[0],.menu_callbacks=&menu_callbacks,
+-#ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
+-        .menu_netplay_value_allowed=menu_netplay_value_allowed,
+-#endif
+ #endif
+     };
+     return &extras;
 diff --git a/src/mm5_net.c b/src/mm5_net.c
-index 2cf986b..ad391f4 100644
+index 2cf986b..cc012a5 100644
 --- a/src/mm5_net.c
 +++ b/src/mm5_net.c
 @@ -14,7 +14,7 @@ static unsigned s_cli;
@@ -495,11 +566,11 @@ index 2cf986b..ad391f4 100644
      Mm5Settings c=mm5_host_settings();if(!cyc_session_mods_enabled())return c;
      const char *proto="mega-man-5-usa.character.protoman",*coop="mega-man-5-usa.coop";
 -    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");}
-+    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");}
++    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=0;c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");}
      if(!(s_cli&2)){c.proto=selected(proto,"protoman") || c.coop;c.mode=option_is(proto,"protoman","mode","protoman","protoman");}
      if(!(s_cli&4))c.weapons=selected("mega-man-5-usa.enhancement.weapons","weapons");
      if(!(s_cli&8))c.wide=selected(CYC_WIDESCREEN_PACKAGE,"widescreen");
-@@ -48,16 +48,16 @@ static Mm5Settings offer(void) {
+@@ -48,28 +48,20 @@ static Mm5Settings offer(void) {
      return c;
  }
  static int describe(Mm5Settings c,char *out,int cap) {
@@ -519,6 +590,18 @@ index 2cf986b..ad391f4 100644
      /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
      if(!nes_netplay_seat_point_enter("mega-man-5-usa.coop","coop",2))return 0;
      if(!s_saved){s_offline=mm5_host_settings();s_offline_offer=offer();s_offline_view=mm5_coop_view_mode();s_offline_video=cyc_video_mode();s_offline_width=cyc_video_width();s_saved=1;}
+     s_applying=1;int ok=mm5_host_apply_settings(c,nes_netplay_local_slot());
+-    /* The online catalog defers activation plugins. Keep its local view
+-     * preference while the host's shared/independent class stays sealed. */
+-    if(ok && c.independent && !(s_cli&1) && cyc_session_mods_enabled()) {
+-        const char *coop="mega-man-5-usa.coop";
+-        if(option_is(coop,"coop","coop-view","split","shared"))mm5_coop_view_set(1);
+-        else if(option_is(coop,"coop","coop-view","p1","shared"))mm5_coop_view_set(2);
+-        else if(option_is(coop,"coop","coop-view","p2","shared"))mm5_coop_view_set(3);
+-    }
+     s_applying=0;if(!ok)return 0;
+     s_sealed=1;
+     if(!c.independent)cyc_video_request_width(s_width);
 diff --git a/src/mm5_net.h b/src/mm5_net.h
 index 9207bfa..ff95072 100644
 --- a/src/mm5_net.h

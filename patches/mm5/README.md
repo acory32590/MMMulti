@@ -88,6 +88,13 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm5_coop.c`, `mm5_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm5_coop.c`, `mm5_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
 
+**Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
+view" setting is gone from the Mods page and the in-game menu, and a split or
+single-player view saved earlier is ignored. The code for those views stays in
+place, and the `--coop-view` switch still reaches it for tests. Where:
+`mm5_host.c`, `mm5_net.c` and the co-op `manifest.toml`. Checked by
+`tools/shared_view_check.py`.
+
 ## Co-op room changes
 
 As in MM2 (decided 2026-12-27).
