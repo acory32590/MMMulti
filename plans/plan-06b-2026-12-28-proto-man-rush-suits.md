@@ -193,7 +193,13 @@ states should stay compatible, because the pose is worked out each frame.
 **Chunk 2, frame list and brief:** done 2026-12-28.
 
 **Chunk 3, the look:** drawn 2026-12-28 (12 frames, one round of corrections),
-waiting for the developer.
+approved by the developer the same day.
+
+**Chunks 4 to 6, both suits and the scenes:** done 2026-12-28, see `patches/mm6/README.md`.
+87 frames: 28 Power and 23 Jet for play, 20 and 16 for the scenes. The art's home is
+`mm6_suit_art.h` in the port. The old head drawing is removed.
+
+**Chunk 7:** checks done (see the patch README); waiting for the developer's hand test.
 
 From chunk 2:
 

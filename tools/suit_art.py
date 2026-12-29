@@ -5,6 +5,8 @@ reference  Reads the cartridge's own suit frames from your ROM and writes a list
            build/, never in git. Also writes Proto Man's plain poses from the
            port's credited sheet, as text grids, for style and his helmet.
 draw       Turns text-grid art into pictures: ours beside the cartridge's.
+export     Writes the text-grid art as the port's mm6_suit_art.h. That header is
+           then the art's home; draw and check read it too.
 check      Lists what is wrong with text-grid art: missing frames, unknown
            letters, size, feet and body position, and frames too close to the
            cartridge's.
@@ -189,10 +191,17 @@ def write_grid(title, pixels, letters):
     return '\n'.join(lines) + '\n'
 
 
-def read_grids(path):
-    frames, current = {}, None
+def read_grids(path, suit=None):
+    frames, current, inside = {}, None, False
     for n, line in enumerate(pathlib.Path(path).read_text(encoding='utf-8').splitlines(), 1):
         line = line.rstrip()
+        if str(path).endswith('.h'):  # the port's header: one quoted row per line, a section per suit
+            section = re.fullmatch(r'static const char mm6_suit_(\w+)\[\]=', line)
+            inside = section[1] == suit if section else inside
+            quoted = re.fullmatch(r'"(.*)\\n";?', line)
+            if not inside or not quoted:
+                continue
+            line = quoted[1]
         head = re.fullmatch(r'\[([0-9A-F]{3}(?:/\d|\+shield)?)\] x=(-?\d+) y=(-?\d+)', line)
         if head:
             if head[1] in frames:
@@ -230,9 +239,21 @@ def reference(args):
     sheet(out / 'proto-man.png', cells, 6, 4)
 
 
+def export(args):
+    lines = ['/* MMMulti: Proto Man in the Rush Jet and Power suits (plan 6b). Original art,', ' * except his head, which follows the plain poses of the credited sheet.',
+             ' * One row of pixels per line; the format is described in MMMulti\'s', ' * tools/suit_art.py, which also draws and checks it. */', '#pragma once']
+    for suit, path in (('jet', args.jet), ('power', args.power)):
+        ours = read_grids(path, suit)
+        lines.append(f'static const char mm6_suit_{suit}[]=')
+        for k in sorted(ours, key=lambda k: (k[4:].startswith('s'), k[4:], k[:3])):
+            lines += [f'"{row}\\n"' for row in write_grid(k, ours[k], {c: c for c in COLORS}).splitlines()]
+        lines[-1] += ';'
+    pathlib.Path(args.out).write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
+
+
 def draw(args):
     """Rows of pairs: the cartridge's frame, then ours."""
-    ours, theirs = read_grids(args.art), cartridge(args.rom)[args.suit]
+    ours, theirs = read_grids(args.art, args.suit), cartridge(args.rom)[args.suit]
     picked = [k for k in sorted(ours, key=lambda k: (k[4:], k[:3])) if not args.only or k in args.only]
     cells = []
     for k in picked:
@@ -249,7 +270,7 @@ def same(ours, theirs):
 
 
 def check(args):
-    ours, theirs, wrong = read_grids(args.art), cartridge(args.rom)[args.suit], 0
+    ours, theirs, wrong = read_grids(args.art, args.suit), cartridge(args.rom)[args.suit], 0
     for k in sorted(ours, key=lambda k: (k[4:], k[:3])):
         base = k.removesuffix('+shield')
         if base not in theirs or (base != k and base != SHIELD[args.suit]):
@@ -269,7 +290,11 @@ def check(args):
         if far and not shield:
             notes.append(f'{len(far)} pixels more than 2 away from the cartridge\'s outline, first {far[0]}')
         alike = same(a, b)
-        if alike > args.alike:
+        if set(a.values()) == {'W'}:
+            # A white flash has no drawing in it, so only its shape can be checked: it must be one of our poses.
+            shape = any(set(o) == set(a) and set(o.values()) != {'W'} for o in ours.values())
+            notes = [] if shape else ['a white flash that is not the shape of a drawn frame']
+        elif alike > args.alike:
             notes.append(f'{alike:.0%} the same as the cartridge\'s frame')
         wrong += bool(notes)
         print('WRONG' if notes else 'ok   ', k, f'alike {alike:.0%}', '; '.join(notes))
@@ -294,6 +319,11 @@ def main():
             q.add_argument('--only', nargs='*', help='frame numbers')
         if run is check:
             q.add_argument('--alike', type=float, default=0.8, help='report frames more alike than this')
+    q = s.add_parser('export')
+    q.add_argument('--jet', required=True)
+    q.add_argument('--power', required=True)
+    q.add_argument('--out', required=True)
+    q.set_defaults(run=export)
     a = p.parse_args()
     return a.run(a) or 0
 
