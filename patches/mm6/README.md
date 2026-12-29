@@ -33,6 +33,7 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **The boss's health bar stays when the leading player is defeated.** Before, it vanished for the rest of the fight. | `shared_boss` in `mm6_coop.c` | Eight shared bytes after the actor table (`$63B`-`$642`: boss identity, timers, bar switch) were treated as each player's own, so the new leader's old copy switched the bar off. |
 | **Proto Man stays until the end of the weapon scene,** solo and co-op. Before, its last second and a half showed Mega Man. | `scene_held` in `mm6_view.c` | The game removes the player's body and holds the last picture. With no body, the original sprites were shown. |
 | **"Quick weapon switching" includes the Rush suits (plan 6b),** solo and for each player in co-op. Before, it skipped them and stopped working while one was on. After the last weapon come the Power suit and the Jet suit, if won. | `dispatch`, `owned`, `pose_restart` in `mm6_host.c` | A switch sets what the menu's own exit (`$95CC`) sets: suit, charge time, graphics, colours and the current pose's animation. A held charge and the player's shots are cancelled, as with a weapon, and the charging sound stops at once (`charge_silence`); before, it went on until another effect played. It goes on if the co-op partner is still charging. Suit changes are refused in a slide, as in the menu, and nothing changes during a Power punch. Leaving the Jet suit in the air starts a normal fall. |
+| **Proto Man has complete sprites in the Rush Power and Jet suits (plan 6b).** Before, he was Mega Man's suit with Proto Man's head on top. This covers every move, and the menu's suit-up scenes, which showed Mega Man. The floating head in co-op was the menu's portraits staying in place while the page scrolled away. | `mm6_suit_art.h`, `suit_art`, `suit_pose`, `mm6_proto_scene` in `mm6_proto.c`; `suit_body`, `suit_scene` in `mm6_view.c`; `portrait` in `mm6_menu.c` | The art is text, one letter per pixel, and is drawn in place of the player's sprites. The frame is chosen from the one the game's own animation shows, so movement, attacks and timing are untouched. His shield shows in a jump only when it would block, so never with "Character behavior" on "Mega Man behavior". Only the white hit burst, Rush and his beam stay the cartridge's. Proto Man now fades with the picture when a menu opens or closes; before, he stayed bright. |
 
 ## Testing (2026-12-28)
 
@@ -43,6 +44,14 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
   and switches in a jump, in flight, on a ladder, in a slide, with a held
   charge and during a punch. The charging sound stops on a switch and starts
   again with a new charge; those cases fail on the build before the fix.
+- **Proto Man's suit sprites:** the same file plays every suit animation, with
+  each "Character behavior" setting and "No sprite flicker" on and off, and the
+  suit-up scenes. The cartridge's suit red never shows on him; all nine cases
+  fail on the build before. `tools/suit_art.py check` compares each frame's
+  position and likeness with the cartridge's. Looked at by eye: ladders,
+  flight, punches, charging, and co-op in the shared, split and single views.
+- **Known, not changed:** in the split view, the other player's half of the
+  menu is garbled. It is in the oldest build at hand too.
 
 - **Blizzard Man hand test,** replayed: the boss bar stays after player 1 is
   defeated, and Proto Man stays until the scene fades out. `tests/coop/options.py`
