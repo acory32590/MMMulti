@@ -44,8 +44,7 @@ with the suits, for both characters.
   at most 32×32 pixels. The suits need their own sheet and loader.
 - The cartridge has about 50 frames for the two suits, including putting them
   on (animation table at `$8600`/`$8700` in bank `$20`). Some are shared or
-  repeated. Chunk 1 makes the exact list.
-
+  repeated. Chunk 2 makes the exact list.
 - "Quick weapon switching" (`dispatch` and `safe_for` in `mm6_host.c`) goes
   through the ten weapon slots only, and turns itself off while a suit is on
   (`$9B` isn't 0). So a suit can't be put on, taken off or changed with L or R.
