@@ -41,11 +41,17 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **A returning player lands on the floor, however high it is.** In Magnet Man's boss corridor they sank into it and stayed stuck in their beam. This also affected coming back with Select. | `mm3_coop_dispatch` in `mm3_coop.c` | The original's arrival (`$CD34`) falls without looking for ground until a height of 104 pixels (48 in Shadow Man's stage), which is below that floor. The landing now starts where the beam stops. |
 | **Both players drop into a boss room together.** Before, the partner hung in the air until the boss's health bar was full. | `mm3_coop_dispatch` in `mm3_coop.c` | Only the leader was run during a boss's entrance. The partner now gets the same fall and landing, without the health bar or controls. |
 | **Proto Man stands and walks through the new weapon scene,** and before he beams out of a boss room, in co-op and solo. Before, he was drawn as a beam the whole time. | `body_pose` in `mm3_proto.c` | It drew the beam for the whole state; only animation `$13` is the beam. |
+| **Magnet Man pulls both players,** and so do the stage's magnets, Doc Air Man's wind, Top Man's platforms and the fortress water currents. Before, only one player was ever pulled. | `push_other` in `mm3_coop.c` | These actors look at one player and store a push for that one (`$36`-`$38`). The other player now gets the same rule, worked out from their own position. |
 
 `--mm3-coop-log FILE` writes the co-op state of every frame, for the tests.
 
 ## Testing (2026-12-28)
 
+- **Magnet Man's pull:** `tests/coop/options.py` lets him pull two players who
+  touch nothing, each leading; the partner doesn't move on the previous build.
+  The hand-test fight where this was found, replayed: player 2 is now drawn to
+  him and stops 24 pixels away, as player 1 does. The other actors in that
+  row use the same code but have no test of their own.
 - **Boss doors:** `tests/coop/options.py` walks each player through both doors of
   Needle Man's Doc Robot stage with the partner out: option on, off, and
   defeated between the doors. The two "on" cases fail on the previous build.

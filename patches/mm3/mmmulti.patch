@@ -114,7 +114,7 @@ index cb41f43..1e35fed 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..aeec556 100644
+index da3d2dc..d53cbaf 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
 @@ -85,12 +85,15 @@ typedef struct {
@@ -330,7 +330,49 @@ index da3d2dc..aeec556 100644
  static void initialize(void)
  {
      memset(&E,0,sizeof E);
-@@ -667,16 +778,21 @@ int mm3_coop_dispatch(void)
+@@ -618,9 +729,41 @@ static int pool_boundary(uint16_t address)
+     C.current = (uint8_t)chosen; project_combat(&C.players[chosen]); poke(0x27, ram(0x360));
+     return 0;
+ }
++/* MMMulti: pushes ($36 direction, $37/$38 speed) that an actor applies to
++ * whoever it looks at. Only one player is looked at, so the other one was never
++ * pulled by Magnet Man, a stage magnet, Doc Air Man's wind, a Top Man platform
++ * or a water current. Give the other player the same rule from where they are;
++ * their own controller applies it, with walls, on their next frame. */
++static void push_other(unsigned slot)
++{
++    if (slot < 16 || slot >= 32 || !(ram(0x300+slot)&0x80)) return;
++    unsigned routine = ram(0x320+slot);
++    int seat = C.current^1, state = mm3_coop_read(seat,0x30), way = 0, sub = 0, speed = 1;
++    if (routine != 0x23 && routine != 0x38 && routine != 0xB7 &&
++        routine != 0xC1 && routine != 0xF4) return;
++    for (int s = 0; s < 2; s++) if (simulation_read(s,0x5B) == (int)slot || simulation_read(s,0x5C) == (int)slot) return; /* frozen */
++    if (!alive(seat) || L.teleport[seat] || state == 0x0E) return;
++    int dx = position(seat) - ram(0x360+slot) - ram(0x380+slot)*256, dy = mm3_coop_read(seat,0x3C0) - ram(0x3C0+slot);
++    int facing = ram(0x4A0+slot), flip = ram(0x580+slot)&0x40, near = abs(dx);
++    dy = mm3_coop_read(seat,0x3E0) ? 256 : abs(dy);
++    if (routine == 0xC1) { /* only while he pulls, and towards him */
++        if ((ram(0x300+slot)&15) == 4 && near >= 0x18) way = dx < 0 ? 1 : 2;
++    } else if (routine == 0x23) {
++        if (dy < 0x1C && near < 0x68 && (flip ? dx < 0 : dx >= 0)) way = flip ? 2 : 1;
++    } else if (routine == 0x38) {
++        if ((ram(0x300+slot)&15) && near < 0x16 && dy < 0x15) way = facing&2 ? 2 : 1;
++    } else if (routine == 0xF4) {
++        if (near < 0x18 && dy < 0x14 && !(facing&8)) { way = facing&2 ? 2 : 1;speed = 2; }
++    } else if (!ram(0x500+slot) && !ram(0x520+slot)) { /* a tornado that has started to blow */
++        way = facing&3;sub = ram(0x400+slot);speed = ram(0x420+slot);
++    }
++    if (!way) return;
++    personal_write(seat,0x36,way);personal_write(seat,0x37,sub);personal_write(seat,0x38,speed);
++}
+ static int enemy_done(uint16_t address)
+ {
+     (void)address;
++    if (s_on && C.initialized && !T.active && !s_inside && !C.scope && !cyc_mod_isolated()) push_other(ram(0xEF));
+     if (!s_on || !C.ai || s_inside || C.scope || cyc_mod_isolated()) return 0;
+     CycModRegs r = {0}; cyc_mod_regs(&r);
+     if (r.s != C.ai_stack) return 0;
+@@ -667,16 +810,21 @@ int mm3_coop_dispatch(void)
           * both controllers instead of following until a stage exit. */
          follow_partner();T.active = 0;
      }
@@ -356,7 +398,7 @@ index da3d2dc..aeec556 100644
      int guest = C.anchor ^ 1;
      if ((E.waiting|E.resume)&(1u<<guest)) return 0;
      CycModRegs original = {0}, r; cyc_mod_regs(&original); r = original;
-@@ -685,16 +801,26 @@ int mm3_coop_dispatch(void)
+@@ -685,16 +833,26 @@ int mm3_coop_dispatch(void)
      s_inside = 1; C.current = (uint8_t)guest; project(&C.players[guest]); controls(&C.players[guest]);
      int teleport = L.teleport[guest];
      if (teleport) { poke(0x14, 0); poke(0x16, 0); poke(0x39, 2); }
@@ -386,7 +428,7 @@ index da3d2dc..aeec556 100644
      if (ok && teleport == TELE_OUT && ram(0x3E0)) {
          L.teleport[guest] = TELE_HIDDEN; poke(0x300, 0);
      } else if (ok && teleport == TELE_OPEN && !ram(0x30)) {
-@@ -706,7 +832,7 @@ int mm3_coop_dispatch(void)
+@@ -706,7 +864,7 @@ int mm3_coop_dispatch(void)
          poke(0x30, ram(0x3D)); poke(0x3D, 0);
          if (ram(0x30) == 0x0E) { if (!alive(C.anchor)) sound(0xF2); sound(0x17); }
      }
@@ -395,7 +437,7 @@ index da3d2dc..aeec556 100644
      if (ok) { capture(&C.players[guest]); C.updates++; } else C.failures++;
      C.current = C.anchor; project(&C.players[C.anchor]); s_inside = 0;
      for (unsigned i = 0; i < 4; i++) poke(0x14 + i, input[i]);
-@@ -879,25 +1005,51 @@ static void select_tick(void)
+@@ -879,25 +1037,51 @@ static void select_tick(void)
              transport(seat,0,0,0,0); L.hold[seat] = 0; L.armed[seat] = 0;
          }
      }
@@ -451,7 +493,7 @@ index da3d2dc..aeec556 100644
      if (!alive(C.anchor) && alive(C.anchor ^ 1)) {
          change_anchor(C.anchor^1);
          poke(0x14, 0); poke(0x16, C.players[C.anchor].held);
-@@ -905,6 +1057,7 @@ void mm3_coop_frame_end(void)
+@@ -905,6 +1089,7 @@ void mm3_coop_frame_end(void)
      poke(0x15, 0); poke(0x17, 0); poke(0x98, 0);
      for (int i = 0; i < 2; i++) C.players[i].previous = C.players[i].held;
  }
@@ -459,7 +501,7 @@ index da3d2dc..aeec556 100644
  void mm3_coop_frame_begin(void)
  {
      L.advanced = 0;
-@@ -1041,6 +1194,9 @@ void mm3_coop_primary_done(void)
+@@ -1041,6 +1226,9 @@ void mm3_coop_primary_done(void)
  int mm3_coop_primary_seen(void) { return P.seen; }
  static int picture_owner(void)
  { return P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown) ? P.shown_owner : C.anchor; }
@@ -469,7 +511,7 @@ index da3d2dc..aeec556 100644
  int mm3_coop_insert_slot(void)
  {
      int owner = picture_owner();
-@@ -1196,9 +1352,14 @@ bool mm3_coop_option(const char *name, const char *value)
+@@ -1196,9 +1384,14 @@ bool mm3_coop_option(const char *name, const char *value)
          if (strcmp(value,"on") && strcmp(value,"off")) return false;
          s_wait_both = !strcmp(value,"on");return true;
      }
@@ -485,7 +527,7 @@ index da3d2dc..aeec556 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,14 +1497,17 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,14 +1529,17 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -924,10 +966,10 @@ index 0000000..8e4f459
 +def where(row):return [p['x'] for p in row['players']]
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..1456529
+index 0000000..e61084f
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,109 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in the pit before Snake Man's last checkpoint and
@@ -939,6 +981,7 @@ index 0000000..1456529
 +High floor (Magnet Man, whose corridor is above the height where the original
 +starts looking for ground): the partner must land beside the leader and be able
 +to walk, and both must fall into the boss room together.
++Magnet Man's pull: both players must be drawn to him, whoever leads.
 +No corridor (Wily stage 2): the door opens on the boss, and the partner must
 +still arrive.
 +Leaving: Proto Man must stand while the boss-clear state waits, then beam out.
@@ -991,6 +1034,15 @@ index 0000000..1456529
 +        a,b=rows[8098]['players'][leader],rows[8098]['players'][partner]
 +        res=dict(pages=[a['x']>>8,b['x']>>8],state=b['state'],beam=b['beam'],y=[a['y'],b['y']],failures=rows[8098]['failures'])
 +        return name,res['pages']==[10,10] and b['state']!=14 and not b['beam'] and a['y']==b['y'] and not res['failures'],res
++    def pull(leader):
++        name=f'magnet-pull-{leader+1}';me=pad(leader)
++        pokes=place(7347,0,18*256+200,84)+place(7347,1,18*256+200,84)
++        for f in range(7347,8500,60):pokes+=poke(f,leader,hurt=127)+poke(f,leader^1,hurt=127)
++        lines=[f'7460 {me}RIGHT',f'7722 {me}RIGHT+A',f'7740 {me}RIGHT',f'7760 {me}RIGHT+A',f'7790 {me}RIGHT',f'8000 {me}-']
++        _,rows=run.case(name,'magnet',MAGNET_DOOR,lines,pokes,8500);p=lambda f,s:rows[f]['players'][s]
++        # Nobody touches a button here: he starts pulling from the right of the room at 8348.
++        moved=[[p(f,s)['x']-p(8340,s)['x'] for f in (8380,8480)] for s in (0,1)]
++        return name,all(m[1]-m[0]==100 for m in moved),dict(moved=moved)
 +    def leaving(_):
 +        _,rows=run.case('leaving','plain',FIRST,[],place(7347,0,200,60)+place(7347,1,232,60)+poke(7400,0,high=1,y=20)+[x for f in range(7347,7600,60) for x in poke(f,1,hurt=127)]+poke(7500,1,state=13,active=0x80),7600)
 +        shown=lambda a,b:{rows[f]['pose'] for f in range(a,b)}
@@ -1020,7 +1072,7 @@ index 0000000..1456529
 +        return name,ok and all((kept[s]>=0x5C and full[s] and plain[s]==1) if holding[s] else (not kept[s] and not plain[s]) for s in (0,1)),res
 +    mm4=['--charge','on','--mm4-donor',str(a.donor.resolve())]
 +    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('magnet',[],['6800 HOLD 0022 01']),('wily2',[],['6405 HOLD 0022 0D']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(f,l) for f in (floor,direct) for l in (0,1)]+[(leaving,0)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(f,l) for f in (floor,direct) for l in (0,1)]+[(leaving,0)]+[(pull,l) for l in (0,1)]
 +    jobs+=[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
