@@ -29,9 +29,18 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. It already worked where the corridor is a checkpoint; the Dr. Cossack and Dr. Wily stages have none there, and two robot master stages have it one screen too early. | `after_horizontal_scroll` in `mm4_coop.c` | The cartridge's room list marks the corridor and boss room (`$10`). A player defeated between the doors stays out at the second one. |
 | **A player can return under water.** In Dive Man's flooded boss corridor a defeated player never came back, and Select couldn't bring one back either. | `open_class`, used by `safe_arrival` in `mm4_coop.c` | The check for standing room accepted only open air (`$00`), not water (`$60`). |
 | **Both players can walk on the ice in the first Dr. Cossack stage.** Before, a player standing still kept the other from getting going. | `addresses` in `mm4_coop.c` | The speed carried over ice (`$A3`–`$A8`) was shared; each player now has their own. Save states keep their size. |
+| **Player 2 walks at the normal speed after being hit.** Before, a hit left them at less than half speed until they slid, died or returned. | `private_step` in `mm4_coop.c` | The original's main loop (`$C788`) restores the walking speed every frame; the partner's step didn't. |
+| **A returned player is drawn where they stand.** Before, in a scrolled room, they were drawn up to about 120 pixels away and seemed to stand on nothing. | `start_arrival` in `mm4_coop.c` | The flag that places a body relative to the camera (`$528`, bit `$10`) was missing. |
+| **The whole shared screen shows the room** in Dive Man's tide rooms. Before, a box around the leader showed the sky and the strip beside it showed floor pieces. | `mm4_wide_background` in `mm4_wide.c` | The game scrolls the sky from its second screen page, which isn't part of the room's map. |
+| **Players and enemies are no longer cut off** at the leader's own left edge in the shared view. | `mm4_wide.c`, `mm4_view.c`, `mm4_coop.c` | The console's hidden left 8 pixels were also hidden in the middle of the shared picture. |
 
 ## Testing (2026-12-27)
 
+- **Dive Man hand test,** replayed: the room is drawn whole and player 2 stands
+  on the floor after the first checkpoint. `tests/coop/options.py` checks the
+  returned player's placing and speed, and walking after a knockback; three
+  of its four results fail on the previous build (player 1 was never slowed).
+  The two picture fixes were checked by picture only.
 - **Boss doors (2026-12-28):** `tests/coop/options.py` walks each player through
   both doors of the first Dr. Cossack stage with the partner out: option on,
   off, and defeated between the doors. On the previous build the two "on" cases
