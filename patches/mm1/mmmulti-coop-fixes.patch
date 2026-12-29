@@ -1,3 +1,51 @@
+diff --git a/game_widescreen.c b/game_widescreen.c
+index 917f169..cab1b8b 100644
+--- a/game_widescreen.c
++++ b/game_widescreen.c
+@@ -164,10 +164,11 @@ int mm1_world_probe(int x,int y) {
+     int block=level[ptr-0x8000+((x&255)/32)*8+y/32],quad=((x&16)?2:0)+((y&16)?1:0);
+     return R(0xCD46+R(0x31)*4+(level[block*4+quad]>>6));
+ }
+-static int game_bg(int wx,int wy,int *tile,int *pal) {
+-    if(wx<0 || wy<0 || wy>=240 || wx/256<R(0x27) || wx/256>R(0x28) || !cache_rom())return 0;
++/* The 32x32 block at a stage position, with closed doors; -1 for none. */
++static int level_block(int wx,int wy) {
++    if(wx<0 || wx>=48*256 || wy<0 || wy>=240 || !cache_rom())return -1;
+     int room=level[0xC00+wx/256],ptr=level[0xC30+room*2]|(level[0xC31+room*2]<<8);
+-    if(ptr<0x8000 || ptr+64>0xC000)return 0;
++    if(ptr<0x8000 || ptr+64>0xC000)return -1;
+     int block=level[ptr-0x8000+((wx&255)/32)*8+wy/32];
+ #ifdef MM1_PROFILE_USA
+     if(!R(0x68))for(int index=0;index<256;index+=6) {
+@@ -178,11 +179,28 @@ static int game_bg(int wx,int wy,int *tile,int *pal) {
+         }
+     }
+ #endif
++    return block;
++}
++static int level_bg(int wx,int wy,int *tile,int *pal) {
++    int block=level_block(wx,wy);if(block<0)return 0;
+     int quad=((wx&16)?2:0)+((wy&16)?1:0);
+     *tile=(level[block*4+quad]*4+((wx&8)?2:0)+((wy&8)?1:0))&255;
+     *pal=(level[0x300+block]>>(((wy&16)?4:0)+((wx&16)?2:0)))&3;
+     return 1;
+ }
++static int game_bg(int wx,int wy,int *tile,int *pal) {
++    return wx>=0 && wx/256>=R(0x27) && wx/256<=R(0x28) && level_bg(wx,wy,tile,pal);
++}
++/* MMMulti: put one whole screen of the stage into its nametable at once. */
++int mm1_world_show_screen(int screen) {
++    uint8_t page[1024]={0};
++    for(int y=0;y<30;y++)for(int x=0;x<32;x++) {
++        int tile,pal;if(!level_bg(screen*256+x*8,y*8,&tile,&pal))return 0;
++        page[y*32+x]=(uint8_t)tile;
++    }
++    for(int at=0;at<64;at++)page[960+at]=level[0x300+level_block(screen*256+(at&7)*32,(at/8)*32)];
++    return cyc_mod_ciram_upload((size_t)(screen&1)*1024,page,sizeof page);
++}
+ int mm1_world_exit_allowed(int direction,int camera,int flags) {
+     if(direction<1||direction>4||(direction==1&&!(flags&16))||(camera&255)||!cache_rom())return 0;
+     int order=R(0x29),screen=camera>>8;
 diff --git a/mm1_charge.c b/mm1_charge.c
 index e91d4a9..fb1c5c6 100644
 --- a/mm1_charge.c
@@ -84,7 +132,7 @@ index 715c54a..2af1a45 100644
 +void mm1_charge_room_enter(void);
  const CycHostExtras *mm1_charge_extras(void);
 diff --git a/mm1_coop.c b/mm1_coop.c
-index 6fa528b..a90b0c3 100644
+index 6fa528b..3303bd3 100644
 --- a/mm1_coop.c
 +++ b/mm1_coop.c
 @@ -2,6 +2,7 @@
@@ -159,7 +207,7 @@ index 6fa528b..a90b0c3 100644
      C.waiting|=(uint8_t)(1u<<seat);C.select_hold[seat]=C.select_armed[seat]=0;return 1;
  }
  static int room_gate(uint16_t address) {
-@@ -475,9 +492,16 @@ static int room_begin(uint16_t address) {
+@@ -475,9 +492,28 @@ static int room_begin(uint16_t address) {
      (void)address;if(!enabled||!C.initialized||C.wiping||cyc_mod_isolated())return 0;
      int other=C.anchor^1;Player *p=&C.players[other];if(p->dead||p->teleport||(C.withdrawn&(1u<<other)))return 0;
      capture(&C.players[C.anchor]);C.current=(uint8_t)other;project(p);
@@ -175,10 +223,22 @@ index 6fa528b..a90b0c3 100644
 +        C.building.mask=0;C.view_ready=1;
 +    }else prepare_guest_picture(0);
 +    mm1_sprites_room_enter();C.pair_ready=1;return 0;
++}
++/* MMMulti: the game draws the next screen 8 pixels per frame before a room
++ * scrolls, and the one beyond it afterwards ($A0D8), so each room change held
++ * the picture still for half a second twice. Put the finished screen there at
++ * once instead, as in Mega Man 2. Stage starts and the Wily teleporters keep
++ * the original drawing, and so do screens it would skip or draw in part. */
++static int room_draw(uint16_t address) {
++    (void)address;if(!enabled||!C.initialized||C.wiping||cyc_mod_isolated()||!R(0x26)||R(0xB0)||R(0xBF)||!(R(0xFF)&0x80))return 0;
++    CycModRegs r={0};cyc_mod_regs(&r);int screen=r.a;
++    if(screen<R(0x27)||screen>=48||!mm1_world_show_screen(screen))return 0;
++    /* What the original leaves behind, with no half-drawn columns queued. */
++    W(0x04,255);W(0x05,screen-1);W(0x0C,0);W(0x0D,0);W(0x1C,0);W(0x2F,0);return 1;
  }
  static int controller_completed(uint16_t address) {
      (void)address;if(!enabled||!C.skip_controller||cyc_mod_isolated())return 0;
-@@ -783,7 +807,7 @@ static int world_next(uint16_t address) {
+@@ -783,7 +819,7 @@ static int world_next(uint16_t address) {
              int screen=mm1_coop_read(seat,0x460),y=mm1_coop_read(seat,0x600);
              if(screen<R(0x27)||screen>R(0x28)||y<16||y>222)continue;
              int at=screen>=R(0xC2E0+R(0x31))?2:screen>=R(0xC2D4+R(0x31))?1:0;
@@ -187,7 +247,7 @@ index 6fa528b..a90b0c3 100644
          }
      }return 0;
  }
-@@ -847,7 +871,11 @@ void mm1_coop_frame_begin(void) {
+@@ -847,7 +883,11 @@ void mm1_coop_frame_begin(void) {
      capture(&C.players[C.current]);C.current=C.anchor;project(&C.players[C.anchor]);C.world.refill_active=0;
  }
  void mm1_coop_draw_begin(void) {
@@ -200,7 +260,7 @@ index 6fa528b..a90b0c3 100644
      if(!enabled||!C.initialized||C.drawing||cyc_mod_isolated()||C.current==C.anchor||C.world.draw_active)return;
      CycModRegs r={0};cyc_mod_regs(&r);C.world.draw_active=1;C.world.draw_owner=C.current;C.world.draw_stack=r.s;
      C.world.draw_total=R(0x54);W(0x54,mm1_coop_total());
-@@ -920,6 +948,8 @@ void mm1_coop_video_latch(void) {
+@@ -920,6 +960,8 @@ void mm1_coop_video_latch(void) {
      if(C.pair_ready&&C.view_ready&&mm1_coop_independent_scene()) {
          for(int seat=0;seat<2;seat++) {
              C.view_shown[seat]=C.view_build[seat];C.view_shown[seat].origin=(int16_t)(C.view_shown[seat].camera-(R(0x1B)*256+R(0x1A)));
@@ -209,7 +269,7 @@ index 6fa528b..a90b0c3 100644
              mm1_video_private_latch(seat);
          }
          C.view_visible=C.primary_seen;C.view_ready=0;
-@@ -928,6 +958,10 @@ void mm1_coop_video_latch(void) {
+@@ -928,6 +970,10 @@ void mm1_coop_video_latch(void) {
          if(C.shown_guest_owner==C.shown_owner)C.shown.mask=0;
          if(C.shown.mask)mm1_video_private_latch(C.shown_guest_owner);C.pair_ready=0;}
      C.shown.origin=(int16_t)(C.shown.camera-(R(0x1B)*256+R(0x1A)));
@@ -220,7 +280,16 @@ index 6fa528b..a90b0c3 100644
      C.insert_slot=C.primary_cursor;if(!C.primary_seen)C.shown.mask=0;
      for(int slot=0;slot<64;slot++)if(C.primary_build_mask&(1ull<<slot)) {
          int match=1;for(int i=0;i<4;i++)if(C.primary_oam[slot*4+i]!=R(0x200+slot*4+i))match=0;
-@@ -1126,6 +1160,8 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -1035,7 +1081,7 @@ static void set_enabled(int on) {
+     enabled=on!=0;mm1_proto_coop_enable(enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.death",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.room-next",enabled);nes_mod_set_function_hook_enabled("mm1.coop.room-previous",enabled);
+-    nes_mod_set_function_hook_enabled("mm1.coop.room-gate",enabled);
++    nes_mod_set_function_hook_enabled("mm1.coop.room-gate",enabled);nes_mod_set_function_hook_enabled("mm1.coop.room-draw",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.controller-completed",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.shared-after-controller",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.boss-ai-begin",enabled);nes_mod_set_function_hook_enabled("mm1.coop.boss-ai-end",enabled);
+@@ -1126,6 +1172,8 @@ static bool option(void *ctx,const char *name,const char *value) {
      (void)ctx;if(mm1_net_locked()&&strcmp(name,"--coop-view"))return false;
      if(!strcmp(name,"--coop-report")){report=fopen(value,"w");return report!=NULL;}
      if(!strcmp(name,"--coop-wait-both")){if(strcmp(value,"on")&&strcmp(value,"off"))return false;wait_both=!strcmp(value,"on");return true;}
@@ -229,7 +298,7 @@ index 6fa528b..a90b0c3 100644
      if(!strcmp(name,"--coop-view")) {
          if(strcmp(value,"shared")&&strcmp(value,"split")&&strcmp(value,"p1")&&strcmp(value,"p2"))return false;
          int next=!strcmp(value,"split")?1:!strcmp(value,"p1")?2:!strcmp(value,"p2")?3:0;
-@@ -1149,13 +1185,15 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -1149,13 +1197,15 @@ static bool option(void *ctx,const char *name,const char *value) {
      if(strcmp(name,"--coop"))return false;if(strcmp(value,"on")&&strcmp(value,"off"))return false;
      set_enabled(!strcmp(value,"on"));return enabled==!strcmp(value,"on");
  }
@@ -248,7 +317,7 @@ index 6fa528b..a90b0c3 100644
      set_enabled(1);
  }
  static void tcp_view(int id,const char *line) {
-@@ -1170,10 +1208,13 @@ const CycHostExtras *mm1_coop_extras(void) {
+@@ -1170,10 +1220,13 @@ const CycHostExtras *mm1_coop_extras(void) {
          {"--coop-p1",true,"megaman|protoman: complementary character roster"},
          {"--coop-view",true,"shared|split|p1|p2: co-op view"},
          {"--coop-wait-both",true,"on|off: wait for both players at native room links (default off)"},
@@ -263,8 +332,16 @@ index 6fa528b..a90b0c3 100644
  }
  NES_MOD_CONSTRUCTOR(register_mm1_coop) {
  #ifdef MM1_PROFILE_USA
+@@ -1194,6 +1247,7 @@ NES_MOD_CONSTRUCTOR(register_mm1_coop) {
+        !nes_mod_register_function_entry_plugin("mm1.coop.private-oam-full",0xD2A6,private_oam_full)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.room-next",0x92A6,room_begin)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.room-previous",0x925B,room_begin)||
++       !nes_mod_register_function_entry_plugin("mm1.coop.room-draw",0xA0D8,room_draw)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.room-gate",0x9207,room_gate)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.controller-completed",0x918A,controller_completed)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.shared-after-controller",0x918D,shared_after_controller)||
 diff --git a/mm1_coop.h b/mm1_coop.h
-index 8632f57..dc5a546 100644
+index 8632f57..a422468 100644
 --- a/mm1_coop.h
 +++ b/mm1_coop.h
 @@ -25,8 +25,12 @@ int mm1_coop_independent_scene(void);
@@ -280,6 +357,13 @@ index 8632f57..dc5a546 100644
  int mm1_coop_view_rects(int left[2]);
  int mm1_coop_shared_focus(int *center);
  int mm1_coop_shared_left(int fallback,int width,int left,int right);
+@@ -57,5 +61,6 @@ int mm1_world_prepare(void);
+ int mm1_world_probe(int x,int y);
+ int mm1_world_exit_allowed(int direction,int camera,int flags);
+ int mm1_world_rebase(int camera);
++int mm1_world_show_screen(int screen);
+ void mm1_world_cancel_rebase(void);
+ const CycHostExtras *mm1_coop_extras(void);
 diff --git a/mm1_host.c b/mm1_host.c
 index 089973f..505cc99 100644
 --- a/mm1_host.c
@@ -695,10 +779,10 @@ index 4bff734..d941abb 100644
  [[plugin]]
 diff --git a/tests/charge/held.py b/tests/charge/held.py
 new file mode 100644
-index 0000000..3bfcdf7
+index 0000000..0559469
 --- /dev/null
 +++ b/tests/charge/held.py
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,62 @@
 +"""A charge held through a room change or an energy refill stays charged and fires no extra shot.
 +In co-op both players charge, and both keep it whoever leads.
 +
@@ -730,6 +814,7 @@ index 0000000..3bfcdf7
 +                    # The partner stands below, or with the wait option climbs to the exit later.
 +                    values=body if s==seat else {**body,0x600:40} if wait else {**body,0x600:180,0x400:0,0x420:64,0x30:0}
 +                    for addr,value in values.items():pokes+=['--coop-test-poke',f'1490:{s}:{addr:X}:{value:X}']
++                    pokes+=['--coop-test-poke',f'1700:{s}:55:FF'] # still safe from enemies when B is released
 +                if wait:lines+=[f'1540 {other}B+UP',f'1600 {other}B']
 +            else:lines+=[f'1490 POKE {addr:04X} {value:02X}' for addr,value in body.items()]
 +        lines+=[f'1850 {key}-',*([f'1850 {other}-'] if seat else [])]
@@ -786,6 +871,20 @@ index 5a8401f..874f123 100644
      (a.out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n');print(json.dumps(summary))
  
  if __name__=='__main__':main()
+diff --git a/tests/coop/content.py b/tests/coop/content.py
+index 0d7594b..f8ecbf3 100644
+--- a/tests/coop/content.py
++++ b/tests/coop/content.py
+@@ -56,6 +56,9 @@ if stage==8:
+  # that wraps to253. The real attack must remove the last native4-unit orb.
+  prerequisites[0x6C1]=4
+  prerequisites[0x6D0]=1
++ # The orbs' pattern depends on the frame the fight starts. Here the first
++ # one flies right at this height, just ahead of the shot.
++ prerequisites.update({0x480:130,0x600:63})
+ raw(attack-1,prerequisites)
+ lines += [f'{attack} B',f'{attack+1} -']
+ if stage==6:personal(2850,2,{0x6A:28,0x55:255})
 diff --git a/tests/coop/controls.py b/tests/coop/controls.py
 index 2cc48ff..f40c02b 100644
 --- a/tests/coop/controls.py
@@ -856,7 +955,7 @@ index e20e9e6..8a6da72 100644
              assert final['lives']==1 and final['retries']==1 and all(x//256==10 for x in final['x']),final
 diff --git a/tests/coop/room_picture.py b/tests/coop/room_picture.py
 new file mode 100644
-index 0000000..cb960f9
+index 0000000..9383db3
 --- /dev/null
 +++ b/tests/coop/room_picture.py
 @@ -0,0 +1,91 @@
@@ -923,16 +1022,16 @@ index 0000000..cb960f9
 +        rows=[json.loads(l) for l in (a.out/(name+'.jsonl')).read_text().splitlines()]
 +        lead,other=seat-1,2-seat
 +        start=next(r['frame'] for r in rows if r['frame']>=1491 and (r['x'][0],r['y'][0])==(r['x'][1],r['y'][1]))
-+        drawn=[(r['frame'],r['special'][lead]['art']['anchor'],r['special'][other]['art']['anchor']) for r in rows if start<r['frame']<(1585 if ladder else 1546)]
++        drawn=[(r['frame'],r['special'][lead]['art']['anchor'],r['special'][other]['art']['anchor']) for r in rows if start<r['frame']<(1553 if ladder else 1514)]
 +        # Mid-scroll at a door the partner's record keeps an older camera that
 +        # painting corrects, so the picture is what counts there.
 +        apart=[d for d in drawn if d[1][0]!=d[2][0] or d[1][1]!=d[2][1] or not 0<=d[1][0]<256]
-+        # Before the scroll, the place where the partner stood must not hold them.
-+        # The four drawing modes share one background there.
++        # The place where the partner stood must not hold them. The four drawing
++        # modes share one background there, also while the ladder's room scrolls.
 +        x=away[0x480];y=away.get(0x600,148)
 +        spots={f:box(png(a.out/f'{name}_{f:05d}.png'),x-12,y-14,x+12,y+10) for f in (1510,1520)}
 +        # The door scroll carries the runners from x=222 to x=122 on a plain sky.
-+        if not ladder:spots[1560]=box(png(a.out/f'{name}_01560.png'),176,144,200,166)
++        if not ladder:spots[1530]=box(png(a.out/f'{name}_01530.png'),176,144,200,166)
 +        return name,dict(start=start,frames=len(drawn),apart=apart[:1]),spots
 +    jobs=[(link,seat,view,steady) for link in ('ladder','door') for seat in (1,2) for view in ('shared','split') for steady in (0,1)]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(case,jobs))
@@ -945,7 +1044,7 @@ index 0000000..cb960f9
 +        for f in (1510,1520):
 +            clean=min(r['colors'][f] for _,r,_ in group)
 +            failed+=[(name,f,r['colors'][f],clean) for name,r,_ in group if r['colors'][f]>clean]
-+        failed+=[(name,r) for name,r,_ in group if r['frames']<50 or r['apart'] or r['colors'].get(1560,9)<4]
++        failed+=[(name,r) for name,r,_ in group if r['frames']<(50 if name.startswith('ladder') else 20) or r['apart'] or r['colors'].get(1530,9)<4]
 +    print(json.dumps(results,indent=1))
 +    assert not failed,failed
 +    (a.out/'summary.json').write_text(json.dumps(dict(result='pass',cases=results),indent=2)+'\n')
@@ -978,3 +1077,20 @@ index 249bcfa..f7824aa 100644
      (a.out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n');print(json.dumps(summary))
  
  if __name__=='__main__':main()
+diff --git a/widescreen_hooks_usa.toml b/widescreen_hooks_usa.toml
+index 5e2c3c5..06c38e0 100644
+--- a/widescreen_hooks_usa.toml
++++ b/widescreen_hooks_usa.toml
+@@ -378,6 +378,12 @@ addr = 0x92A6
+ bank = 5
+ bytes = "20 05 A1 A6 28 E8 8A 48"
+ 
++[[mod_function_hook]]
++id = "mm1.coop.room-draw"
++addr = 0xA0D8
++bank = 5
++bytes = "85 05 A2 FF 86 04 A9 00"
++
+ [[mod_function_hook]]
+ id = "mm1.coop.room-gate"
+ addr = 0x9207
