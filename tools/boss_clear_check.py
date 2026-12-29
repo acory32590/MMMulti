@@ -74,7 +74,9 @@ def mm1(out):
     if out is not None:
         poke(2150, out, {0x600: 0xEC, 0x680: 0xFE})
     else:
-        poke(2200, 0, {0x480: 0xA0, 0x55: 0xFF})
+        # Player 1 shoots back at the corner player 2 shoots from: the boss may stand on either.
+        poke(2200, 0, {0x480: 66, 0x600: 148, 0x420: 0, 0x55: 0xFF})
+        lines += tap(0, 'B', range(2208, 2500, 8))
     poke(2200, alive, {0x480: 28, 0x600: 148, 0x420: 64, 0x680: 0, 0x55: 255})
     # The reward falls below the room's raised blocks; skip that short walk.
     poke(2600, alive, {0x480: 128, 0x600: 180, 0x55: 255})
