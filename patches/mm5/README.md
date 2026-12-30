@@ -88,6 +88,8 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm5_coop.c`, `mm5_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm5_coop.c`, `mm5_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
 
+**No longer marked experimental** (developer, 2026-12-29): Co-op and Proto Man.
+
 **Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
 view" setting is gone from the Mods page and the in-game menu, and a split or
 single-player view saved earlier is ignored. The code for those views stays in
@@ -104,10 +106,20 @@ As in MM2 (decided 2026-12-27).
 | **The partner joins the leader as soon as a room change starts** and scrolls along, whoever leads. Before, they beamed out and beamed back in afterwards. Holding Select to leave or rejoin still uses the beam. | `scene_start`, `follow_body`, `follow_arrivals` and `mm5_coop_build` in `mm5_coop.c` | The partner copies the leader's body and script state until the leader has control again. Health, weapon, energy and colors stay their own. A partner who left with Select stays out; one on the way back joins the leader. If the leader dies on the way in, the partner carries on. |
 | **Both players keep a held charge** into the next room. Before, the partner lost theirs. | `follow_body` | The buster charge (`$38`) isn't copied from the leader. |
 | **The shared view follows a sideways room change.** Before, it stood still at the edge of the old room while the players walked out of the picture, then jumped to the new one. | `geometry` in `mm5_wide.c`, `mm5_coop_scrolling` | The view was kept inside the old room. While the room scrolls it now shows the console's own picture. |
+| **Both keep their own health, weapon and energy through the teleporters to the boss rematches** (2026-12-29). Before, the partner got the leader's. A defeated partner now returns only with "Respawn at checkpoints" on, and the partner no longer arrives inside the wall. | `initialize_moved` in `mm5_coop.c` | The teleporter reloads the stage, and co-op started over from the leader's state. |
+| **"Wait for both players" applies to those teleporters** (2026-12-29). | `pod_wait` in `mm5_coop.c`; hook `mm5.coop.pod` (`$A41D`) | The setting was only checked at room exits. |
 
 The co-op state layout is unchanged, so existing save states still load. The
-new hook changes the game's mod identity, so recordings and online sessions
+new hooks change the game's mod identity, so recordings and online sessions
 are per build, as usual.
+
+## Testing (2026-12-29): teleporters
+
+- `tools/teleporter_check.py` in this repository, with each player: alone, both,
+  "Wait for both players", a defeated partner with respawn on and off, and the
+  return after the win. On the previous build 10 of the 12 cases fail; the
+  other two are a defeated partner returning with respawn on.
+- **MM5 checks:** all 22 pass and match the previous run.
 
 ## Testing (2026-12-27): options and room changes
 
