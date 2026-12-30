@@ -1,10 +1,11 @@
-# Mega Man Legacy Recompiled (working title: MMMulti)
+# MMMulti design
 
-> **Status:** Design / pre-development. MMMulti's own code is not written yet.
-> The upstream MM2 port has been built here and played start to finish in
-> 2-player co-op, with MMMulti's fixes kept as local patches (see
+> **Status (2026-12-30):** v0.1, the first test release, is out: all six games
+> in one program, with two-player co-op, locally and online. MMMulti's changes
+> to the upstream ports are kept as patches (see
 > [Changing upstream code](#changing-upstream-code)). This document sets
-> direction, scope and conventions for the repository.
+> direction, scope and conventions for the repository; `README.md` is the
+> overview for players.
 
 Play the six NES *Mega Man* games natively on PC from a single launcher, using
 static recompilation of the original 6502 code — no emulator core in the main
@@ -38,14 +39,31 @@ upstream ports' releases. The player still selects their own ROM to play.
    bug reports for any recompilation problem (crash, desync, graphical or audio
    glitch, interpreter fallback). Users can turn logging off in the launcher.
 
-### Stretch goals (post-parity, opt-in via **Mods**)
-| Planned | Feature | What it adds |
+### Milestones
+Set by the developer, 2026-12-30.
+
+| Version | Milestone |
+|---------|-----------|
+| v0.1 | First test release: six games, two-player co-op. *Released 2026-12-30.* |
+| v1.0 | First release with four-player co-op (plan 9). |
+| v2.0 | First release with [Chaos Coop](#chaos-coop). |
+
+Work before four-player co-op, such as the launcher (plan 8), goes into v0.x
+releases.
+
+### Features beyond the original games (opt-in via **Mods**)
+A tick means it works in v0.1, apart from what the text says is still to come.
+
+| Done | Feature | What it adds |
 |:-------:|---------|--------------|
-| &#9744; | **Save states** | The priority: save and load state at any point. Rewind and remembering passwords (MM2–MM6) are optional extras. |
-| &#9744; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. Required by co-op, so it is built before co-op. |
-| &#9744; | **Local co-op** | Up to four players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P4" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Proof of concept with two players first, then expand to four. Research via `coop-anything/`. Two-player co-op is proven in MM2 through the upstream port; see [Co-op rules](#co-op-rules). |
-| &#9744; | **Netplay** | Up to four-player online co-op with save states, modelled on MMX Recomp's netplay. Two players first, then expand to four, following local co-op. |
-| &#9744; | **Cross-game mods** | E.g. Mega Buster charge / slide in MM1–MM3, weapons imported between games. |
+| &#9745; | **Save states** | Save and load state at any point, and rewind. Remembering passwords (MM2–MM6) is an optional extra, not built. |
+| &#9745; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. In every game but MM3 (plan 9, open question 2). |
+| &#9745; | **Local co-op, two players** | Mega Man and Proto Man with independent health/weapons, in all six games; see [Co-op rules](#co-op-rules). |
+| &#9744; | **Local co-op, four players** | v1.0. Up to four players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P4" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Design: plan 9. |
+| &#9745; | **Netplay, two players** | Online co-op over a local network or the internet. Little tested between real computers. |
+| &#9744; | **Netplay, four players** | Follows four-player local co-op. |
+| &#9744; | **Chaos Coop** | v2.0. Up to 50 players in one online lobby; see [Chaos Coop](#chaos-coop). |
+| &#9745; | **Cross-game mods** | MM4's charge shot in MM1–MM3 and slide in MM1–MM2. Weapons imported between games are still an idea. |
 
 ### Non-goals
 - Shipping ROMs, extracted graphics, music or any copyrighted game data.
@@ -58,9 +76,12 @@ upstream ports' releases. The player still selects their own ROM to play.
   optional widescreen mod; MMMulti leaves it off the Mods page and doesn't
   support it (decided 2026-12-27). Its code stays in place, so a build with
   `-DMMMULTI_WIDESCREEN=ON` can bring it back.
-- Split screen or a separate view per player. Co-op always uses one shared
-  screen (decided 2026-12-28). The upstream ports' other views had many
-  glitches; their setting is removed, and their code stays in place unused.
+- Split screen or a separate view per player in regular co-op. It always uses
+  one shared screen (decided 2026-12-28), with two players or four.
+  [Chaos Coop](#chaos-coop) is the exception: online only, with each player's
+  screen following their own character (decided 2026-12-30). The upstream
+  ports' other views had many glitches; their setting is removed, and their
+  code stays in place unused.
 - Enhanced or replacement audio (remixes, music packs).
 - Boss Rush modes.
 
@@ -248,6 +269,28 @@ follow the same rules unless a game needs otherwise.
   original, and a player who falls into a pit dies, even while a partner is
   alive.
 
+### Chaos Coop
+The goal of v2.0. Decided so far (developer, 2026-12-30):
+
+- up to 50 players in one lobby;
+- online only, with no local version;
+- each player's screen follows their own character, not one shared screen;
+- a mode of its own: regular co-op keeps its rules.
+
+Everything else is to be decided, in a plan of its own after four-player
+co-op. What that plan has to solve first:
+
+- **One game world, many screens.** Regular co-op runs the original game once
+  per frame, for one screen, and the players share its room, enemies and
+  camera. Players far apart need enemies and rooms the game doesn't have
+  loaded, and an NES game has few enemy slots.
+- **Players per lobby.** The online code allows 8 today
+  (`RNET_MAX_SLOTS` and `RNET_LOBBY_MAX_PLAYERS` in recomp-net), and every
+  computer runs the same game from everyone's inputs. Whether that can work
+  for 50 has to be tested, or replaced, before anything is built on it.
+- **Rules.** For example room changes, bosses, respawns and pausing, which all
+  assume a small team that stays together.
+
 ---
 
 ## 4. Proposed repository layout
@@ -258,7 +301,7 @@ follow the same rules unless a game needs otherwise.
 | `plans/` | One plan doc per milestone feature, written before the work starts (see [Plan docs](#plan-docs)). |
 | `upstream.toml` | Exact upstream commits MMMulti builds from (see [Changing upstream code](#changing-upstream-code)). |
 | `patches/` | MMMulti's changes to upstream code: one folder per game, plus `nesrecomp/` and `recomp-ui/`. |
-| `README.md` | Player-facing overview (written once something is playable). |
+| `README.md` | Overview for players: what works, goals and how to start. |
 | `CMakeLists.txt` | The program: options, the shared engine and the list of games. |
 | `games/mm1/` … `games/mm6/` | `game.cmake`: each game's port folder, sources, game ID and ROM checksum. |
 | `src/` | MMMulti's own code, shared by all games. |
@@ -306,10 +349,16 @@ reference. The plans so far:
    - 5b. `plans/plan-05b-2026-12-22-build-one-program.md`: build that program
      (`docs/building.md`).
 6. `plans/plan-06-2026-12-22-coop-rules-in-every-game.md`: the three missing co-op
-   fixes in MM1 and MM3–MM6.
-7. `plans/plan-07-2026-12-22-coop-open-checks.md`: plan 4's open cells.
-8. `plans/plan-08-2026-12-22-one-launcher.md`: one launcher for six games.
-9. `plans/plan-09-2026-12-22-four-player-coop.md`: the 4-player co-op design.
+   fixes in MM1 and MM3–MM6. *Done.*
+   - 6b. `plans/plan-06b-2026-12-28-proto-man-rush-suits.md`: Proto Man's own
+     Rush suits in MM6. *Done.*
+7. `plans/plan-07-2026-12-22-coop-open-checks.md`: plan 4's open cells. *Done.*
+8. `plans/plan-08-2026-12-22-one-launcher.md`: one launcher for six games. Its
+   online fixes are done; the launcher is next.
+9. `plans/plan-09-2026-12-22-four-player-coop.md`: the 4-player co-op design,
+   for v1.0.
+
+Chaos Coop (v2.0) gets its plan after these.
 
 Original roadmap:
 
