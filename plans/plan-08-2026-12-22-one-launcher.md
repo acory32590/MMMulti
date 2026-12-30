@@ -1,7 +1,8 @@
 # 2026-12-22 — One launcher for six games
 
 **Status:** Draft, 2026-12-22. Split from plan 5 (goals 3 and 6). Starts
-after plan 5b, which builds the six games into one executable.
+after plan 5b, which builds the six games into one executable. Online lobby
+fixes (goals 8-12) added 2026-12-29, after the first online playtest.
 
 Each port has its own recomp-ui launcher: ROM picker, mods, controls and
 settings for one game. MMMulti needs one launcher that picks the game first,
@@ -37,14 +38,59 @@ own defaults.
    started from there (developer, 2026-12-27). Today a game can only be
    quit; the engine returns to the launcher only after an online match.
 
+### Online lobbies
+
+From the first online playtest (Mega Man 3, two computers, 2026-12-29). The
+causes are under "Online findings" below. All apply to all six games.
+
+8. **The lobby follows the selected ROM.** Rooms you host, the rooms you see
+   and the match itself use the game now selected on the launcher screen, also
+   after changing the ROM with the launcher open. No restart or offline Play
+   needed first.
+9. **Returning to a lobby keeps everything.** After backing out of an online
+   match into the same lobby, the game's ROM, every mod choice and the ROMs
+   that mods use (such as the Mega Man 4 ROM for the charged buster) are as
+   they were when the match started. Another match can start right away.
+10. **A player's controller always works online.** With one controller
+    connected, it plays that person's own character, whichever player it is
+    set up as in the launcher.
+11. **"Online controls" stays personal.** Joining a room no longer replaces the
+    guest's choice with the host's.
+12. **Local rooms are found on every network.** The host announces its room on
+    each connected network, not only the one Windows prefers.
+
 Plan 5b already makes the launcher's title and picture follow the selected
 ROM.
+
+## Online findings
+
+Found 2026-12-29 in the playtest's logs and the code. "Confirmed" means the
+cause was seen there, not that a fix was tried.
+
+| Goal | Cause | State |
+|---|---|---|
+| 8 | `nes_host_lobby_init` stores the game's name and ROM fingerprint once, when the launcher first opens, and returns early after that. The room lists show only rooms with the same game name, so two players on the same game may not see each other. The log shows a Mega Man 3 session announced as "Mega Man 2". | Confirmed |
+| 9, mods | Mod choices and mod ROMs are written to `state.toml` only by Play for an offline game. Returning from a match loads that file again, so everything chosen since then is lost: in the log, co-op, Proto Man and the charge all had to be turned on again. | Confirmed |
+| 9, game ROM | Reported by the developer. The host's logs show the right game after each return, so it still has to be reproduced, on the guest and with a ROM changed since the last offline Play (`rom.cfg` also seems to be written only then). | To reproduce |
+| 10 | An online guest uses player 2's controls. `cyc_input_assign` gives the only controller to player 1 when player 1 is Keyboard (the default) and player 2's controller isn't picked by name, or when both name the same one. | Confirmed in the code; the tester's settings weren't seen |
+| 11 | `online-input` is an ordinary co-op option, so it is part of the mod set that a guest takes over from the host. | Confirmed in the code |
+| 12 | The announcement goes to 255.255.255.255 from one socket, which Windows sends on the network with the lowest metric. On the developer's computer that is Radmin VPN, not the home network. | Likely; not captured |
+
+Until this is done, for online play:
+
+- Both players use the same release zip: a room only admits the exact same
+  `MMMulti.exe`.
+- Pick the game and its mods, press Play once offline, quit and reopen
+  MMMulti before going online.
+- The guest sets Player 1 to None and Player 2 to their controller.
+- If a local room doesn't show, use Join Direct with the host's address.
 
 ## Non-goals
 
 - Linking the games together (plans 5 and 5b).
 - Co-op behaviour (plans 6, 7 and 9); the launcher only shows each game's
   co-op options.
+- Online play for more than two players (plan 9).
 
 ## Approach
 
@@ -57,6 +103,18 @@ ROM.
    MM1's item 7 expects widescreen on, so its test changes with the
    default.
 4. Write the implementation steps; build it on top of plan 5b's program.
+5. Online lobbies (goals 8-12). These don't depend on the game-select screen,
+   so they can be a chunk of their own (open question 4):
+   - reproduce goal 9's lost game ROM first;
+   - update the lobby's game name and ROM fingerprint when the ROM changes. If
+     the player is in a room at that moment, leave or close it first, so a room
+     never changes game under the other player;
+   - save the game's ROM and the player's own mod choices before an online
+     match starts. A guest's file must never take the host's borrowed choices;
+   - online, read the controller for this computer's player instead of player
+     2's row, and leave `online-input` out of the shared mod set;
+   - announce local rooms on each network's own broadcast address.
+   The changes are in `nesrecomp` and `recomp-ui`, so they go in their patches.
 
 ## Open questions
 
@@ -68,6 +126,9 @@ ROM.
 3. **Shared or per-game controls:** one controller mapping for all six
    games, with per-game overrides, or fully separate? *Recommendation:*
    shared with overrides: the six games use the same buttons.
+4. **When to do the online fixes:** first, as their own PR, or together with
+   the new launcher? *Recommendation:* first. They are small, they affect
+   playtests now, and the new launcher then builds on a lobby that works.
 
 ## Affected games
 
@@ -82,6 +143,19 @@ All six.
   game again: each plays the same as from a fresh start.
 - A fresh install starts with logging on; a session log
   holds the fields listed in goal 4.
+- Online, with two copies on one computer, in all six games:
+  - start each copy on a different game, then pick the same ROM in both: each
+    sees the other's room, under the right game;
+  - play a match, back out into the lobby and start another, as host and as
+    guest: ROM, mods and the charge ROM are unchanged, also when chosen just
+    before the first match;
+  - the guest's own saved mod choices are unchanged after playing in a room
+    with different ones;
+  - the controller setups that fail today (goal 10) move the guest's character;
+  - host and guest keep different "Online controls" choices, and the match
+    starts.
+- Between two computers, by hand: one online match and one local match, each
+  with a return to the lobby and a second match.
 
 ## Outcome
 
