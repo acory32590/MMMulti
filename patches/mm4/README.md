@@ -43,6 +43,7 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 | **Switching weapons with L/R stops the charging sound,** solo and co-op. Before, it went on for up to a second after the charge was gone. If the partner is still charging, the sound stays. | `charge_silence` in `mm4_host.c` | The switch cleared the charge but not its sound. |
 | **The whole shared screen shows the room** in Dive Man's tide rooms. Before, a box around the leader showed the sky and the strip beside it showed floor pieces. | `mm4_wide_background` in `mm4_wide.c` | The game scrolls the sky from its second screen page, which isn't part of the room's map. |
 | **Players and enemies are no longer cut off** at the leader's own left edge in the shared view. | `mm4_wide.c`, `mm4_view.c`, `mm4_coop.c` | The console's hidden left 8 pixels were also hidden in the middle of the shared picture. |
+| **A teleporter works only when both living players stand in it** (2026-12-29), whatever the options say, as in MM2, so nobody starts a boss fight alone. "JOIN MEGA MAN" or "JOIN PROTO MAN" at the bottom of the screen says who is waiting. A player whose partner is defeated or gone (Select) can go alone. This covers the way back from a rematch too. | `pad_wait` and `mm4_coop_pad_waiter` in `mm4_coop.c`; hook `mm4.coop.pad` (`$35:A797`); message in `coop_cue.h` (nesrecomp) | One player on a pad (`$B3`) took both along. |
 
 ## Testing (2026-12-27)
 
@@ -74,10 +75,9 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
   respawn settings, which used the host's; a co-op save state from the
   previous build.
 - **Teleporters to the boss rematches (2026-12-29):** `tools/teleporter_check.py`
-  in this repository. Either player can take one alone, both arrive together
-  with their own health, and both return after the win. Two things differ from
-  MM5 and MM6: "Wait for both players" doesn't apply there, and a defeated
-  partner stays out. The charge part of the charge fix isn't checked there.
+  in this repository. Both living players must stand in one, on the way back
+  too; both arrive together with their own health. A lone survivor can go, and
+  a defeated partner stays out. The charge part of the charge fix isn't checked there.
 
 To apply it: `docs/building.md`. To refresh it after more changes, save the
 output of `git diff --ignore-submodules=all` in the port here.

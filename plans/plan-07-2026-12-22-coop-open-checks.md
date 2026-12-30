@@ -1,7 +1,6 @@
 # 2026-12-22 — Open co-op checks
 
-**Status:** Done 2026-12-29. Open: how MM4's rematch teleporters should work
-(end of Outcome). Questions answered 2026-12-28. Split from plan 5 (goal 7).
+**Status:** Done 2026-12-29. Questions answered 2026-12-28. Split from plan 5 (goal 7).
 
 Plan 4 settled most cells of its two fix tables by reading code, plus one
 short run. The cells left "unknown" need longer runs. This plan runs them,
@@ -179,30 +178,30 @@ build from before the fixes, only the MM1 cases and MM3's jump cases fail.
 | Held charge with the Jet suit | MM6 | Nothing to check: the original has no buster charge in that suit. |
 | Held charge into the final boss rematches | MM6 | Pass. The teleporter ends the charge, as in solo, with no stray shot. |
 
-The rematch teleporters themselves had bugs, so `tools/teleporter_check.py` now
-covers them in MM4, MM5 and MM6, in under half a minute:
+The rematch teleporters themselves had bugs, and each game had its own rules.
+The developer chose MM2's for all six (2026-12-29): **a teleporter works only
+when both living players stand in it, whatever the options say,** so one player
+never starts a boss fight alone. A message says who is waiting.
+`tools/teleporter_check.py` covers it in under a minute:
 
-| Teleporters to the boss rematches | MM4 | MM5 | MM6 |
-|---|---|---|---|
-| One player alone can take one, and both arrive | Pass | Pass | **Fixed:** only both together could |
-| Each keeps their own health and weapon energy | Pass | **Fixed:** the partner got the leader's | **Fixed:** the same |
-| "Wait for both players" | Doesn't apply | **Fixed:** was ignored | **Fixed** |
-| A defeated partner returns only with "Respawn at checkpoints" on | Never returns | **Fixed:** always returned | **Fixed:** the same |
-| Both return after the win | Pass | Pass | Pass |
+| Teleporters to the boss rematches | MM1 | MM2 | MM3 | MM4 | MM5 | MM6 |
+|---|---|---|---|---|---|---|
+| Both must stand in it, with any setting | **Fixed** | Pass | **Fixed** | **Fixed** | **Fixed** | Pass |
+| The same on the way back | Leads to the next boss | Not run | **Fixed** | **Fixed** | **Fixed** | No teleporter: an item returns both |
+| Each keeps their own health and weapon energy | Pass | Pass | Pass | Pass | **Fixed** | **Fixed** |
+| A lone survivor can go | Pass | Pass | Pass | Pass | Pass | Pass |
+| A defeated partner returns ("Respawn at checkpoints" on) | No | No | **Fixed:** in the teleporter room, as in solo | No | On arrival | On arrival |
 
 - **MM6, found on the way:** the ground under one player changed how the other
   moved. With the partner on Flame Man's oil, a player jumped 34 pixels high
-  instead of 52, and walked 17 pixels instead of 45. Fixed; it is also why one
-  player couldn't use a teleporter alone.
-- **Not changed:** MM4's two differences in the table are for the developer to
-  decide.
-- **MM2, measured for that decision:** both players must always stand in the
-  same teleporter, whatever "Wait for both players" says, and a message says who
-  is missing. Each keeps their own health. A lone survivor can go, and the
-  defeated partner stays out.
+  instead of 52, and walked 17 pixels instead of 45. Fixed.
+- **MM1 has no teleporter room:** each beaten rematch boss leaves a teleporter
+  to the next one, and that one needs both players.
+- **Boss doors are unchanged:** one player can still walk through one and bring
+  the other along, unless "Wait for both players" is on.
 - **Limits:** the script places the players and leaves each boss one unit of
-  health. It uses one teleporter per game, plus MM6's final one. MM1's and
-  MM3's teleporters and online play weren't tested.
+  health. It uses one teleporter per game, plus MM6's final one. Online play
+  wasn't tested.
 
 **Experimental labels:** all removed (developer, 2026-12-29), since everything
 generally works and players know this is a work in progress. They were on co-op

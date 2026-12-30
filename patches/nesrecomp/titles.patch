@@ -608,6 +608,47 @@ index 750dea4..d31cf70 100644
      if(_nes_images)
          target_compile_definitions(${target} PRIVATE CYC_MULTI_PROGRAM=1)
      endif()
+diff --git a/runner/include/coop_cue.h b/runner/include/coop_cue.h
+new file mode 100644
+index 0000000..5775fc1
+--- /dev/null
++++ b/runner/include/coop_cue.h
+@@ -0,0 +1,35 @@
++#ifndef COOP_CUE_H
++#define COOP_CUE_H
++/* MMMulti: the co-op message at a teleporter that waits for the other player.
++ * Same words, letters and place as Mega Man 2's own (mm2_coop_view.c). It is
++ * drawn on the finished picture and holds no state. */
++#include <stdint.h>
++#include <string.h>
++static inline uint64_t coop_cue_letter(char c) {
++    switch(c) {
++    case 'A':return 0x4631fc62eULL;
++    case 'E':return 0x7c217843fULL;
++    case 'G':return 0x3a31e862eULL;
++    case 'I':return 0x7c842109fULL;
++    case 'J':return 0x19294211cULL;
++    case 'M':return 0x4631ad771ULL;
++    case 'N':return 0x4739ace71ULL;
++    case 'O':return 0x3a318c62eULL;
++    case 'P':return 0x4217c62fULL;
++    case 'R':return 0x45257c62fULL;
++    case 'T':return 0x10842109fULL;
++    default:return 0;
++    }
++}
++/* protoman: the player already standing in the teleporter is Proto Man. */
++static inline void coop_cue_draw(uint32_t *out,int width,int height,int protoman) {
++    const char *label=protoman?"JOIN PROTO MAN":"JOIN MEGA MAN";
++    int len=(int)strlen(label),left=(width-len*6+1)/2,top=height-11;
++    if(!out || left<3 || top<2)return;
++    for(int y=top-2;y<top+9;y++)for(int x=left-3;x<left+len*6+1;x++)out[y*width+x]=0xFF000000u;
++    for(int i=0;i<len;i++) {
++        uint64_t bits=coop_cue_letter(label[i]);
++        for(int y=0;y<7;y++)for(int x=0;x<5;x++)if(bits&(1ULL<<(y*5+x)))out[(top+y)*width+left+i*6+x]=0xFFFFFFFFu;
++    }
++}
++#endif
 diff --git a/runner/src/mod_function_hooks.c b/runner/src/mod_function_hooks.c
 index 187fee8..04b0dba 100644
 --- a/runner/src/mod_function_hooks.c

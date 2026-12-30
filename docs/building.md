@@ -116,8 +116,8 @@ but Mega Man 3 (whose own checks cover it), the fourth plays all six games in
 a row in one process, the fifth checks that co-op always uses the shared
 screen, even if an earlier build saved another view, the sixth beats bosses
 with one player out and checks that both can play the next stage, the seventh
-checks room changes in co-op, and the last checks the teleporters to the boss
-rematches in Mega Man 4, 5 and 6. The last three take a minute or less each and
-delete the files of every case that passes.
+checks room changes in co-op, and the last checks that the teleporters to the
+boss rematches need both players in every game. The last three take a minute or
+less each and delete the files of every case that passes.
 Ten of MM1's 63 checks don't pass or don't run; `plans/PLANS.md` lists
 them ("MM1 test failures from plan 2").

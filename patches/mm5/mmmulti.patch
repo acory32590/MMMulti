@@ -38,7 +38,7 @@ index 8ba99fe..62b5828 100644
  Gravity panels apply their original contact routine separately to each player, so one player can stand on the ceiling while the other uses normal gravity. Gravity Man's arena flips and the native boss-death reset reach both players. Inverted players can withdraw and rejoin beside a ceiling partner while retaining personal health and equipment. Native door, boss and rejoin continuations match between native/interpreter execution and current-build cold loading, including PCM and resumed pictures.
  
 diff --git a/game.toml b/game.toml
-index 7a1d865..ebcc0b5 100644
+index 7a1d865..2159912 100644
 --- a/game.toml
 +++ b/game.toml
 @@ -166,6 +166,12 @@ addr = 0x805B
@@ -54,7 +54,7 @@ index 7a1d865..ebcc0b5 100644
  [[mod_function_hook]]
  id = "mm5.coop.stage"
  addr = 0xD311
-@@ -273,3 +279,10 @@ id = "mm5.coop.previous-point"
+@@ -273,3 +279,16 @@ id = "mm5.coop.previous-point"
  addr = 0xDEF3
  length = 8
  crc32 = 0xB210A1D8
@@ -65,6 +65,12 @@ index 7a1d865..ebcc0b5 100644
 +addr = 0xEC5B
 +length = 8
 +crc32 = 0x51A64F23
++
++[[mod_function_hook]]
++id = "mm5.coop.pod-back"
++addr = 0xA4B0
++length = 8
++crc32 = 0x670E29E1
 diff --git a/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
 index 88096dd..381e6ca 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
@@ -167,7 +173,7 @@ index f833671..9692d87 100644
  
  [[plugin]]
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
-index c11edd0..2111d7c 100644
+index c11edd0..a11eaf7 100644
 --- a/src/mm5_coop.c
 +++ b/src/mm5_coop.c
 @@ -48,12 +48,14 @@ typedef struct {
@@ -272,21 +278,31 @@ index c11edd0..2111d7c 100644
  /* Match the cartridge's DEDF..DEF1 position history at its exact tail.
   * The private controller does not execute this shared main-loop code. */
  static int previous_point(uint16_t address) {
-@@ -597,11 +643,26 @@ static int personal_end(uint16_t address) {
+@@ -597,11 +643,36 @@ static int personal_end(uint16_t address) {
      return mm5_pool_next(address);
  }
  static int world_begin(uint16_t address) { (void)address;if(s_on && C.initialized && !cyc_mod_isolated()){C.world_updates++;mm5_pool_begin();}return 0; }
-+/* MMMulti: with "Wait for both players" a rematch pod needs both on it. */
++/* MMMulti: a rematch pod ($AF) and the orb that leads back ($B0) work only when
++ * both living players are at the same one, whatever the options say. */
++static int pod_type(int slot){int type=R(0x300+slot);return type==0xAF || type==0xB0;}
++static int pod_needs(int seat){return !C.player[seat].dead && !(C.withdrawn&(1u<<seat));}
++static int pod_near(int seat,int slot) {
++    if(!partner_present(seat) || (C.waiting&(1u<<seat)) || mm5_coop_read(seat,0x390))return 0;
++    int dx=((mm5_coop_read(seat,0x348)<<8)|mm5_coop_read(seat,0x330))-((R(0x348+slot)<<8)|R(0x330+slot));
++    return abs(dx)<=16 && abs(mm5_coop_read(seat,0x378)-R(0x378+slot))<=24;
++}
 +static int pod_wait(uint16_t address) {
-+    (void)address;if(!s_on || !s_wait_both || !C.initialized || cyc_mod_isolated())return 0;
++    (void)address;if(!s_on || !C.initialized || cyc_mod_isolated())return 0;
 +    CycModRegs r;cyc_mod_regs(&r);
-+    if(r.x<8 || r.x>=24 || R(0x300+r.x)!=0xAF || !partner_present(0) || !partner_present(1))return 0;
-+    int x=(R(0x348+r.x)<<8)|R(0x330+r.x),y=R(0x378+r.x);
-+    for(int seat=0;seat<2;seat++) {
-+        int px=(mm5_coop_read(seat,0x348)<<8)|mm5_coop_read(seat,0x330),py=mm5_coop_read(seat,0x378);
-+        if(mm5_coop_read(seat,0x390) || abs(px-x)>16 || abs(py-y)>24)return 1;
-+    }
++    if(r.x<8 || r.x>=24 || !pod_type(r.x))return 0;
++    for(int seat=0;seat<2;seat++)if(pod_needs(seat) && !pod_near(seat,r.x))return 1;
 +    return 0;
++}
++int mm5_coop_pod_waiter(void) {
++    if(!s_on || !C.initialized || R(0x30)==0x15 || R(0x30)==0x17 || !pod_needs(0) || !pod_needs(1))return -1;
++    for(int slot=8;slot<24;slot++)if(pod_type(slot))
++        for(int seat=0;seat<2;seat++)if(pod_near(seat,slot) && !pod_near(seat^1,slot))return seat;
++    return -1;
 +}
  static int stage_load(uint16_t address) {
      (void)address;if(!s_on || cyc_mod_isolated())return 0;
@@ -299,7 +315,7 @@ index c11edd0..2111d7c 100644
          memset(&C.build,0,sizeof C.build);memset(&C.frame,0,sizeof C.frame);
          mm5_hud_reset();
      }
-@@ -750,16 +811,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
+@@ -750,16 +821,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
      p->dead=0;p->teleport=TELE_IN;p->arrival_follow=0;p->arrival_floor=(uint8_t)y;p->previous=C.raw[seat];C.revive_pending&=(uint8_t)~(1u<<seat);
      reset_select();
  }
@@ -319,7 +335,7 @@ index c11edd0..2111d7c 100644
      sound(0x35);
  }
  static int scene_changed(void) {
-@@ -767,26 +826,35 @@ static int scene_changed(void) {
+@@ -767,26 +836,35 @@ static int scene_changed(void) {
  }
  static void scene_start(void) {
      C.scene_active=1;C.transitions++;reset_select();
@@ -371,7 +387,7 @@ index c11edd0..2111d7c 100644
  }
  /* Match C9DD's authored exit tests against the initiating body. The native
   * camera script still accepts the exit and owns every progression write. */
-@@ -874,9 +942,18 @@ static int scene_camera(int page) {
+@@ -874,9 +952,18 @@ static int scene_camera(int page) {
          ciram[base+y*32+x]=tile.tile;ciram[at]=(uint8_t)((ciram[at]&~(3<<shift))|(tile.palette<<shift));
      }
      if(!cyc_mod_ciram_upload(0,ciram,sizeof ciram)){C.failures++;return 0;}
@@ -392,7 +408,7 @@ index c11edd0..2111d7c 100644
      int cursor=mm5_cart_prg(C.stage,0xAC00+page);P(0xAD,cursor);P(0xAE,cursor);
      C.scene_page=(uint8_t)page;return 1;
  }
-@@ -913,18 +990,17 @@ static void scene_tick(void) {
+@@ -913,18 +1000,17 @@ static void scene_tick(void) {
      if(!C.scene_active && scene_changed()) {
          C.scene_vertical=(uint8_t)(R(0x28)>=4);C.scene_scroll_y=0;scene_start();
      }
@@ -418,7 +434,7 @@ index c11edd0..2111d7c 100644
          C.follow&=(uint8_t)~(1u<<seat);
      }
  }
-@@ -979,14 +1055,14 @@ static void select_tick(void) {
+@@ -979,14 +1065,14 @@ static void select_tick(void) {
          if(C.withdrawn&(1u<<seat)) {
              int x,y;if((C.fresh[seat]&32) && C.select_armed[seat] && safe_position(&x,&y))start_arrival(seat,x,y,0);
          } else if(held && C.select_armed[seat] && personal(p,0x30)<=3 && ++C.select_hold[seat]>=90) {
@@ -435,7 +451,7 @@ index c11edd0..2111d7c 100644
      }
      int x,y;if(C.revive_pending && safe_position(&x,&y))for(int seat=0;seat<2;seat++)
          if((C.revive_pending&(1u<<seat)) && C.player[seat].dead)start_arrival(seat,x,y,1);
-@@ -1018,11 +1094,15 @@ void mm5_coop_build(void) {
+@@ -1018,11 +1104,15 @@ void mm5_coop_build(void) {
      outro_tick();
      if(!mm5_hud_capture())C.failures++;
      int seat=C.current^1,owner=C.current;
@@ -455,7 +471,7 @@ index c11edd0..2111d7c 100644
      /* Native rendering also owns the upper/lower-screen pit checks. */
      if(C.player[seat].teleport!=TELE_NONE){P(0xAF,0);P(0x528,R(0x528)&0xBF);}
      P(0x9F,4);for(int i=0;i<256;i+=4)P(0x200+i,248);P(0xEC,255);P(0xEE,255);P(0xEF,255);
-@@ -1046,6 +1126,8 @@ void mm5_coop_build(void) {
+@@ -1046,6 +1136,8 @@ void mm5_coop_build(void) {
          if(end==256)break;
      }
      uint8_t banks[6];for(int i=0;i<6;i++)banks[i]=R(0xEA+i);
@@ -464,16 +480,16 @@ index c11edd0..2111d7c 100644
      int end=R(0x9F);if(!end)end=256;
      for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
          int top=R(0x200+offset)+1;if(top>=240)continue;
-@@ -1080,7 +1162,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -1080,7 +1172,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
      }
  }
  void mm5_coop_power(void) { memset(&C,0,sizeof C);memset(&H,0,sizeof H);C.pending_pause=255;s_scope=s_personal_bhv=0;addresses();mm5_hud_reset();mm5_menu_reset();mm5_pool_reset(); }
 -static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point"};
-+static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point","mm5.coop.death-music","mm5.coop.pod"};
++static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point","mm5.coop.death-music","mm5.coop.pod","mm5.coop.pod-back"};
  void mm5_coop_set(int enabled,int roster) {
      if(mm5_net_locked())return;
      if(!enabled)helper_end();
-@@ -1102,7 +1184,7 @@ static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"
+@@ -1102,7 +1194,7 @@ static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"
  static int valid(const uint8_t *in,int len) {
      if(!len)return !s_on;if(!in || len!=sizeof C)return 0;
      static Coop p;memcpy(&p,in,sizeof p);
@@ -482,20 +498,27 @@ index c11edd0..2111d7c 100644
      for(int seat=0;seat<2;seat++)if((p.waiting&(1u<<seat)) &&
          (p.player[seat].teleport!=TELE_HIDDEN || (p.wait_direction[seat]!=64 && p.wait_direction[seat]!=128) || p.wait_page[seat]>=0x4F))return 0;
      for(int seat=0;seat<2;seat++)if(personal(&p.player[seat],0xAF)>1)return 0;
-@@ -1142,6 +1224,8 @@ void mm5_coop_register(void) {
+@@ -1142,6 +1234,9 @@ void mm5_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[13],0x80A3,menu_idle);
      nes_mod_register_function_entry_plugin(HOOKS[14],0xCA03,vehicle_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[15],0xDEF3,previous_point);
 +    nes_mod_register_function_entry_plugin(HOOKS[16],0xEC5B,death_music);
 +    nes_mod_register_function_entry_plugin(HOOKS[17],0xA41D,pod_wait);
++    nes_mod_register_function_entry_plugin(HOOKS[18],0xA4B0,pod_wait);
      nes_mod_register_savestate_hook("mm5.coop",get,set);nes_mod_register_savestate_validator("mm5.coop",valid);
      nes_mod_register_savestate_hook("mm5.coop-helper",helper_get,helper_set);nes_mod_register_savestate_validator("mm5.coop-helper",helper_valid);
  }
 diff --git a/src/mm5_coop.h b/src/mm5_coop.h
-index 53c4f23..bac14f5 100644
+index 53c4f23..f7e2435 100644
 --- a/src/mm5_coop.h
 +++ b/src/mm5_coop.h
-@@ -21,8 +21,13 @@ int mm5_coop_independent(void);
+@@ -16,13 +16,19 @@ void mm5_coop_draw(uint32_t *out, int width, int origin, const uint8_t *opaque,
+ int mm5_coop_json(char *out, int capacity);
+ int mm5_coop_test_poke(const char *value);
+ int mm5_coop_character_at(int seat);
++int mm5_coop_pod_waiter(void); /* seat waiting at a teleporter, or -1 */
+ int mm5_coop_view_mode(void);
+ int mm5_coop_independent(void);
  void mm5_coop_view_set(int mode);
  int mm5_coop_wait_both(void);
  void mm5_coop_wait_both_set(int enabled);
@@ -631,6 +654,26 @@ index 14db452..390e512 100644
  #endif
      };
      return &extras;
+diff --git a/src/mm5_hud.c b/src/mm5_hud.c
+index 05449e2..73dd42a 100644
+--- a/src/mm5_hud.c
++++ b/src/mm5_hud.c
+@@ -4,6 +4,7 @@
+ #include "mm5_coop.h"
+ #include "cyc_mod.h"
+ #include "cyc_render.h"
++#include "coop_cue.h"
+ #include "mod_savestate.h"
+ #include <string.h>
+ #define R(a) cyc_mod_peek((uint16_t)(a))
+@@ -97,6 +98,7 @@ void mm5_hud_draw(uint32_t *out,int width,int height,int own) {
+         uint8_t palette[16]={0};for(int i=0;i<4;i++)palette[8+i]=s_frame.boss_palette[i];
+         draw_meter(out,width,height,width-16,20,s_frame.boss_meter,palette,0);
+     }
++    int waiting=own<0?mm5_coop_pod_waiter():-1;if(waiting>=0)coop_cue_draw(out,width,height,mm5_coop_character_at(waiting));
+ }
+ static int get(uint8_t *out,int cap) {
+     if(cap<sizeof s_build+sizeof s_frame)return -1;
 diff --git a/src/mm5_net.c b/src/mm5_net.c
 index 2cf986b..cc012a5 100644
 --- a/src/mm5_net.c
