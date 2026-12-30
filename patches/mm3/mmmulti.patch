@@ -958,42 +958,48 @@ index 9763e9b..70fd5fa 100644
  static void panel_scene(uint32_t *out,int seat)
  {
 diff --git a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
-index 2495b24..100c434 100644
+index 2495b24..5039120 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
-@@ -15,6 +15,7 @@ id = "charge"
+@@ -15,8 +15,8 @@ id = "charge"
  name = "Charged Mega Buster"
  description = "Hold B with the Mega Buster for half and full charge shots. Native sliding remains available to both characters."
  group = "Gameplay"
 +order = 2
  default_enabled = false
- experimental = true
+-experimental = true
  [[plugin]]
+ feature = "charge"
+ id = "mega-man-3-usa.backport.charge"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
-index 4eec5d7..aeb9a4d 100644
+index 4eec5d7..bbef280 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
-@@ -16,6 +16,7 @@ rom_crc32 = "603aaa57"
+@@ -16,8 +16,8 @@ rom_crc32 = "603aaa57"
  id = "protoman"
  name = "Proto Man"
  group = "Gameplay"
 +order = 3
  default_enabled = false
- experimental = true
+-experimental = true
  
+ [[plugin]]
+ feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-index ebb3352..d56380c 100644
+index ebb3352..a9c6226 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-@@ -14,6 +14,7 @@ rom_crc32 = "603aaa57"
+@@ -14,33 +14,15 @@ rom_crc32 = "603aaa57"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
 +order = 1
  description = "Two simultaneous players. Assign controls in Controls. Hold Select to withdraw; release and press again on safe ground to rejoin."
  default_enabled = false
- experimental = true
-@@ -23,24 +24,6 @@ feature = "coop"
+-experimental = true
+ requires = ["mega-man-3-usa.character.protoman/protoman"]
+ [[plugin]]
+ feature = "coop"
  id = "mega-man-3-usa.coop"
  [[option]]
  feature = "coop"
@@ -1018,7 +1024,7 @@ index ebb3352..d56380c 100644
  id = "player-one"
  label = "Player one character"
  type = "choice"
-@@ -65,6 +48,20 @@ value = "on"
+@@ -65,6 +47,20 @@ value = "on"
  label = "Both players meet at the exit"
  [[option]]
  feature = "coop"
@@ -1053,7 +1059,7 @@ index eb813c4..f266c31 100644
  [[plugin]]
 diff --git a/tests/coop/coop_run.py b/tests/coop/coop_run.py
 new file mode 100644
-index 0000000..8e4f459
+index 0000000..35c7539
 --- /dev/null
 +++ b/tests/coop/coop_run.py
 @@ -0,0 +1,38 @@
@@ -1068,7 +1074,7 @@ index 0000000..8e4f459
 +BOOT=['0 -','6000 START','6010 -','6200 UP','6210 -','6400 START','6410 -']
 +PERSONAL=dict(x=0x360,page=0x380,y=0x3C0,high=0x3E0,state=0x30,hurt=0x39,climb=0x440,climb_page=0x460,pose=0x5C0,active=0x300)
 +# room: number, last screen, scroll flags, screens after the first
-+FIRST=(0,3,0x23,3);PIPES=(3,7,0x20,1);BEFORE_DOOR=(11,23,0xA0,4);DOC_DOOR=(4,8,0xA0,0);MAGNET_DOOR=(9,18,0xA0,0);WILY2_DOOR=(3,9,0xA0,0)
++FIRST=(0,3,0x23,3);PIPES=(3,7,0x20,1);BEFORE_DOOR=(11,23,0xA0,4);DOC_DOOR=(4,8,0xA0,0);MAGNET_DOOR=(9,18,0xA0,0);WILY2_DOOR=(3,9,0xA0,0);GEMINI_WATER=(7,20,0x22,2)
 +
 +class Runner:
 +    def __init__(self,a):
@@ -1097,10 +1103,10 @@ index 0000000..8e4f459
 +def where(row):return [p['x'] for p in row['players']]
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..2695d59
+index 0000000..a955ceb
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,142 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: one player falls in the pit before Snake Man's last checkpoint and
@@ -1122,6 +1128,9 @@ index 0000000..2695d59
 +charge on letting go; the other must never fire.
 +Charge sound: each player holds B with the partner present, defeated, defeated
 +halfway through the charge, or gone with Select. It must be heard throughout.
++Rush: each player rides Rush Jet (Snake Man) and Rush Marine (in the water of
++Gemini Man's Doc Robot stage) to both sides. The rider must stop 208 pixels from
++the partner, still riding, and the partner must not move.
 +"""
 +import argparse,json,pathlib
 +from concurrent.futures import ThreadPoolExecutor
@@ -1213,11 +1222,28 @@ index 0000000..2695d59
 +        gone=p(7670,who^1)['state']==14 or p(7670,who^1)['beam']==4 or rows[7670]['withdrawn']>0
 +        res=dict(held=len(held),silent=len(silent),first=silent[:3],full=p(7670,who)['charge'],gone=gone,failures=rows[7698]['failures'])
 +        return name,len(held)>120 and not silent and res['full']>=0x5C and gone==(partner!='here') and not res['failures'],res
++    def rush(job):
++        # Both must start on the screen: the original switches off a body outside it.
++        kind,seat,way=job;name=f'rush-{kind}-{way}-{seat+1}';me=pad(seat);jet=kind=='jet';left=way=='left';go=way.upper()
++        turn='RIGHT' if jet else go
++        mine,idle=((460,610) if left else (440,400)) if jet else ((5570,5620) if left else (5460,5420))
++        pokes=place(7347,seat,mine,100 if jet else 150)+place(7347,seat^1,idle,100 if jet else 150)
++        for s in (0,1):pokes+=[x for f in range(7347,8000,100) for x in poke(f,s,hurt=127)]
++        for address,value in ((0xA0,11 if jet else 9),(0xAD if jet else 0xAB,0x9C)):pokes+=['--coop-test-poke',f'7390:{seat+1}:{address:X}:{value:X}']
++        lines=[f'7404 {me}{turn}',f'7406 {me}-',f'7410 {me}B',f'7413 {me}-']
++        if jet:lines+=[f'7452 {me}RIGHT+A',f'7475 {me}RIGHT',f'7480 {me}-',f'7500 {me}UP',f'7540 {me}{go}',f'7850 {me}-']
++        else:lines+=['7345 POKE F9 15','7345 POKE 2D 01',f'7440 {me}{go}+A',f'7462 {me}{go}',f'7466 {me}-',f'7540 {me}{go}+UP',f'7850 {me}-']
++        _,rows=run.case(name,'plain' if jet else 'gemini',FIRST if jet else GEMINI_WATER,lines,pokes,7900);p=lambda f,s:rows[f]['players'][s]
++        rider=p(7840,seat);peer=p(7840,seat^1);limit=peer['x']+(-208 if left else 208)
++        riding=(p(7540,seat)['y']<p(7500,seat)['y'] and rider['y']==p(7600,seat)['y']<160) if jet else rider['state']==8
++        res=dict(rider=[rider['x'],rider['y'],rider['state']],limit=limit,partner=[p(7539,seat^1)['x'],peer['x']],camera=rows[7840]['camera'],failures=rows[7898]['failures'])
++        return name,bool(riding) and rider['x']==limit==p(7800,seat)['x'] and len(set(res['partner']))==1 and abs(rows[7840]['camera']+128-(rider['x']+peer['x'])/2)<=1 and not res['failures'],res
 +    mm4=['--charge','on','--mm4-donor',str(a.donor.resolve())]
-+    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('magnet',[],['6800 HOLD 0022 01']),('wily2',[],['6405 HOLD 0022 0D']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
++    with ThreadPoolExecutor(3) as pool:list(pool.map(lambda j:run.boot(*j),[('plain',[]),('doc',[],['6405 HOLD 0022 08']),('magnet',[],['6800 HOLD 0022 01']),('wily2',[],['6405 HOLD 0022 0D']),('gemini',[],['6405 HOLD 0022 09']),('charge',mm4),('wait',mm4+['--coop-wait-both','on'])]))
 +    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(f,l) for f in (floor,direct) for l in (0,1)]+[(leaving,0)]+[(pull,l) for l in (0,1)]
 +    jobs+=[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    jobs+=[(sound,(s,w)) for s in (0,1) for w in ('here','out','dies','away')]
++    jobs+=[(rush,(k,s,w)) for k in ('jet','marine') for s in (0,1) for w in ('left','right')]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))
 +    assert all(ok for _,ok,_ in done)

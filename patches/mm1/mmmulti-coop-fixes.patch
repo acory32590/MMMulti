@@ -658,18 +658,20 @@ index 5c8016d..b61b31a 100644
  
  [[plugin]]
 diff --git a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
-index f3a6564..c1fbcda 100644
+index f3a6564..b48d86c 100644
 --- a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
-@@ -16,6 +16,7 @@ rom_crc32 = "6ee4bb0a"
+@@ -16,34 +16,15 @@ rom_crc32 = "6ee4bb0a"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
 +order = 1
  description = "Two simultaneous players. Assign controls in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
  default_enabled = false
- experimental = true
-@@ -25,25 +26,6 @@ requires = ["mega-man-usa.character.protoman/protoman"]
+-experimental = true
+ requires = ["mega-man-usa.character.protoman/protoman"]
+ 
+ [[plugin]]
  feature = "coop"
  id = "mm1.coop"
  
@@ -695,7 +697,7 @@ index f3a6564..c1fbcda 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -70,6 +52,22 @@ label = "Follow the room leader"
+@@ -70,6 +51,22 @@ label = "Follow the room leader"
  value = "on"
  label = "Wait for both players"
  

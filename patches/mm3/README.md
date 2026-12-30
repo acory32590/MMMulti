@@ -28,6 +28,8 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm3_coop.c`, `mm3_net.c`, `cycle_extras.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm3_coop.c`, `cycle_extras.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
 
+**No longer marked experimental** (developer, 2026-12-29): Co-op, Proto Man and Charged Mega Buster.
+
 **Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
 view" setting is gone from the Mods page and the in-game menu, and a split or
 single-player view saved earlier is ignored. The code for those views stays in
@@ -77,6 +79,10 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
   ladders, drops, doors, a lone survivor, reuniting). `coop_run.py` is their
   shared setup. Without the fixes all 16 charge results and 10 of the 18
   shared-screen results fail, and so do 8 of the 9 picture results.
+- **Rush Jet and Rush Marine (2026-12-29):** `tests/coop/options.py` has each
+  player ride both to the left and right limits of the shared screen, Rush
+  Marine in water. The rider stops 208 pixels from the partner, still riding,
+  and the partner doesn't move. This needed no change to the game.
 - **MM3 checks:** all 32 pass. Three co-op routes no longer match the older
   run frame by frame; from the start of co-op they differ by a few cycles of
   timing, with the same picture.

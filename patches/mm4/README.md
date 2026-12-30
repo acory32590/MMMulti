@@ -20,6 +20,8 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm4_coop.c`, `mm4_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 4, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm4_coop.c`, `mm4_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
 
+**No longer marked experimental** (developer, 2026-12-29): Co-op and Proto Man.
+
 **Co-op always uses the shared screen** (developer, 2026-12-28). The "Two-player
 view" setting is gone from the Mods page and the in-game menu, and a split or
 single-player view saved earlier is ignored. The code for those views stays in
@@ -71,8 +73,11 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
   respawn off, then the next stage; two copies online on one PC with different
   respawn settings, which used the host's; a co-op save state from the
   previous build.
-- The teleporter part of the charge fix is the same change, but has no test of
-  its own.
+- **Teleporters to the boss rematches (2026-12-29):** `tools/teleporter_check.py`
+  in this repository. Either player can take one alone, both arrive together
+  with their own health, and both return after the win. Two things differ from
+  MM5 and MM6: "Wait for both players" doesn't apply there, and a defeated
+  partner stays out. The charge part of the charge fix isn't checked there.
 
 To apply it: `docs/building.md`. To refresh it after more changes, save the
 output of `git diff --ignore-submodules=all` in the port here.
