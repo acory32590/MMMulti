@@ -118,6 +118,124 @@ index c5dcb56..fabcea2 100644
      cyc_path_report_print(stdout, "exit");
      cyc_diagnostics_exit(result);
      return result;
+diff --git a/runner/cyc/cyc_input.c b/runner/cyc/cyc_input.c
+index 1519bfc..10a5b90 100644
+--- a/runner/cyc/cyc_input.c
++++ b/runner/cyc/cyc_input.c
+@@ -248,7 +248,25 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
+     }
+ }
+ 
+-void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out)
++/* The row whose settings the online player uses, and its pad (-1 none). */
++static int online_source(const CycBindings *b, const CycInputFrame *f, int row, const int *player_pad, int *pad)
++{
++    bool taken[CYC_INPUT_MAX_PADS] = { false };
++    int pads = f->pad_count < CYC_INPUT_MAX_PADS ? f->pad_count : CYC_INPUT_MAX_PADS;
++    int from = row;
++    for (int p = 0; p < CYC_INPUT_PLAYERS && !b->source[from]; ++p)
++        if (b->source[p]) from = p;
++    *pad = player_pad[from];
++    if (*pad >= 0 || !b->source[from]) return from;
++    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
++        if (player_pad[p] >= 0) taken[player_pad[p]] = true;
++    for (int i = 0; i < pads && *pad < 0; ++i)
++        if (!taken[i]) *pad = i;
++    if (*pad < 0 && pads) *pad = 0;
++    return from;
++}
++
++static void eval(const CycBindings *b, const CycInputFrame *f, int online_row, CycInputState *out)
+ {
+     memset(out, 0, sizeof(*out));
+     int pads = f->pad_count < CYC_INPUT_MAX_PADS ? f->pad_count : CYC_INPUT_MAX_PADS;
+@@ -293,11 +311,17 @@ void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState
+     }
+ 
+     cyc_input_assign(b, f, out->player_pad);
+-    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) {
++    int online_from = -1, online_pad = -1;
++    if (online_row >= 0 && online_row < CYC_INPUT_PLAYERS) {
++        online_from = online_source(b, f, online_row, out->player_pad, &online_pad);
++        out->player_pad[online_row] = online_pad;
++    }
++    for (int seat = 0; seat < CYC_INPUT_PLAYERS; ++seat) {
++        const int p = seat == online_row ? online_from : seat;   /* whose settings */
+         uint8_t bits = 0;
+         int dz = b->deadzone[p] < 5 ? 5 : b->deadzone[p] > 95 ? 95 : b->deadzone[p];
+         int threshold = dz * 32767 / 100;
+-        int pad = out->player_pad[p];
++        int pad = out->player_pad[seat];
+         for (int i = 0; i < CYC_INPUT_BUTTONS; ++i) {
+             const CycBinding *pb = &b->button[p][i];
+             bool on = false;
+@@ -321,7 +345,7 @@ void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState
+         /* The NES pad cannot press opposite directions at once. */
+         if ((bits & 0x0C) == 0x0C) bits &= (uint8_t)~0x0C;
+         if ((bits & 0x03) == 0x03) bits &= (uint8_t)~0x03;
+-        out->buttons[p] = bits;
++        out->buttons[seat] = bits;
+         for (int i = 0; i < CYC_GAME_BUTTONS; i++) {
+             const CycBinding *pb = &b->game_button[p][i];
+             bool on = b->source[p] == 1 && key_down(f, pb->key) && !key_taken[pb->key];
+@@ -330,7 +354,13 @@ void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState
+                 on = pad_down(&devices[pad], pb->pad, threshold, &m) && !(m & pad_taken[pad]) &&
+                     !(CYC_PAD_IS_AXIS(pb->pad) && axis_taken[pad] == pb->pad);
+             }
+-            if (on) out->game_buttons[p] |= 1u << i;
++            if (on) out->game_buttons[seat] |= 1u << i;
+         }
+     }
+ }
++
++void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out) { eval(b, f, -1, out); }
++void cyc_input_eval_online(const CycBindings *b, const CycInputFrame *f, int row, CycInputState *out)
++{
++    eval(b, f, row, out);
++}
+diff --git a/runner/cyc/cyc_input.h b/runner/cyc/cyc_input.h
+index bf44ed0..ef5acd8 100644
+--- a/runner/cyc/cyc_input.h
++++ b/runner/cyc/cyc_input.h
+@@ -135,6 +135,12 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
+ 
+ void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out);
+ 
++/* Online: one person plays here, as player `row`, and nobody else needs a
++ * controller. That row keeps the pad cyc_input_assign gives it; without one it
++ * takes any connected pad, also one another row would use offline. A row set to
++ * None uses the first row that isn't. The other rows are as in cyc_input_eval. */
++void cyc_input_eval_online(const CycBindings *b, const CycInputFrame *f, int row, CycInputState *out);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/runner/cyc/cyc_mod.c b/runner/cyc/cyc_mod.c
+index 1334507..2ec6853 100644
+--- a/runner/cyc/cyc_mod.c
++++ b/runner/cyc/cyc_mod.c
+@@ -91,7 +91,6 @@ void cyc_mod_clear_rom_read_overrides(void)
+ bool cyc_background_enabled;
+ uint8_t cyc_background_pipe[4];
+ static uint16_t background_frame[256*240];
+-static bool background_registered;
+ /* The captured picture is whole: a frame's last pixel was written, or a save state's record was loaded.  Enabling
+  * the capture, or loading a state saved without it, leaves it unset until the next frame completes: a compositor
+  * then declines (the native picture is shown) instead of drawing over a stale or empty background. */
+@@ -121,12 +120,11 @@ static int load_background(const uint8_t *in,int length) {
+     return 1;
+ }
+ void cyc_render_capture_background(bool enabled) {
+-    if(enabled&&!background_registered){
++    if(enabled){   /* again each time: selecting another game drops it (nes_mod_savestate_truncate) */
+         if(!nes_mod_register_savestate_hook("cyc.background",save_background,load_background)||
+            !nes_mod_register_savestate_validator("cyc.background",validate_background)) {
+             fprintf(stderr,"[cyc presentation] cannot register background state\n");abort();
+         }
+-        background_registered=true;
+     }
+     cyc_background_enabled=enabled;background_valid=false;
+     memset(cyc_background_pipe,0,sizeof cyc_background_pipe);memset(background_frame,0,sizeof background_frame);
 diff --git a/runner/cyc/cyc_mod.h b/runner/cyc/cyc_mod.h
 index 4f90cfa..5026449 100644
 --- a/runner/cyc/cyc_mod.h
@@ -134,7 +252,7 @@ index 4f90cfa..5026449 100644
   * and FDS drive state, compiled-view validity - bit for bit, so the game's
   * time line is exactly as if nothing ran. Hook sites do not fire and device
 diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
-index 002ebb7..508b55e 100644
+index 002ebb7..da4dce6 100644
 --- a/runner/cyc/cyc_sdl.c
 +++ b/runner/cyc/cyc_sdl.c
 @@ -58,6 +58,7 @@
@@ -184,6 +302,18 @@ index 002ebb7..508b55e 100644
      snprintf(out, n, "%s/%s.%s", dir, stem, s_fds ? "state" : "cycstate");
  }
  
+@@ -2207,6 +2223,11 @@ int cyc_sdl_main(const char *title_in, int scale)
+         CycInputFrame in;
+         CycInputState st;
+         read_frame(&in);
++#ifdef NESRECOMP_NET
++        if (nes_netplay_active() && !nes_netplay_bundled_inputs())
++            cyc_input_eval_online(&s_set.bind, &in, nes_netplay_input_player(), &st);
++        else
++#endif
+         cyc_input_eval(&s_set.bind, &in, &st);
+         if (st.shortcut[CYC_SC_FAST_FORWARD] && s_extras && s_extras->fast_forward_allowed &&
+             !s_extras->fast_forward_allowed(s_extras->ctx))
 diff --git a/runner/cyc/cyc_session.c b/runner/cyc/cyc_session.c
 index fd0bef3..d0fad15 100644
 --- a/runner/cyc/cyc_session.c
@@ -280,6 +410,20 @@ index fd0bef3..d0fad15 100644
  bool cyc_session_prepare_options(void)
  {
      if (s_options_prepared) return true;
+diff --git a/runner/cyc/cyc_state.c b/runner/cyc/cyc_state.c
+index 0385fc5..74621f0 100644
+--- a/runner/cyc/cyc_state.c
++++ b/runner/cyc/cyc_state.c
+@@ -202,6 +202,9 @@ bool cyc_state_save(uint8_t **out, size_t *len, char *err, size_t err_len)
+             set_err(err, err_len, msg);
+             return false;
+         }
++        /* An unused engine record is left out: loading treats both the same, and
++         * online the states must not depend on what ran earlier. */
++        if (!n && !strncmp(id, "cyc.", 4)) continue;
+         chunk(&b, nes_mod_savestate_hook_presentation_at(i)?TAG('M','O','U','T'):TAG('M','O','D',' '), blob, MOD_ID_BYTES + (size_t)n);
+     }
+     free(blob);
 diff --git a/runner/cyc/cyc_title_defer.h b/runner/cyc/cyc_title_defer.h
 new file mode 100644
 index 0000000..8c9954c
@@ -528,7 +672,7 @@ index 0000000..5b9ae31
 +}
 +#endif
 diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
-index d27a692..29503ff 100644
+index d27a692..d05e2c4 100644
 --- a/runner/cyc/cyc_ui_launcher.c
 +++ b/runner/cyc/cyc_ui_launcher.c
 @@ -9,6 +9,7 @@
@@ -539,12 +683,29 @@ index d27a692..29503ff 100644
  #ifdef CYC_WITH_GLSL
  #include "cyc_shader.h"
  #endif
-@@ -324,7 +325,10 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+@@ -52,6 +53,16 @@ bool cyc_ui_cached_rom(const char *settings_path,char *out,size_t capacity) {
+     return out[0]!=0;
+ }
+ 
++#if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
++static int rom_changed(const char *path) {
++    int ok = cyc_title_rom_changed(path);
++#ifdef NES_HOST_HAS_RECOMP_UI
++    if (ok && path) nes_host_lobby_rom_changed(cyc_native_display_name, path);
++#endif
++    return ok;
++}
++#endif
++
+ #ifndef CYC_GAME_PLAYERS
+ #define CYC_GAME_PLAYERS CYC_INPUT_PLAYERS
+ #endif
+@@ -324,7 +335,10 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
      /* The Mods screen (a game built with mods; recomp-ui's RECOMP_UI_ENABLE_MODS). */
      gi.mods = (const RecompLauncherCModProvider *)cyc_diagnostics_provider(mods);
  #if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
 -    gi.verified_rom_changed_cb = nes_mod_runtime_retarget_c;
-+    gi.verified_rom_changed_cb = cyc_title_rom_changed;
++    gi.verified_rom_changed_cb = rom_changed;
 +#endif
 +#ifdef NESRECOMP_CYC_TITLES
 +    gi.rom_card_cb = cyc_title_card;
@@ -585,6 +746,68 @@ index b871df8..9a1e4b9 100644
          }
          ppu.addr_latch = !ppu.addr_latch;
          break;
+diff --git a/runner/cyc/input_test.c b/runner/cyc/input_test.c
+index f3fb0c5..60704e1 100644
+--- a/runner/cyc/input_test.c
++++ b/runner/cyc/input_test.c
+@@ -514,6 +514,49 @@ static void game_actions(const char *dir)
+     CHECK(!strcmp(back.input_profile, profile.id)); remove(path);
+ }
+ 
++/* Online, the one person here plays with whatever they have connected. */
++static void online(void)
++{
++    CycBindings b;
++    CycInputState st;
++    CycInputFrame f = frame(1);
++    f.pad_guid[0] = "pad-a";
++    f.pad_buttons[0] = 1u << SDL_CONTROLLER_BUTTON_A;
++    cyc_bindings_default(&b);
++    for (int setup = 0; setup < 6; ++setup) {
++        cyc_bindings_default(&b);                   /* 0: player 1 keyboard, 2 any controller */
++        if (setup == 1) { b.source[0] = 2; snprintf(b.device[0], sizeof b.device[0], "pad-a"); }
++        if (setup == 2) for (int p = 0; p < 2; ++p) { b.source[p] = 2; snprintf(b.device[p], sizeof b.device[p], "pad-a"); }
++        if (setup == 3) { b.source[0] = 2; b.source[1] = 0; }
++        if (setup == 4) { b.source[0] = 0; b.source[1] = 2; }
++        if (setup == 5) { b.source[0] = 2; b.source[1] = 1; }
++        for (int row = 0; row < 2; ++row) {
++            cyc_input_eval_online(&b, &f, row, &st);
++            CHECK(st.player_pad[row] == 0 && st.buttons[row] == 0x80);
++        }
++    }
++    /* the row's own controller stays its own, and a free one goes first */
++    f = frame(2);
++    f.pad_guid[0] = "pad-a";
++    f.pad_guid[1] = "pad-b";
++    f.pad_buttons[1] = 1u << SDL_CONTROLLER_BUTTON_A;
++    cyc_bindings_default(&b);
++    cyc_input_eval_online(&b, &f, 1, &st);
++    CHECK(st.player_pad[1] == 1 && st.buttons[1] == 0x80 && st.buttons[0] == 0);
++    b.source[1] = 1;
++    cyc_input_eval_online(&b, &f, 1, &st);
++    if (CYC_INPUT_PLAYERS == 2) CHECK(st.player_pad[1] == 1 && st.buttons[1] == 0x80);   /* else row 3 has it */
++    /* nothing connected, or every row off */
++    f = frame(0);
++    cyc_input_eval_online(&b, &f, 1, &st);
++    CHECK(st.player_pad[1] == -1 && st.buttons[1] == 0);
++    f = frame(1);
++    f.pad_buttons[0] = 1u << SDL_CONTROLLER_BUTTON_A;
++    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) b.source[p] = 0;
++    cyc_input_eval_online(&b, &f, 1, &st);
++    CHECK(st.player_pad[1] == -1 && st.buttons[1] == 0);
++}
++
+ static void fullscreen_chord(void)
+ {
+     CycBindings b; cyc_bindings_default(&b);
+@@ -561,6 +604,7 @@ int main(int argc, char **argv)
+     text_forms();
+     defaults();
+     evaluation();
++    online();
+     fullscreen_chord();
+     logical_seats();
+     persistence(argc > 1 ? argv[1] : ".");
 diff --git a/runner/cyc/project.cmake b/runner/cyc/project.cmake
 index 750dea4..d31cf70 100644
 --- a/runner/cyc/project.cmake
@@ -664,10 +887,84 @@ index 187fee8..04b0dba 100644
 +    return s_count;
 +}
 diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
-index b0ba382..d37886f 100644
+index b0ba382..98762f9 100644
 --- a/runner/src/mod_runtime.cpp
 +++ b/runner/src/mod_runtime.cpp
-@@ -4062,3 +4062,30 @@ nes_mod_runtime_launcher_provider_c(void) {
+@@ -2371,8 +2371,12 @@ std::vector<const Package*> catalog_packages(Runtime& runtime) {
+     return result;
+ }
+ 
++/* A choice about this player's own controls, not about the game: it never
++ * leaves this computer (nes_netplay_seat.c reads it here). */
++bool option_personal(const Option& option) { return option.id == "online-input"; }
++
+ /* The set an online session runs: one line per enabled feature, options
+- * sorted by id, "(none)\n" if empty. Every enabled feature counts (peers run
++ * sorted by id, "(none)\n" if empty. Personal options are not part of it. Every enabled feature counts (peers run
+  * the same build, so the engine's and the title's own packages are the same
+  * bytes on both) except a local-only one, which online sessions leave out. */
+ std::string effective_set_text(Runtime& runtime) {
+@@ -2384,7 +2388,7 @@ std::string effective_set_text(Runtime& runtime) {
+             text += package->id + "@" + package->version + "/" + feature.id;
+             std::map<std::string, std::string> options;
+             for (const Option& option : package->options)
+-                if (option.feature_id == feature.id)
++                if (option.feature_id == feature.id && !option_personal(option))
+                     options[option.id] = option_value(runtime, *package, feature, option);
+             for (const auto& [id, value] : options) text += " " + id + "=" + value;
+             text += "\n";
+@@ -3249,9 +3253,30 @@ bool mod_runtime_initialize(const fs::path& root,
+     return true;
+ }
+ 
++/* Before an online session: save the player's own choices, never the host's
++ * they play with. The launcher reads the file again after the match. */
++static void save_own_selection(Runtime& runtime) {
++    std::string why;
++    bool saved;
++    if (runtime.temporary_selection) {
++        auto own = runtime.offline_selections;
++        for (const auto& [id, selection] : runtime.selections) {   /* as in end_temporary */
++            own[id].resources = selection.resources;
++            own[id].imported_resources = selection.imported_resources;
++        }
++        std::swap(own, runtime.selections);
++        saved = save_state(runtime, &why);
++        std::swap(own, runtime.selections);
++    } else {
++        saved = save_state(runtime, &why);
++    }
++    if (!saved) std::fprintf(stderr, "[Mods] your mod choices were not saved: %s\n", why.c_str());
++}
++
+ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool persist) {
+     Runtime& runtime = state();
+     if (!runtime.initialized) return true;
++    if (!persist) save_own_selection(runtime);
+     /* An offline PLAY runs the player's own selection, never a host's set
+      * adopted for a session that did not start. */
+     if (persist) end_temporary(runtime);
+@@ -3359,7 +3384,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
+         set_error(error, runtime.error);
+         return false;
+     }
+-    /* A netplay commit leaves the persisted offline selection as it was. */
++    /* A netplay commit saved the player's own selection above. */
+     if (persist && !save_state(runtime, &runtime.error)) {
+         runtime.committed_external_rom_paths.clear();
+         runtime.committed_hd = {};
+@@ -3681,8 +3706,8 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
+ }
+ 
+ /* Netplay launch: the same commit as PLAY (the launcher provider's
+- * commit_netplay), reachable from a headless / env-driven launch too, without
+- * writing the persisted offline selection. */
++ * commit_netplay), reachable from a headless / env-driven launch too. Saves
++ * the player's own selection, never the host's. */
+ extern "C" int nes_mod_runtime_commit_netplay_c(const char* rom_path) {
+     std::string error;
+     return NESRecomp::mod_runtime_commit_plan(
+@@ -4062,3 +4087,30 @@ nes_mod_runtime_launcher_provider_c(void) {
      return nullptr;
  #endif
  }
@@ -699,7 +996,7 @@ index b0ba382..d37886f 100644
 +    return nullptr;
 +}
 diff --git a/runner/src/mod_savestate.c b/runner/src/mod_savestate.c
-index ff6986f..4c6e288 100644
+index ff6986f..5200d55 100644
 --- a/runner/src/mod_savestate.c
 +++ b/runner/src/mod_savestate.c
 @@ -89,3 +89,16 @@ int nes_mod_register_savestate_validator(const char *id, NESModSavestateValidate
@@ -710,15 +1007,72 @@ index ff6986f..4c6e288 100644
 +/* Titles (cyc_titles.h): drop every entry from count on; count < 0 only reports. */
 +int nes_mod_savestate_truncate(int count) {
 +    if (count >= 0 && count < s_count) {
-+        /* The engine registers "cyc.*" hooks on first use and never again: keep them. */
-+        int kept = count;
-+        for (int i = count; i < s_count; ++i)
-+            if (!strncmp(s_hooks[i].id, "cyc.", 4)) { if (kept != i) s_hooks[kept] = s_hooks[i]; ++kept; }
-+        memset(&s_hooks[kept], 0, sizeof s_hooks[0] * (size_t)(s_count - kept));
-+        s_count = kept;
++        /* The engine's own late hook (cyc.background) too: it registers again on
++         * use. Kept, it would come before the next game's hooks, and a saved
++         * state would depend on which games ran before; online, both players'
++         * states must be the same bytes. */
++        memset(&s_hooks[count], 0, sizeof s_hooks[0] * (size_t)(s_count - count));
++        s_count = count;
 +    }
 +    return s_count;
 +}
+diff --git a/runner/src/netplay/nes_host_lobby.c b/runner/src/netplay/nes_host_lobby.c
+index c1d7c13..4cef39d 100644
+--- a/runner/src/netplay/nes_host_lobby.c
++++ b/runner/src/netplay/nes_host_lobby.c
+@@ -50,6 +50,7 @@ void nes_runner_register_session_keys(void);   /* main_runner.c */
+ 
+ static int s_inited;
+ static char s_game_name[96];
++static char s_rom_sha256[80];   /* the ROM the lobby was last told about */
+ 
+ /* ---- match caps: the session configuration image ------------------------
+  * ext holds a NUL-terminated full SHA-256 reference (50 characters). The
+@@ -251,12 +252,30 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
+     if (recomp_netplay_host_init(&h) != 0)
+         return NULL;
+     s_inited = 1;
++    snprintf(s_rom_sha256, sizeof(s_rom_sha256), "%s", h.content_fingerprint ? h.content_fingerprint : "");
+     fprintf(stderr, "nes_lobby: identity game=\"%s\" version=%s rom_sha256=%s max_players=%d\n",
+             s_game_name, h.game_version, h.content_fingerprint ? h.content_fingerprint : "(unknown)",
+             h.max_players);
+     return recomp_netplay_host_callbacks();
+ }
+ 
++void nes_host_lobby_rom_changed(const char *game_name, const char *rom_path)
++{
++    const char *sha;
++    if (!s_inited || !rom_path || !rom_path[0] || !game_name || !game_name[0]) return;
++    if (!nes_netplay_identity_set_rom_file(rom_path)) return;
++    /* Selecting another game removed the session keys registered since its
++     * constructors ran, and with them this session's prepared options. */
++    if (!cyc_session_prepare_options()) return;
++    nes_runner_register_session_keys();
++    sha = nes_netplay_identity_rom_sha256();
++    if (!strcmp(sha, s_rom_sha256) && !strcmp(game_name, s_game_name)) return;
++    snprintf(s_rom_sha256, sizeof(s_rom_sha256), "%s", sha);
++    snprintf(s_game_name, sizeof(s_game_name), "%s", game_name);
++    recomp_netplay_host_set_content(s_game_name, s_rom_sha256);
++    fprintf(stderr, "nes_lobby: now game=\"%s\" rom_sha256=%s\n", s_game_name, s_rom_sha256);
++}
++
+ int nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
+                                       NesNetplayConfig *c)
+ {
+diff --git a/runner/src/netplay/nes_host_lobby.h b/runner/src/netplay/nes_host_lobby.h
+index baddae1..42f3ef3 100644
+--- a/runner/src/netplay/nes_host_lobby.h
++++ b/runner/src/netplay/nes_host_lobby.h
+@@ -12,6 +12,9 @@ extern "C" {
+  * (may be NULL) is hashed for the content fingerprint. */
+ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name,
+                                                            const char *rom_path);
++/* The launcher verified another ROM: rooms hosted, listed and joined from now
++ * on are that game's. Same ROM as before: nothing happens. */
++void nes_host_lobby_rom_changed(const char *game_name, const char *rom_path);
+ void nes_host_lobby_shutdown(void);
+ /* A launch -> the runner's session config (session image from the caps). */
+ int  nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
 diff --git a/runner/src/rollback/nes_session_config.c b/runner/src/rollback/nes_session_config.c
 index e05a6ac..de81b0f 100644
 --- a/runner/src/rollback/nes_session_config.c

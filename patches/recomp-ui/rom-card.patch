@@ -32,23 +32,47 @@ index cde406a..c4bc076 100644
          /* Also when a never-seen emoji was registered last frame: the atlas
           * is static, so it is rebuilt once here, before NewFrame. */
 diff --git a/src/common/launcher_debug.c b/src/common/launcher_debug.c
-index 941b104..281e822 100644
+index 941b104..f805018 100644
 --- a/src/common/launcher_debug.c
 +++ b/src/common/launcher_debug.c
-@@ -318,6 +318,8 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
+@@ -318,6 +318,27 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
                                                feature.id, option, value + 1))
                  fprintf(stderr, "Launcher script: mod option rejected: %s\n", option);
          }
++    } else if (strncmp(c, "mod-rom:", 8) == 0) {
++        char resource[RECOMP_LAUNCHER_MOD_ID_MAX];
++        const char* path = strchr(c + 8, ':');
++        RecompLauncherCModFeature feature;
++        if (path && (size_t)(path - (c + 8)) < sizeof resource && m->mods &&
++            m->mods->feature_get && m->mods->feature_resource_set_path &&
++            m->mods->feature_get(m->mods->ctx, m->mod_selected, &feature)) {
++            memcpy(resource, c + 8, (size_t)(path - (c + 8)));
++            resource[path - (c + 8)] = 0;
++            if (!m->mods->feature_resource_set_path(m->mods->ctx, feature.package_id,
++                                                     feature.id, resource, path + 1))
++                fprintf(stderr, "Launcher script: mod ROM rejected: %s\n", resource);
++        }
++    } else if (strncmp(c, "mod-enable:", 11) == 0) {
++        RecompLauncherCModFeature feature;
++        if (!m->mods || !m->mods->feature_get || !m->mods->feature_enable ||
++            !m->mods->feature_get(m->mods->ctx, m->mod_selected, &feature) ||
++            !m->mods->feature_enable(m->mods->ctx, feature.package_id, feature.id, atoi(c + 11)))
++            fprintf(stderr, "Launcher script: mod not switched\n");
 +    } else if (strncmp(c, "rom:", 4) == 0) {
 +        launcher_model_set_rom(m, c + 4);
      } else if (strncmp(c, "resource-import:", 16) == 0) {
          char resource[RECOMP_LAUNCHER_MOD_ID_MAX];
          const char* path = strchr(c + 16, ':');
 diff --git a/src/common/launcher_debug.h b/src/common/launcher_debug.h
-index a5485a5..06f0718 100644
+index a5485a5..4e1baba 100644
 --- a/src/common/launcher_debug.h
 +++ b/src/common/launcher_debug.h
-@@ -13,6 +13,7 @@
+@@ -10,9 +10,12 @@
+ //   view:dashboard|settings|controller|assist_tools|credits
+ //                                          switch view (no clicking required)
+ //   mod-select:N                          select a provider feature by index
++//   mod-enable:0|1                        switch the selected feature off or on
++//   mod-rom:ID:PATH                       select a ROM the selected feature needs
  //   mod-option:ID:VALUE                    set the selected feature's option
  //   resource-import:ID:PATH                import a selected feature resource
  //   system-file:ID|PATH                    select a host system file, no OS dialog
@@ -110,6 +134,152 @@ index dbda9c4..8df58d2 100644
      const RecompLauncherCCustomContentProvider* custom_content;
      char      content_pending_type[RECOMP_LAUNCHER_CONTENT_ID_MAX];
      char      content_pending_source[RECOMP_LAUNCHER_CONTENT_PATH_MAX];
+diff --git a/src/netplay/recomp_netplay_host.c b/src/netplay/recomp_netplay_host.c
+index 5ae20d3..b19c293 100644
+--- a/src/netplay/recomp_netplay_host.c
++++ b/src/netplay/recomp_netplay_host.c
+@@ -41,6 +41,8 @@
+ #include <time.h>
+ 
+ #ifdef _WIN32
++#include <winsock2.h>
++#include <ws2tcpip.h>
+ #include <windows.h>
+ #else
+ #include <unistd.h>
+@@ -76,6 +78,9 @@ static RNetLanDirectGuest *g_direct_guest;
+ static RNetLanBeacon *g_beacon_pub;    /* host: announces g_lan_room */
+ static RNetLanBeacon *g_beacon_listen; /* browser: what other hosts announce */
+ static RNetLanBeaconRoom g_beacon_last; /* what the publisher was last told */
++/* The host's mod set this guest last tried to take over (mod_set_sync_step). */
++static char g_adopted_set[sizeof(((RNetLobbyMatchCaps *)0)->mod_set)];
++static int g_beacon_accepted;           /* ... and whether it may be announced */
+ static char g_direct_peer_endpoint[64]; /* guest launch peer = typed IP:port */
+ static char g_lobby_url[256];
+ static char g_resume_endpoint[64];
+@@ -296,6 +301,62 @@ static void beacon_room_from_lan(RNetLanBeaconRoom *out)
+   out->started = g_lan_room.started;
+ }
+ 
++#ifdef _WIN32
++/* Windows sends a broadcast to 255.255.255.255 on one network only, the one
++ * with the lowest metric. With a VPN installed that is often the VPN, and the
++ * home network never hears the room. So once a second the room is sent from
++ * each of this computer's addresses, each time with that network's own address
++ * to join (the room listens on all of them). Only private addresses are
++ * announced (rnet_lan_beacon_format_announce). Returns 1 when the room's own
++ * address was among them, so the single announcement isn't needed as well. */
++static int announce_on_every_network(const RNetLanBeaconRoom *room)
++{
++  static ULONGLONG s_next_send, s_next_scan;
++  static RNetIpv4Address s_address[kMaxLocalAddresses];
++  static int s_count;
++  const char *colon = strrchr(room->endpoint, ':');
++  const ULONGLONG now = GetTickCount64();
++  int i, own = 0, send_now = now >= s_next_send;
++  if (!colon) return 0;
++  if (now >= s_next_scan) {
++    s_count = rnet_ipv4_enumerate(s_address, kMaxLocalAddresses);
++    if (s_count > kMaxLocalAddresses) s_count = kMaxLocalAddresses;
++    s_next_scan = now + 5000;
++  }
++  if (send_now) s_next_send = now + 1000;
++  for (i = 0; i < s_count; ++i) {
++    const char *address = s_address[i].address;
++    RNetLanBeaconRoom here = *room;
++    struct sockaddr_in from, to;
++    char packet[512];
++    BOOL on = TRUE;
++    SOCKET s;
++    int n;
++    if (strlen(address) == (size_t)(colon - room->endpoint) &&
++        !strncmp(address, room->endpoint, strlen(address)))
++      own = 1;
++    if (!send_now) continue;
++    snprintf(here.endpoint, sizeof(here.endpoint), "%s%s", address, colon);
++    snprintf(here.lobby_id, sizeof(here.lobby_id), "lan:%s", here.endpoint);
++    n = rnet_lan_beacon_format_announce(&here, packet, sizeof(packet));
++    if (n < 0) continue;
++    memset(&from, 0, sizeof(from));
++    from.sin_family = AF_INET;
++    if (inet_pton(AF_INET, address, &from.sin_addr) != 1) continue;
++    to = from;
++    to.sin_addr.s_addr = htonl(INADDR_BROADCAST);
++    to.sin_port = htons(RNET_LAN_BEACON_DEFAULT_PORT);
++    s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++    if (s == INVALID_SOCKET) continue;
++    (void)setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char *)&on, sizeof(on));
++    if (bind(s, (const struct sockaddr *)&from, sizeof(from)) == 0)
++      (void)sendto(s, packet, n, 0, (const struct sockaddr *)&to, sizeof(to));
++    closesocket(s);
++  }
++  return own;
++}
++#endif
++
+ /* Host, once per pump: announce the room while its waiting-room socket is
+  * open. Opening is lazy and retried, so a transient socket failure costs one
+  * second, not the session. The publisher refuses a non-private endpoint
+@@ -319,7 +380,8 @@ static void beacon_publish_step(void)
+   beacon_room_from_lan(&room);
+   if (memcmp(&room, &g_beacon_last, sizeof(room)) != 0) {
+     g_beacon_last = room;
+-    if (rnet_lan_beacon_publish_set_room(g_beacon_pub, &room) != 0) {
++    g_beacon_accepted = rnet_lan_beacon_publish_set_room(g_beacon_pub, &room) == 0;
++    if (!g_beacon_accepted) {
+       static int s_said;
+       if (!s_said++)
+         fprintf(stderr, "recomp_netplay: LAN room endpoint %s is not a "
+@@ -330,6 +392,10 @@ static void beacon_publish_step(void)
+     fprintf(stderr, "recomp_netplay: announcing LAN room %s on UDP %d\n",
+             room.endpoint, RNET_LAN_BEACON_DEFAULT_PORT);
+   }
++#ifdef _WIN32
++  if (g_beacon_accepted && announce_on_every_network(&room))
++    return;
++#endif
+   (void)rnet_lan_beacon_publish_tick(g_beacon_pub);
+ }
+ 
+@@ -1308,6 +1374,9 @@ void recomp_netplay_host_shutdown(void)
+ 
+ void recomp_netplay_host_prepare_rematch(void)
+ {
++  /* The match gave the player's own mods back: take the host's again, or the
++   * next match is refused. */
++  g_adopted_set[0] = '\0';
+ #if defined(RUI_HAVE_LAN_ROOM)
+   if(room4_active()){room4_rematch();return;}
+ #endif
+@@ -1355,6 +1424,20 @@ void recomp_netplay_host_begin_soft_return(RecompLauncherCGameInfo *gi,
+   }
+ }
+ 
++void recomp_netplay_host_set_content(const char *game_name, const char *content_fingerprint)
++{
++  if (!g_inited || !game_name || !game_name[0]) return;
++  if (g_hosting_lan || g_joined_lan || rnet_lobby_in_lobby())
++    (void)recomp_netplay_host_leave();
++  g_h.game_name = game_name;
++  g_h.content_fingerprint = content_fingerprint;
++  rnet_lobby_set_game_identity(game_name, game_version());
++  if (content_fingerprint && content_fingerprint[0])
++    rnet_lobby_set_disc_fp(content_fingerprint);
++  /* The request names the new game, so the server answers with its rooms. */
++  if (rnet_lobby_connected()) rnet_lobby_request_list();
++}
++
+ int recomp_netplay_host_leave(void)
+ {
+   int rc;
+@@ -3381,7 +3464,6 @@ static void host_caps_watch_step(void)
+  *
+  * Only ever toward the host's set, only for a guest, and only when it
+  * actually differs. */
+-static char g_adopted_set[sizeof(((RNetLobbyMatchCaps *)0)->mod_set)];
+ 
+ static void mod_set_sync_step(void)
+ {
 diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
 index 7315463..229a00c 100644
 --- a/src/recomp_launcher.h
@@ -127,3 +297,19 @@ index 7315463..229a00c 100644
  } RecompLauncherCGameInfo;
  #define RECOMP_LAUNCHER_HAS_SELECTION_PREPARATION 1
  #define RECOMP_LAUNCHER_HAS_SYSTEM_MEDIA_KEY_OPTIONS 1
+diff --git a/src/recomp_netplay_host.h b/src/recomp_netplay_host.h
+index c2edc3e..9d392f2 100644
+--- a/src/recomp_netplay_host.h
++++ b/src/recomp_netplay_host.h
+@@ -244,6 +244,11 @@ void recomp_netplay_host_begin_soft_return(RecompLauncherCGameInfo *gi,
+ 
+ /* Leave LAN + lobby-server seats (keeps the WebSocket). */
+ int  recomp_netplay_host_leave(void);
++/* The player selected other content (another ROM) after init: what this
++ * launcher hosts, lists and joins from now on. Leaves the current room first,
++ * so a room never changes game under the other player. Both strings are kept,
++ * not copied (as in RecompNetplayHostHooks); either may be NULL. */
++void recomp_netplay_host_set_content(const char *game_name, const char *content_fingerprint);
+ /* leave + disconnect the lobby client. */
+ void recomp_netplay_host_disconnect(void);
+ /* LAN endpoint for gi.resume_netplay_endpoint ("" when none). */

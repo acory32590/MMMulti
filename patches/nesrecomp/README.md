@@ -18,7 +18,9 @@ the rules are in `runner/cyc/cyc_titles.h`. In short:
   `cyc_title_defer.h`, so its mod hooks, save-state sections and options are
   registered when it is selected, not before `main`.
 - **Switching:** the old title's reset callbacks run, then its registrations
-  are removed. The engine's own stay.
+  are removed. The engine's own stay, except its background picture record,
+  which registers again when used: kept, it made saved states depend on which
+  games ran before, and online matches in MM1 and MM2 were refused.
 - **Startup check:** if a game registered anything on its own, the program
   stops and names it.
 - **Folders:** `mods/<title>/` and `saves/<title>/`.
@@ -40,6 +42,15 @@ the wrong place. It now takes effect at once. MM6's split-view menu needs this
 **Co-op message:** `runner/include/coop_cue.h` draws "JOIN MEGA MAN" or
 "JOIN PROTO MAN" at the bottom of the picture while a player waits in a
 teleporter. MM1 and MM3 to MM6 use it; MM2 has its own, which it copies.
+
+**Online play** (plan 8):
+
+- The lobby follows the selected ROM (`nes_host_lobby_rom_changed`).
+- Starting an online match saves the player's own mod choices, never the ones
+  taken over from the host, so they are still there back in the lobby.
+- "Online controls" (`online-input`) is personal: not part of the shared mods.
+- One person plays on each computer, so their controller always moves their
+  character, whichever player it is set up as (`cyc_input_eval_online`).
 
 ## Refresh a patch
 
