@@ -13,7 +13,7 @@ it produces one implementation plan per game.
 ## Goals
 
 1. **Roster:** up to four players, each choosing Mega Man or Proto Man
-   (DESIGN.md, Stretch goals: Local co-op).
+   (DESIGN.md, Features: Local co-op, four players).
 2. **Seats and input:** four local seats; online seats on top (DESIGN.md:
    netplay two players first, then four). The engine allows it: recomp-net
    handles up to 8 peers (`RNET_LOBBY_MAX_PLAYERS`) and the host up to 8

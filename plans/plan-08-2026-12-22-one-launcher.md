@@ -79,7 +79,7 @@ cause was seen there, not that a fix was tried.
 
 ### Results (2026-12-29)
 
-The fixes are on branch `online-fixes`. Two local copies of
+The fixes were merged 2026-12-30 (PR #58). Two local copies of
 the program played two matches in a row in each of the six games, starting on
 different games.
 
@@ -97,7 +97,8 @@ different games.
 - **Not tested:** the online server (it needs two signed-in accounts) and two
   real computers.
 
-Until it is merged, for online play:
+Both players still need the same release. The other workarounds were for
+builds before v0.1:
 
 - Both players use the same release zip: a room only admits the exact same
   `MMMulti.exe`.
