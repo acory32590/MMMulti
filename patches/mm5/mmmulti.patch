@@ -66,30 +66,34 @@ index 7a1d865..ebcc0b5 100644
 +length = 8
 +crc32 = 0x51A64F23
 diff --git a/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
-index 88096dd..8fbbfb6 100644
+index 88096dd..381e6ca 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.character.protoman/1.0.0/manifest.toml
-@@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
+@@ -16,8 +16,8 @@ rom_crc32 = "3edcf7e8"
  id = "protoman"
  name = "Proto Man"
  group = "Gameplay"
 +order = 2
  default_enabled = false
- experimental = true
+-experimental = true
  
+ [[plugin]]
+ feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-index eddd6d1..efd6c4a 100644
+index eddd6d1..2318293 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-@@ -16,6 +16,7 @@ rom_crc32 = "3edcf7e8"
+@@ -16,34 +16,15 @@ rom_crc32 = "3edcf7e8"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
 +order = 1
  description = "Two simultaneous players. Assign controllers or keyboard in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
  default_enabled = false
- experimental = true
-@@ -25,25 +26,6 @@ requires = ["mega-man-5-usa.character.protoman/protoman"]
+-experimental = true
+ requires = ["mega-man-5-usa.character.protoman/protoman"]
+ 
+ [[plugin]]
  feature = "coop"
  id = "mega-man-5-usa.coop"
  
@@ -115,7 +119,7 @@ index eddd6d1..efd6c4a 100644
  [[option]]
  feature = "coop"
  id = "wait-for-both"
-@@ -71,6 +53,22 @@ label = "Mega Man"
+@@ -71,6 +52,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
  
