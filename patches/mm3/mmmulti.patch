@@ -958,42 +958,48 @@ index 9763e9b..70fd5fa 100644
  static void panel_scene(uint32_t *out,int seat)
  {
 diff --git a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
-index 2495b24..100c434 100644
+index 2495b24..5039120 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.backport.mm4/1.0.0/manifest.toml
-@@ -15,6 +15,7 @@ id = "charge"
+@@ -15,8 +15,8 @@ id = "charge"
  name = "Charged Mega Buster"
  description = "Hold B with the Mega Buster for half and full charge shots. Native sliding remains available to both characters."
  group = "Gameplay"
 +order = 2
  default_enabled = false
- experimental = true
+-experimental = true
  [[plugin]]
+ feature = "charge"
+ id = "mega-man-3-usa.backport.charge"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
-index 4eec5d7..aeb9a4d 100644
+index 4eec5d7..bbef280 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.character.protoman/1.0.0/manifest.toml
-@@ -16,6 +16,7 @@ rom_crc32 = "603aaa57"
+@@ -16,8 +16,8 @@ rom_crc32 = "603aaa57"
  id = "protoman"
  name = "Proto Man"
  group = "Gameplay"
 +order = 3
  default_enabled = false
- experimental = true
+-experimental = true
  
+ [[plugin]]
+ feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-index ebb3352..d56380c 100644
+index ebb3352..a9c6226 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-@@ -14,6 +14,7 @@ rom_crc32 = "603aaa57"
+@@ -14,33 +14,15 @@ rom_crc32 = "603aaa57"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
 +order = 1
  description = "Two simultaneous players. Assign controls in Controls. Hold Select to withdraw; release and press again on safe ground to rejoin."
  default_enabled = false
- experimental = true
-@@ -23,24 +24,6 @@ feature = "coop"
+-experimental = true
+ requires = ["mega-man-3-usa.character.protoman/protoman"]
+ [[plugin]]
+ feature = "coop"
  id = "mega-man-3-usa.coop"
  [[option]]
  feature = "coop"
@@ -1018,7 +1024,7 @@ index ebb3352..d56380c 100644
  id = "player-one"
  label = "Player one character"
  type = "choice"
-@@ -65,6 +48,20 @@ value = "on"
+@@ -65,6 +47,20 @@ value = "on"
  label = "Both players meet at the exit"
  [[option]]
  feature = "coop"

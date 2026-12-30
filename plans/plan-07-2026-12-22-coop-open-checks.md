@@ -1,7 +1,7 @@
 # 2026-12-22 — Open co-op checks
 
-**Status:** Done 2026-12-29, except for the developer's review of the
-"experimental" labels (end of Outcome). Questions answered 2026-12-28. Split from plan 5 (goal 7).
+**Status:** Done 2026-12-29. Open: how MM4's rematch teleporters should work
+(end of Outcome). Questions answered 2026-12-28. Split from plan 5 (goal 7).
 
 Plan 4 settled most cells of its two fix tables by reading code, plus one
 short run. The cells left "unknown" need longer runs. This plan runs them,
@@ -196,17 +196,15 @@ covers them in MM4, MM5 and MM6, in under half a minute:
   player couldn't use a teleporter alone.
 - **Not changed:** MM4's two differences in the table are for the developer to
   decide.
+- **MM2, measured for that decision:** both players must always stand in the
+  same teleporter, whatever "Wait for both players" says, and a message says who
+  is missing. Each keeps their own health. A lone survivor can go, and the
+  defeated partner stays out.
 - **Limits:** the script places the players and leaves each boss one unit of
-  health. It uses one teleporter per game, plus MM6's final one. MM1 to MM3's
-  teleporters and online play weren't tested.
+  health. It uses one teleporter per game, plus MM6's final one. MM1's and
+  MM3's teleporters and online play weren't tested.
 
-**Experimental labels left, for the developer to review:**
-
-| Game | Mods still labelled |
-|---|---|
-| MM1 | Co-op |
-| MM2 | None |
-| MM3 | Co-op, Proto Man, Mega Man 4 backports (charge) |
-| MM4 | Co-op, Proto Man |
-| MM5 | Co-op, Proto Man |
-| MM6 | Co-op |
+**Experimental labels:** all removed (developer, 2026-12-29), since everything
+generally works and players know this is a work in progress. They were on co-op
+in every game but MM2, on Proto Man in MM3 to MM5, and on MM3's Charged Mega
+Buster.
