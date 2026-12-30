@@ -2,7 +2,8 @@
 
 **Status:** Draft, 2026-12-22. Split from plan 5 (goals 3 and 6). Starts
 after plan 5b, which builds the six games into one executable. Online lobby
-fixes (goals 8-12) added 2026-12-29, after the first online playtest.
+fixes (goals 8-12) added 2026-12-29, after the first online playtest; they are
+done first, in their own pull request (developer, 2026-12-29).
 
 Each port has its own recomp-ui launcher: ROM picker, mods, controls and
 settings for one game. MMMulti needs one launcher that picks the game first,
@@ -76,7 +77,27 @@ cause was seen there, not that a fix was tried.
 | 11 | `online-input` is an ordinary co-op option, so it is part of the mod set that a guest takes over from the host. | Confirmed in the code |
 | 12 | The announcement goes to 255.255.255.255 from one socket, which Windows sends on the network with the lowest metric. On the developer's computer that is Radmin VPN, not the home network. | Likely; not captured |
 
-Until this is done, for online play:
+### Results (2026-12-29)
+
+The fixes have their own pull request, waiting for review. Two local copies of
+the program played two matches in a row in each of the six games, starting on
+different games.
+
+- **Goals 8 and 10-12** work. For 12, the old build sent 1 announcement on the
+  home network in about 12 seconds, the new one 12. Radmin VPN's addresses
+  aren't private ones, so rooms aren't announced there: use Join Direct.
+- **Goal 9, mods:** works. Two more causes turned up:
+  - back in the lobby, a guest never took over the host's mods again, so a
+    second match didn't start when their mods differed;
+  - after changing games in the launcher, MM1 and MM2 matches could be refused,
+    because the two programs stored their state in a different order.
+- **Goal 9, game ROM:** not reproduced. The ROM was kept in every run, also on
+  the old build. The old lobby kept showing the first game's name, which may
+  be what was seen.
+- **Not tested:** the online server (it needs two signed-in accounts) and two
+  real computers.
+
+Until it is merged, for online play:
 
 - Both players use the same release zip: a room only admits the exact same
   `MMMulti.exe`.
@@ -104,7 +125,7 @@ Until this is done, for online play:
    default.
 4. Write the implementation steps; build it on top of plan 5b's program.
 5. Online lobbies (goals 8-12). These don't depend on the game-select screen,
-   so they can be a chunk of their own (open question 4):
+   so they are a chunk of their own (open question 4):
    - reproduce goal 9's lost game ROM first;
    - update the lobby's game name and ROM fingerprint when the ROM changes. If
      the player is in a room at that moment, leave or close it first, so a room
@@ -126,9 +147,8 @@ Until this is done, for online play:
 3. **Shared or per-game controls:** one controller mapping for all six
    games, with per-game overrides, or fully separate? *Recommendation:*
    shared with overrides: the six games use the same buttons.
-4. **When to do the online fixes:** first, as their own PR, or together with
-   the new launcher? *Recommendation:* first. They are small, they affect
-   playtests now, and the new launcher then builds on a lobby that works.
+4. **When to do the online fixes:** answered, 2026-12-29: first, as their own
+   PR.
 
 ## Affected games
 
