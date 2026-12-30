@@ -93,18 +93,20 @@ index 4825e6e..f9e12f4 100644
  default_enabled = false
  
 diff --git a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
-index 08c3673..323aba5 100644
+index 08c3673..496d9a8 100644
 --- a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
-@@ -16,6 +16,7 @@ rom_crc32 = "988798a8"
+@@ -16,34 +16,15 @@ rom_crc32 = "988798a8"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
 +order = 1
  description = "Assign each player's controls in Controls. Native charge, slide and adapters remain available to both characters."
  default_enabled = false
- experimental = true
-@@ -25,25 +26,6 @@ requires = ["mega-man-6-usa.character.protoman/protoman"]
+-experimental = true
+ requires = ["mega-man-6-usa.character.protoman/protoman"]
+ 
+ [[plugin]]
  feature = "coop"
  id = "mm6.coop"
  
@@ -130,7 +132,7 @@ index 08c3673..323aba5 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -57,6 +39,22 @@ label = "Mega Man"
+@@ -57,6 +38,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
  
