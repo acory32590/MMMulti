@@ -1,8 +1,16 @@
 diff --git a/game_widescreen.c b/game_widescreen.c
-index 917f169..cab1b8b 100644
+index 917f169..c289d9f 100644
 --- a/game_widescreen.c
 +++ b/game_widescreen.c
-@@ -164,10 +164,11 @@ int mm1_world_probe(int x,int y) {
+@@ -5,6 +5,7 @@
+ #define WS_PLUGIN "mm1.widescreen"
+ #include "mm1_weapon_gfx.h"
+ #include "mm1_reflect.h"
++#include "coop_cue.h"
+ static int game_render_views(uint32_t *out,int width,int height,const uint32_t *native);
+ static void game_views_build(void);
+ static void game_views_latch(void);
+@@ -164,10 +165,11 @@ int mm1_world_probe(int x,int y) {
      int block=level[ptr-0x8000+((x&255)/32)*8+y/32],quad=((x&16)?2:0)+((y&16)?1:0);
      return R(0xCD46+R(0x31)*4+(level[block*4+quad]>>6));
  }
@@ -17,7 +25,7 @@ index 917f169..cab1b8b 100644
      int block=level[ptr-0x8000+((wx&255)/32)*8+wy/32];
  #ifdef MM1_PROFILE_USA
      if(!R(0x68))for(int index=0;index<256;index+=6) {
-@@ -178,11 +179,28 @@ static int game_bg(int wx,int wy,int *tile,int *pal) {
+@@ -178,11 +180,28 @@ static int game_bg(int wx,int wy,int *tile,int *pal) {
          }
      }
  #endif
@@ -46,6 +54,14 @@ index 917f169..cab1b8b 100644
  int mm1_world_exit_allowed(int direction,int camera,int flags) {
      if(direction<1||direction>4||(direction==1&&!(flags&16))||(camera&255)||!cache_rom())return 0;
      int order=R(0x29),screen=camera>>8;
+@@ -489,6 +508,7 @@ static void game_shared_hud_paint(uint32_t *out,int width,int origin) {
+         if(life||weapon)hud_part_paint(out,width,p,life?-16:8,-5+seat*76,life&&(seat^mm1_coop_roster()));
+         else if(!seat)hud_part_paint(out,width,p,boss?width-56:origin,boss?-5:0,0);
+     }
++    int waiting=mm1_coop_warp_waiter();if(waiting>=0)coop_cue_draw(out,width,240,mm1_coop_character_for(waiting));
+ }
+ static void view_scene(uint32_t *out,int seat) {
+     int left=view_shown.left[seat],phase=left&7;
 diff --git a/mm1_charge.c b/mm1_charge.c
 index e91d4a9..fb1c5c6 100644
 --- a/mm1_charge.c
@@ -132,7 +148,7 @@ index 715c54a..2af1a45 100644
 +void mm1_charge_room_enter(void);
  const CycHostExtras *mm1_charge_extras(void);
 diff --git a/mm1_coop.c b/mm1_coop.c
-index 6fa528b..3303bd3 100644
+index 6fa528b..5108a9e 100644
 --- a/mm1_coop.c
 +++ b/mm1_coop.c
 @@ -2,6 +2,7 @@
@@ -280,7 +296,34 @@ index 6fa528b..3303bd3 100644
      C.insert_slot=C.primary_cursor;if(!C.primary_seen)C.shown.mask=0;
      for(int slot=0;slot<64;slot++)if(C.primary_build_mask&(1ull<<slot)) {
          int match=1;for(int i=0;i<4;i++)if(C.primary_oam[slot*4+i]!=R(0x200+slot*4+i))match=0;
-@@ -1035,7 +1081,7 @@ static void set_enabled(int on) {
+@@ -1019,6 +1065,26 @@ static int pre_shoot(uint16_t address) {
+     }return 0;
+ }
+ static int contact(uint16_t address){(void)address;return mm1_coop_seat_blocked(C.current)!=0;}
++/* MMMulti: the teleporter a beaten rematch boss leaves (item $43) leads to the
++ * next boss, so both living players must stand in it, whatever the options say. */
++static int warp_needs(int seat){return !C.players[seat].dead&&C.players[seat].teleport!=TELE_HIDDEN&&C.players[seat].teleport!=TELE_OUT;}
++static int warp_near(int seat,int slot) {
++    if(mm1_coop_seat_blocked(seat)||!mm1_coop_read(seat,0x6A))return 0;
++    int dx=mm1_coop_read(seat,0x460)*256+mm1_coop_read(seat,0x480)-(R(0x460+slot)*256+R(0x480+slot));
++    return abs(dx)<=16&&abs(mm1_coop_read(seat,0x600)-R(0x600+slot))<24;
++}
++static int warp_item(uint16_t address) {
++    (void)address;if(!enabled||!C.initialized||C.wiping)return 0;
++    CycModRegs r={0};cyc_mod_regs(&r);if(r.a!=0x43||r.x<16||r.x>=32)return 0;
++    for(int seat=0;seat<2;seat++)if(warp_needs(seat)&&!warp_near(seat,r.x))return 1;
++    return 0;
++}
++int mm1_coop_warp_waiter(void) {
++    if(!enabled||!C.initialized||C.wiping||R(0x26)||!warp_needs(0)||!warp_needs(1))return -1;
++    for(int slot=16;slot<32;slot++)if(R(0x400+slot)==0xFF&&R(0x6E0+slot)==0x43&&R(0x600+slot)<240)
++        for(int seat=0;seat<2;seat++)if(warp_near(seat,slot)&&!warp_near(seat^1,slot))return seat;
++    return -1;
++}
+ static int game_over(uint16_t address) {
+     (void)address;if(enabled&&!cyc_mod_isolated()){C.game_over=1;C.initialized=0;C.building.mask=C.shown.mask=0;}return 0;
+ }
+@@ -1035,7 +1101,7 @@ static void set_enabled(int on) {
      enabled=on!=0;mm1_proto_coop_enable(enabled);
      nes_mod_set_function_hook_enabled("mm1.coop.death",enabled);
      nes_mod_set_function_hook_enabled("mm1.coop.room-next",enabled);nes_mod_set_function_hook_enabled("mm1.coop.room-previous",enabled);
@@ -289,7 +332,15 @@ index 6fa528b..3303bd3 100644
      nes_mod_set_function_hook_enabled("mm1.coop.controller-completed",enabled);
      nes_mod_set_function_hook_enabled("mm1.coop.shared-after-controller",enabled);
      nes_mod_set_function_hook_enabled("mm1.coop.boss-ai-begin",enabled);nes_mod_set_function_hook_enabled("mm1.coop.boss-ai-end",enabled);
-@@ -1126,6 +1172,8 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -1048,6 +1114,7 @@ static void set_enabled(int on) {
+     nes_mod_set_function_hook_enabled("mm1.coop.game-over",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.checkpoint",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.contact",enabled);
++    nes_mod_set_function_hook_enabled("mm1.coop.warp-item",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.magnet-ride",enabled);
+     nes_mod_set_function_hook_enabled("mm1.coop.private-oam-full",mm1_coop_independent());
+     mm1_coop_menu_refresh();
+@@ -1126,6 +1193,8 @@ static bool option(void *ctx,const char *name,const char *value) {
      (void)ctx;if(mm1_net_locked()&&strcmp(name,"--coop-view"))return false;
      if(!strcmp(name,"--coop-report")){report=fopen(value,"w");return report!=NULL;}
      if(!strcmp(name,"--coop-wait-both")){if(strcmp(value,"on")&&strcmp(value,"off"))return false;wait_both=!strcmp(value,"on");return true;}
@@ -298,7 +349,7 @@ index 6fa528b..3303bd3 100644
      if(!strcmp(name,"--coop-view")) {
          if(strcmp(value,"shared")&&strcmp(value,"split")&&strcmp(value,"p1")&&strcmp(value,"p2"))return false;
          int next=!strcmp(value,"split")?1:!strcmp(value,"p1")?2:!strcmp(value,"p2")?3:0;
-@@ -1149,13 +1197,15 @@ static bool option(void *ctx,const char *name,const char *value) {
+@@ -1149,13 +1218,15 @@ static bool option(void *ctx,const char *name,const char *value) {
      if(strcmp(name,"--coop"))return false;if(strcmp(value,"on")&&strcmp(value,"off"))return false;
      set_enabled(!strcmp(value,"on"));return enabled==!strcmp(value,"on");
  }
@@ -317,7 +368,7 @@ index 6fa528b..3303bd3 100644
      set_enabled(1);
  }
  static void tcp_view(int id,const char *line) {
-@@ -1170,10 +1220,13 @@ const CycHostExtras *mm1_coop_extras(void) {
+@@ -1170,10 +1241,13 @@ const CycHostExtras *mm1_coop_extras(void) {
          {"--coop-p1",true,"megaman|protoman: complementary character roster"},
          {"--coop-view",true,"shared|split|p1|p2: co-op view"},
          {"--coop-wait-both",true,"on|off: wait for both players at native room links (default off)"},
@@ -332,7 +383,12 @@ index 6fa528b..3303bd3 100644
  }
  NES_MOD_CONSTRUCTOR(register_mm1_coop) {
  #ifdef MM1_PROFILE_USA
-@@ -1194,6 +1247,7 @@ NES_MOD_CONSTRUCTOR(register_mm1_coop) {
+@@ -1190,10 +1264,12 @@ NES_MOD_CONSTRUCTOR(register_mm1_coop) {
+        !nes_mod_register_function_entry_plugin("mm1.coop.game-over",0x9038,game_over)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.checkpoint",0xC26B,checkpoint_restart)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.contact",0xA18B,contact)||
++       !nes_mod_register_function_entry_plugin("mm1.coop.warp-item",0xC833,warp_item)||
+        !nes_mod_register_function_entry_plugin("mm1.coop.magnet-ride",0x9634,magnet_ride)||
         !nes_mod_register_function_entry_plugin("mm1.coop.private-oam-full",0xD2A6,private_oam_full)||
         !nes_mod_register_function_entry_plugin("mm1.coop.room-next",0x92A6,room_begin)||
         !nes_mod_register_function_entry_plugin("mm1.coop.room-previous",0x925B,room_begin)||
@@ -341,7 +397,7 @@ index 6fa528b..3303bd3 100644
         !nes_mod_register_function_entry_plugin("mm1.coop.controller-completed",0x918A,controller_completed)||
         !nes_mod_register_function_entry_plugin("mm1.coop.shared-after-controller",0x918D,shared_after_controller)||
 diff --git a/mm1_coop.h b/mm1_coop.h
-index 8632f57..a422468 100644
+index 8632f57..2c1214f 100644
 --- a/mm1_coop.h
 +++ b/mm1_coop.h
 @@ -25,8 +25,12 @@ int mm1_coop_independent_scene(void);
@@ -357,7 +413,15 @@ index 8632f57..a422468 100644
  int mm1_coop_view_rects(int left[2]);
  int mm1_coop_shared_focus(int *center);
  int mm1_coop_shared_left(int fallback,int width,int left,int right);
-@@ -57,5 +61,6 @@ int mm1_world_prepare(void);
+@@ -40,6 +44,7 @@ int mm1_coop_draw_camera(void);
+ void mm1_coop_record_hits(int owner,uint16_t before,uint16_t after);
+ int mm1_coop_character(void);
+ int mm1_coop_character_for(int seat);
++int mm1_coop_warp_waiter(void); /* seat waiting in a teleporter, or -1 */
+ int mm1_coop_hud_active(void);
+ int mm1_coop_hud_owns_slot(int slot);
+ int mm1_coop_dispatch(void);
+@@ -57,5 +62,6 @@ int mm1_world_prepare(void);
  int mm1_world_probe(int x,int y);
  int mm1_world_exit_allowed(int direction,int camera,int flags);
  int mm1_world_rebase(int camera);
@@ -1080,7 +1144,7 @@ index 249bcfa..f7824aa 100644
  
  if __name__=='__main__':main()
 diff --git a/widescreen_hooks_usa.toml b/widescreen_hooks_usa.toml
-index 5e2c3c5..06c38e0 100644
+index 5e2c3c5..00eb785 100644
 --- a/widescreen_hooks_usa.toml
 +++ b/widescreen_hooks_usa.toml
 @@ -378,6 +378,12 @@ addr = 0x92A6
@@ -1096,3 +1160,12 @@ index 5e2c3c5..06c38e0 100644
  [[mod_function_hook]]
  id = "mm1.coop.room-gate"
  addr = 0x9207
+@@ -431,3 +437,8 @@ id = "mm1.coop.private-scroll-right"
+ addr = 0x9F6D
+ bank = 5
+ bytes = "A9 41 85 8D A2 00 86 1C"
++
++[[mod_function_hook]]
++id = "mm1.coop.warp-item"
++addr = 0xC833
++bytes = "38 E9 3C 0A A8 A9 F8 9D"

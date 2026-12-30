@@ -7,7 +7,7 @@ not sent upstream. Apply them in this order:
 | Patch | Adds | Used by |
 |-------|------|---------|
 | `mm2-coop.patch` | An `order` field for mod features, and a way for a game to block fast-forward (`patches/mm2/README.md`) | the combined program and MM2's separate build |
-| `titles.patch` | Several different games in one program, and picture writes in private calls (below) | the combined program |
+| `titles.patch` | Several different games in one program, picture writes in private calls, and a co-op message (below) | the combined program |
 
 ## titles.patch
 
@@ -37,6 +37,10 @@ address written to `$2006` never took effect and the routine's picture went to
 the wrong place. It now takes effect at once. MM6's split-view menu needs this
 (`patches/mm6/README.md`).
 
+**Co-op message:** `runner/include/coop_cue.h` draws "JOIN MEGA MAN" or
+"JOIN PROTO MAN" at the bottom of the picture while a player waits in a
+teleporter. MM1 and MM3 to MM6 use it; MM2 has its own, which it copies.
+
 ## Refresh a patch
 
 `titles.patch` is the clone's changes on top of `mm2-coop.patch`. After
@@ -48,7 +52,7 @@ git -C nesrecomp read-tree HEAD
 git -C nesrecomp apply --cached "$PWD/patches/nesrecomp/mm2-coop.patch"
 base=$(git -C nesrecomp write-tree)
 git -C nesrecomp add -u
-git -C nesrecomp add runner/cyc/cyc_title*
+git -C nesrecomp add runner/cyc/cyc_title* runner/include/coop_cue.h
 git -C nesrecomp diff --cached $base > patches/nesrecomp/titles.patch
 unset GIT_INDEX_FILE
 ```

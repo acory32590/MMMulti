@@ -127,6 +127,20 @@ index 37a1b3a..f81b1b8 100644
  #endif
  #ifdef CYC_WITH_SDL
          .tcp_setup = tcp_setup,
+diff --git a/game.toml b/game.toml
+index 046614c..b41b6dc 100644
+--- a/game.toml
++++ b/game.toml
+@@ -4376,3 +4376,9 @@ id = "mm3.coop.coil-prefix-end"
+ addr = 0xDED8
+ length = 8
+ crc32 = 0x5864847B
++
++[[mod_function_hook]]
++id = "mm3.coop.pod"
++addr = 0xB1DE
++bytes = "20 E2 FA B0 2C 20 C2 F8"
++include_internal = true
 diff --git a/mm3_charge.c b/mm3_charge.c
 index 44d563c..224dd2d 100644
 --- a/mm3_charge.c
@@ -193,7 +207,7 @@ index cb41f43..404b78a 100644
  void mm3_charge_new_team(void);
  void mm3_charge_frame_end(void);
 diff --git a/mm3_coop.c b/mm3_coop.c
-index da3d2dc..96c9883 100644
+index da3d2dc..ea00df8 100644
 --- a/mm3_coop.c
 +++ b/mm3_coop.c
 @@ -85,12 +85,15 @@ typedef struct {
@@ -470,7 +484,53 @@ index da3d2dc..96c9883 100644
      if (!s_on || !C.ai || s_inside || C.scope || cyc_mod_isolated()) return 0;
      CycModRegs r = {0}; cyc_mod_regs(&r);
      if (r.s != C.ai_stack) return 0;
-@@ -667,16 +815,21 @@ int mm3_coop_dispatch(void)
+@@ -631,6 +779,31 @@ static int enemy_done(uint16_t address)
+     if ((warp || beam) && !T.active) { change_anchor(chosen);paired_script(warp ? 3 : 2); }
+     return 0;
+ }
++/* MMMulti: a teleporter ($EB) works only when both living players stand in the
++ * same one, whatever the options say, so nobody starts a rematch alone. */
++static int pod_needs(int seat) { return simulation_available(seat); }
++static int pod_near(int seat,int slot)
++{
++    if (!simulation_alive(seat) || L.teleport[seat] || simulation_read(seat,0x30) >= 6) return 0;
++    int dx = simulation_read(seat,0x360)+simulation_read(seat,0x380)*256-(ram(0x360+slot)+ram(0x380+slot)*256);
++    return abs(dx) <= 12 && abs(simulation_read(seat,0x3C0)-ram(0x3C0+slot)) < 24;
++}
++static int pod_wait(uint16_t address)
++{
++    (void)address;
++    if (!s_on || !C.initialized || s_inside || C.scope || cyc_mod_isolated() || ram(0x22) != 15) return 0;
++    CycModRegs r = {0};cyc_mod_regs(&r);
++    if (r.x < 14 || r.x >= 32 || ram(0x320+r.x) != 0xEB) return 0; /* the way back can sit in slot 14 */
++    for (int seat = 0; seat < 2; seat++) if (pod_needs(seat) && !pod_near(seat,r.x)) return 1;
++    return 0;
++}
++int mm3_coop_pod_waiter(void)
++{
++    if (!s_on || !C.initialized || T.active || ram(0x22) != 15 || !pod_needs(0) || !pod_needs(1)) return -1;
++    for (int slot = 14; slot < 32; slot++) if ((ram(0x300+slot)&0x80) && ram(0x320+slot) == 0xEB && ram(0x4C0+slot) != 0x10)
++        for (int seat = 0; seat < 2; seat++) if (pod_near(seat,slot) && !pod_near(seat^1,slot)) return seat;
++    return -1;
++}
+ static int hard_man_effect(uint16_t address)
+ {
+     if (!s_on || !C.initialized || s_inside || C.scope || C.ai || cyc_mod_isolated()) return 0;
+@@ -660,23 +833,34 @@ int mm3_coop_dispatch(void)
+         (ram(0x30) >= 0x0C && !(C.initialized && ram(0x30) == 0x0E && available(C.anchor^1))) ||
+         (!C.initialized && ram(0x30) == 4)) return 0;
+     if (!C.initialized || C.stage != ram(0x22)) initialize();
+-    if (T.active == 3 && !ram(0x30)) { follow_partner();F.low = 0;T.active = 0; }
++    if (T.active == 3 && !ram(0x30)) {
++        follow_partner();F.low = 0;T.active = 0;
++        /* MMMulti: the teleporter room is Wily 4's retry point. A partner lost
++         * in a rematch comes back when the survivor returns to it. */
++        if (s_checkpoint_respawn && ram(0x22) == 15 && ram(0x380) == 8)
++            for (int seat = 0; seat < 2; seat++) if (!(L.withdrawn & (1u << seat)) && !available(seat)) L.revive |= (uint8_t)(1u << seat);
++    }
+     if (T.active == 2 && ram(0x30) == 0 && ram(0x22) >= 8 && ram(0x22) < 12 && ram(0xF9) < 0x18) {
+         /* The first Doc Robot victory returns to native ground control in
+          * the same stage. Publish its final paired pose once, then release
           * both controllers instead of following until a stage exit. */
          follow_partner();T.active = 0;
      }
@@ -496,7 +556,7 @@ index da3d2dc..96c9883 100644
      int guest = C.anchor ^ 1;
      if ((E.waiting|E.resume)&(1u<<guest)) return 0;
      CycModRegs original = {0}, r; cyc_mod_regs(&original); r = original;
-@@ -685,16 +838,26 @@ int mm3_coop_dispatch(void)
+@@ -685,16 +869,26 @@ int mm3_coop_dispatch(void)
      s_inside = 1; C.current = (uint8_t)guest; project(&C.players[guest]); controls(&C.players[guest]);
      int teleport = L.teleport[guest];
      if (teleport) { poke(0x14, 0); poke(0x16, 0); poke(0x39, 2); }
@@ -526,7 +586,7 @@ index da3d2dc..96c9883 100644
      if (ok && teleport == TELE_OUT && ram(0x3E0)) {
          L.teleport[guest] = TELE_HIDDEN; poke(0x300, 0);
      } else if (ok && teleport == TELE_OPEN && !ram(0x30)) {
-@@ -706,7 +869,7 @@ int mm3_coop_dispatch(void)
+@@ -706,7 +900,7 @@ int mm3_coop_dispatch(void)
          poke(0x30, ram(0x3D)); poke(0x3D, 0);
          if (ram(0x30) == 0x0E) { if (!alive(C.anchor)) sound(0xF2); sound(0x17); }
      }
@@ -535,7 +595,7 @@ index da3d2dc..96c9883 100644
      if (ok) { capture(&C.players[guest]); C.updates++; } else C.failures++;
      C.current = C.anchor; project(&C.players[C.anchor]); s_inside = 0;
      for (unsigned i = 0; i < 4; i++) poke(0x14 + i, input[i]);
-@@ -879,25 +1042,51 @@ static void select_tick(void)
+@@ -879,25 +1073,51 @@ static void select_tick(void)
              transport(seat,0,0,0,0); L.hold[seat] = 0; L.armed[seat] = 0;
          }
      }
@@ -591,7 +651,7 @@ index da3d2dc..96c9883 100644
      if (!alive(C.anchor) && alive(C.anchor ^ 1)) {
          change_anchor(C.anchor^1);
          poke(0x14, 0); poke(0x16, C.players[C.anchor].held);
-@@ -905,6 +1094,7 @@ void mm3_coop_frame_end(void)
+@@ -905,6 +1125,7 @@ void mm3_coop_frame_end(void)
      poke(0x15, 0); poke(0x17, 0); poke(0x98, 0);
      for (int i = 0; i < 2; i++) C.players[i].previous = C.players[i].held;
  }
@@ -599,7 +659,7 @@ index da3d2dc..96c9883 100644
  void mm3_coop_frame_begin(void)
  {
      L.advanced = 0;
-@@ -1041,6 +1231,9 @@ void mm3_coop_primary_done(void)
+@@ -1041,6 +1262,9 @@ void mm3_coop_primary_done(void)
  int mm3_coop_primary_seen(void) { return P.seen; }
  static int picture_owner(void)
  { return P.valid && !memcmp(P.shown,cyc_render_oam(),sizeof P.shown) ? P.shown_owner : C.anchor; }
@@ -609,7 +669,15 @@ index da3d2dc..96c9883 100644
  int mm3_coop_insert_slot(void)
  {
      int owner = picture_owner();
-@@ -1196,9 +1389,14 @@ bool mm3_coop_option(const char *name, const char *value)
+@@ -1162,6 +1386,7 @@ static void enabled(int on)
+     nes_mod_set_function_hook_enabled("mm3.coop.coil-prefix-end",s_on);
+     nes_mod_set_function_hook_enabled("mm3.coop.enemy-done", s_on);
+     nes_mod_set_function_hook_enabled("mm3.coop.hard-slam", s_on);
++    nes_mod_set_function_hook_enabled("mm3.coop.pod", s_on);
+     nes_mod_set_function_hook_enabled("mm3.coop.hard-dive", s_on);
+     nes_mod_set_function_hook_enabled("mm3.coop.hard-land", s_on);
+     nes_mod_set_function_hook_enabled("mm3.coop.frozen-hit", s_on);
+@@ -1196,9 +1421,14 @@ bool mm3_coop_option(const char *name, const char *value)
          if (strcmp(value,"on") && strcmp(value,"off")) return false;
          s_wait_both = !strcmp(value,"on");return true;
      }
@@ -625,7 +693,7 @@ index da3d2dc..96c9883 100644
              value[n] || seat < 1 || seat > 2 || address >= 2048 || !s_index[address] || v > 255) return false;
          s_pokes[s_poke_count].frame = frame; s_pokes[s_poke_count].seat = (uint8_t)(seat - 1);
          s_pokes[s_poke_count].address = (uint16_t)address; s_pokes[s_poke_count++].value = (uint8_t)v;
-@@ -1336,16 +1534,19 @@ static int wait_valid(const uint8_t *in,int size)
+@@ -1336,16 +1566,19 @@ static int wait_valid(const uint8_t *in,int size)
  }
  static int wait_set(const uint8_t *in,int size)
  { if (!wait_valid(in,size)) return 0;if (size) memcpy(&E,in,size);else memset(&E,0,sizeof E);return 1; }
@@ -649,8 +717,16 @@ index da3d2dc..96c9883 100644
  }
  #ifdef CYC_WITH_SDL
  static void tcp(int id, const char *line)
+@@ -1376,6 +1609,7 @@ NES_MOD_CONSTRUCTOR(register_mm3_coop)
+     nes_mod_register_function_entry_plugin("mm3.coop.coil-prefix-end",0xDED8,coil_prefix_end);
+     nes_mod_register_function_entry_plugin("mm3.coop.enemy-done", 0x808B, enemy_done);
+     nes_mod_register_function_entry_plugin("mm3.coop.hard-slam", 0xA0F7, hard_man_effect);
++    nes_mod_register_function_entry_plugin("mm3.coop.pod", 0xB1DE, pod_wait);
+     nes_mod_register_function_entry_plugin("mm3.coop.hard-dive", 0xA157, hard_man_effect);
+     nes_mod_register_function_entry_plugin("mm3.coop.hard-land", 0xA1A7, hard_man_effect);
+     nes_mod_register_function_entry_plugin("mm3.coop.frozen-hit", 0x8083, frozen_weapon_hit);
 diff --git a/mm3_coop.h b/mm3_coop.h
-index f6d2992..554891d 100644
+index f6d2992..4d6bd09 100644
 --- a/mm3_coop.h
 +++ b/mm3_coop.h
 @@ -6,6 +6,8 @@ int mm3_coop_scene_active(void);
@@ -662,9 +738,11 @@ index f6d2992..554891d 100644
  int mm3_coop_test_pokes(void);
  int mm3_coop_view_locked(void);
  void mm3_coop_view_policy(void);
-@@ -15,6 +17,8 @@ int mm3_coop_nearest(int world_x, int world_y);
+@@ -14,7 +16,10 @@ int mm3_coop_view_rects(int left[2]);
+ int mm3_coop_nearest(int world_x, int world_y);
  int mm3_coop_spawn_project(int seat);
  int mm3_coop_seat(void);
++int mm3_coop_pod_waiter(void); /* seat waiting in a teleporter, or -1 */
  int mm3_coop_character(int seat);
 +int mm3_coop_playing(int seat); /* not defeated: their health bar shows their energy */
 +int mm3_coop_picture_current(void); /* the captured picture is the one on screen */
@@ -783,10 +861,18 @@ index fbd5df5..c03ca4b 100644
  /* The native slot3 collision belongs to a reflected Buster during this scope. */
  int mm3_proto_reflecting(void);
 diff --git a/mm3_widescreen.c b/mm3_widescreen.c
-index 9763e9b..70fd5fa 100644
+index 9763e9b..682cba3 100644
 --- a/mm3_widescreen.c
 +++ b/mm3_widescreen.c
-@@ -264,7 +264,7 @@ typedef struct {
+@@ -35,6 +35,7 @@
+ #include "cyc_core.h"
+ #include "cyc_mod.h"
+ #include "cyc_render.h"
++#include "coop_cue.h"
+ #include "cyc_video.h"
+ #include "mod_function_hooks.h"
+ #include "mod_savestate.h"
+@@ -264,7 +265,7 @@ typedef struct {
      uint8_t x,y,tile,attr,pattern[16],palette[4];
  } PanelHud;
  typedef struct {
@@ -795,7 +881,7 @@ index 9763e9b..70fd5fa 100644
      int16_t left[2],camera;
      uint8_t tiles[2][30][33],palettes[2][30][33];
      uint64_t hud_mask;
-@@ -570,12 +570,15 @@ static int hud_part(uint16_t address)
+@@ -570,12 +571,15 @@ static int hud_part(uint16_t address)
      }
      return 0;
  }
@@ -815,7 +901,7 @@ index 9763e9b..70fd5fa 100644
      cyc_mod_poke(0x97,4); cyc_mod_poke(0xF7,0);
      CycModRegs r = {0}; cyc_mod_regs(&r);
      int ok = cyc_mod_call(0xFF45,&r) && cyc_mod_call(0xF298,&r);
-@@ -586,14 +589,35 @@ static void panel_hud(int seat)
+@@ -586,14 +590,35 @@ static void panel_hud(int seat)
              p->x = ram(0x203+at); p->y = ram(0x200+at); p->tile = ram(0x201+at); p->attr = ram(0x202+at);
              unsigned pattern = (ram(0xFF)&8 ? 0x1000 : 0)+p->tile*16;
              for (int b = 0; b < 16; b++) p->pattern[b] = cyc_render_chr((uint16_t)(pattern+b));
@@ -853,7 +939,7 @@ index 9763e9b..70fd5fa 100644
      memset(&s_panel_build,0,sizeof s_panel_build);
      if (!mm3_coop_independent() || !mm3_coop_scene_active() || s_stage != ram(0x22)) return;
      int left[2]; if (!mm3_coop_view_rects(left)) return;
-@@ -603,7 +627,7 @@ static void panels_build(void)
+@@ -603,7 +628,7 @@ static void panels_build(void)
          s_panel_build.left[seat] = (int16_t)left[seat];
          for (int y = 0; y < 30; y++) for (int x = 0; x < 33; x++)
              level_tile(((left[seat]&~7)+x*8)/8,y,&s_panel_build.tiles[seat][y][x],&s_panel_build.palettes[seat][y][x]);
@@ -862,7 +948,7 @@ index 9763e9b..70fd5fa 100644
      }
  }
  typedef struct { char magic[4]; PanelFrame build,shown; } PanelState;
-@@ -620,7 +644,7 @@ static int panels_valid(const uint8_t *in,int size)
+@@ -620,7 +645,7 @@ static int panels_valid(const uint8_t *in,int size)
      if (memcmp(n.magic,"VP02",4)) return 0;
      const PanelFrame *f[] = {&n.build,&n.shown};
      for (int k = 0; k < 2; k++) {
@@ -871,7 +957,7 @@ index 9763e9b..70fd5fa 100644
          for (int seat = 0; seat < 2; seat++) {
              if (f[k]->hud_count[seat] > 21 || (f[k]->active && f[k]->left[seat] < 0)) return 0;
              for (int y = 0; y < 30; y++) for (int x = 0; x < 33; x++) if (f[k]->palettes[seat][y][x] > 3) return 0;
-@@ -637,16 +661,7 @@ static int panels_set(const uint8_t *in,int size)
+@@ -637,16 +662,7 @@ static int panels_set(const uint8_t *in,int size)
      return 1;
  }
  
@@ -889,7 +975,7 @@ index 9763e9b..70fd5fa 100644
  {
      /* Before the host validates hook sites (cyc_session_start). */
      if (!nes_mod_register_function_entry_plugin(HOOK_SPAWN, 0x9C11, spawn_edges) ||
-@@ -859,6 +874,36 @@ static int sprite_place(int slot, int x, int y, int *out_x, void *user)
+@@ -859,6 +875,36 @@ static int sprite_place(int slot, int x, int y, int *out_x, void *user)
      if (mm3_coop_independent()) return 1; /* both personal packets are private */
      return mm3_proto_place_sprite(slot,p->body,p->out,p->width,p->origin,p->opaque);
  }
@@ -926,7 +1012,7 @@ index 9763e9b..70fd5fa 100644
  static void combined_sprites(uint32_t *out, int width, int origin, const uint8_t *opaque, int wide)
  {
      uint64_t hud = 0;
-@@ -868,24 +913,18 @@ static void combined_sprites(uint32_t *out, int width, int origin, const uint8_t
+@@ -868,24 +914,20 @@ static void combined_sprites(uint32_t *out, int width, int origin, const uint8_t
      int ready=1;
      for(int i=0;i<5;i++)if(oam[i*4]!=0x80 || oam[i*4+1]!=0x40+i || oam[i*4+2] || oam[i*4+3]!=0x6C+i*8)ready=0;
      int intro=ready || (ram(0xEA)==0x74 && ram(0xEB)==0x75 && ram(0x611)==0x30);
@@ -938,6 +1024,8 @@ index 9763e9b..70fd5fa 100644
      cyc_render_sprites(out,width,240,origin,opaque,sprite_place,&p);
      paint_events(&p,-1);
 +    if (shared) shared_hud_paint(out,width);
++    int waiting = shared ? mm3_coop_pod_waiter() : -1;
++    if (waiting >= 0) coop_cue_draw(out,width,240,mm3_coop_character(waiting));
  }
  static void panel_hud_paint(uint32_t *out,int seat)
  {

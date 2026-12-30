@@ -11,6 +11,20 @@ index 24b22e5..f8e6f95 100644
  
  ```text
  python tools/qa_coop_checkpoint.py --exe build/Release/MegaMan4Recomp.exe --rom "/path/to/Mega Man 4 (USA).nes" --out qa/checkpoint
+diff --git a/game.toml b/game.toml
+index 6d7ef56..66c4e0a 100644
+--- a/game.toml
++++ b/game.toml
+@@ -285,3 +285,9 @@ id = "mm4.coop.rain-frozen"
+ addr = 0x80EA
+ length = 8
+ crc32 = 0xADD87249
++
++[[mod_function_hook]]
++id = "mm4.coop.pad"
++addr = 0xA797
++length = 8
++crc32 = 0xAB46EBD9
 diff --git a/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
 index 5b87b47..6dcfda2 100644
 --- a/mods/preloaded/packages/mega-man-4-usa.character.protoman/1.0.0/manifest.toml
@@ -114,7 +128,7 @@ index fa8c919..6c4c4f0 100644
  
  [[plugin]]
 diff --git a/src/mm4_coop.c b/src/mm4_coop.c
-index 83a4b27..55356b1 100644
+index 83a4b27..792ac03 100644
 --- a/src/mm4_coop.c
 +++ b/src/mm4_coop.c
 @@ -50,6 +50,8 @@ static Effects E={{0},0,{0},-1};
@@ -240,7 +254,7 @@ index 83a4b27..55356b1 100644
  }
  static int before_vertical_scroll(uint16_t address) {
      (void)address;if(s_on && C.initialized && !C.menu && !cyc_mod_isolated()){
-@@ -977,7 +1011,7 @@ void mm4_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -977,14 +1011,34 @@ void mm4_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
              if(!value || px<0 || px>=width || py<0 || py>=240)continue;
              if(!p->owner && C.frame.body.active && !mm4_view_native_body_pixel(&C.frame.body,origin,px,py))continue;
              unsigned mask=cyc_render_line_mask(py);
@@ -249,11 +263,55 @@ index 83a4b27..55356b1 100644
              int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
              if(!(p->attr&32)||!opaque[at])out[at]=cyc_render_color_value(p->colors[value]);
          }
+     }
+ }
+ void mm4_coop_power(void) { memset(&C,0,sizeof C);memset(&A,0,sizeof A);memset(&W,0,sizeof W);memset(&E,0,sizeof E);E.restore=-1;C.pending_pause=255;s_scope=s_personal_bhv=s_collision=s_death_wait=0;addresses();mm4_menu_reset(); }
+-static const char *const HOOKS[]={"mm4.coop.controller","mm4.coop.after-controller","mm4.coop.personal-end","mm4.coop.world-begin","mm4.coop.pause","mm4.coop.after-scroll","mm4.coop.before-scroll","mm4.coop.dying","mm4.coop.death-music","mm4.coop.after-world","mm4.coop.retry","mm4.coop.arrival","mm4.coop.death-wait","mm4.coop.pit","mm4.coop.frame-end","mm4.coop.before-director","mm4.coop.before-vertical","mm4.coop.after-vertical","mm4.coop.scene-draw"};
++/* MMMulti: a teleporter pad ($B3) works only when both living players stand on
++ * the same one, whatever the options say, so nobody starts a rematch alone. */
++static int pad_needs(int seat){return !C.player[seat].dead && !(C.withdrawn&(1u<<seat));}
++static int pad_near(int seat,int slot) {
++    if(!mm4_coop_live(seat) || mm4_coop_read(seat,0x390))return 0;
++    int dx=((mm4_coop_read(seat,0x348)<<8)|mm4_coop_read(seat,0x330))-((R(0x348+slot)<<8)|R(0x330+slot));
++    return abs(dx)<=16 && abs(mm4_coop_read(seat,0x378)-R(0x378+slot))<=24;
++}
++static int pad_wait(uint16_t address) {
++    (void)address;if(!s_on || !C.initialized || cyc_mod_isolated())return 0;
++    CycModRegs r;cyc_mod_regs(&r);if(r.x<8 || r.x>=24 || R(0x300+r.x)!=0xB3)return 0;
++    for(int seat=0;seat<2;seat++)if(pad_needs(seat) && !pad_near(seat,r.x)){P(0x528+r.x,0x90);return 1;} /* the routine's own first write */
++    return 0;
++}
++int mm4_coop_pad_waiter(void) {
++    if(!s_on || !C.initialized || R(0x30)==0x0F || !pad_needs(0) || !pad_needs(1))return -1;
++    for(int slot=8;slot<24;slot++)if(R(0x300+slot)==0xB3)
++        for(int seat=0;seat<2;seat++)if(pad_near(seat,slot) && !pad_near(seat^1,slot))return seat;
++    return -1;
++}
++static const char *const HOOKS[]={"mm4.coop.controller","mm4.coop.after-controller","mm4.coop.personal-end","mm4.coop.world-begin","mm4.coop.pause","mm4.coop.after-scroll","mm4.coop.before-scroll","mm4.coop.dying","mm4.coop.death-music","mm4.coop.after-world","mm4.coop.retry","mm4.coop.arrival","mm4.coop.death-wait","mm4.coop.pit","mm4.coop.frame-end","mm4.coop.before-director","mm4.coop.before-vertical","mm4.coop.after-vertical","mm4.coop.scene-draw","mm4.coop.pad"};
+ void mm4_coop_set(int enabled,int roster) {
+     int on=enabled!=0,roles=roster!=0;
+     /* The catalog reapplies every feature after any option changes. An
+@@ -1065,6 +1119,7 @@ void mm4_coop_register(void) {
+     nes_mod_register_function_entry_plugin(HOOKS[16],0xCDD5,before_vertical_scroll);
+     nes_mod_register_function_entry_plugin(HOOKS[17],0xCE96,after_vertical_scroll);
+     nes_mod_register_function_entry_plugin(HOOKS[18],0xDB3A,scene_draw);
++    nes_mod_register_function_entry_plugin(HOOKS[19],0xA797,pad_wait);
+     nes_mod_register_savestate_hook("mm4.coop",get,set);nes_mod_register_savestate_validator("mm4.coop",valid);
+     nes_mod_register_function_entry_plugin("mm4.coop.target-begin",0x804F,target_begin);
+     nes_mod_register_function_entry_plugin("mm4.coop.target-end",0x8097,target_end);
 diff --git a/src/mm4_coop.h b/src/mm4_coop.h
-index bd58f9b..0486a0e 100644
+index bd58f9b..b8c98a9 100644
 --- a/src/mm4_coop.h
 +++ b/src/mm4_coop.h
-@@ -33,6 +33,10 @@ void mm4_coop_set(int enabled,int roster);
+@@ -7,6 +7,7 @@ int mm4_coop_seat(void);
+ int mm4_coop_character(void);
+ int mm4_coop_character_at(int seat);
+ int mm4_coop_live(int seat);
++int mm4_coop_pad_waiter(void); /* seat waiting on a teleporter, or -1 */
+ int mm4_coop_independent(void);
+ int mm4_coop_view_mode(void);
+ void mm4_coop_view_set(int mode);
+@@ -33,6 +34,10 @@ void mm4_coop_set(int enabled,int roster);
  void mm4_coop_power(void);
  void mm4_coop_wait_set(int both);
  int mm4_coop_wait_both(void);
@@ -413,6 +471,26 @@ index 4b3c63a..b664c18 100644
      };
      return &extras;
  }
+diff --git a/src/mm4_hud.c b/src/mm4_hud.c
+index 0ec3ba5..ec1f0c7 100644
+--- a/src/mm4_hud.c
++++ b/src/mm4_hud.c
+@@ -3,6 +3,7 @@
+ #include "mm4_coop.h"
+ #include "cyc_mod.h"
+ #include "cyc_render.h"
++#include "coop_cue.h"
+ #include "mod_savestate.h"
+ #include "mod_function_hooks.h"
+ #include <string.h>
+@@ -77,6 +78,7 @@ void mm4_hud_draw(uint32_t *out,int width,int height,int own) {
+         draw(out,width,height,24,top,F.meters[seat][1],F.palette[seat],0);
+     }
+     if(F.boss){uint8_t palette[16]={0};for(int i=0;i<4;i++)palette[8+i]=F.boss_palette[i];draw(out,width,height,width-16,20,F.boss_meter,palette,0);}
++    int waiting=own<0?mm4_coop_pad_waiter():-1;if(waiting>=0)coop_cue_draw(out,width,height,mm4_coop_character_at(waiting));
+ }
+ static int get(uint8_t *out,int cap) {if(cap<sizeof B+sizeof F)return -1;memcpy(B.magic,"M4H1",4);memcpy(F.magic,"M4H1",4);memcpy(out,&B,sizeof B);memcpy(out+sizeof B,&F,sizeof F);return sizeof B+sizeof F;}
+ static int valid(const uint8_t *in,int len) {
 diff --git a/src/mm4_net.c b/src/mm4_net.c
 index 9c1fc88..92c4136 100644
 --- a/src/mm4_net.c

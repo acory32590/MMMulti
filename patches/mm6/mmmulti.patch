@@ -195,7 +195,7 @@ index 17689fc..6ed47bd 100644
  [[plugin]]
  feature = "weapons"
 diff --git a/src/mm6_coop.c b/src/mm6_coop.c
-index e722bb4..98d0579 100644
+index e722bb4..c7279a3 100644
 --- a/src/mm6_coop.c
 +++ b/src/mm6_coop.c
 @@ -17,7 +17,7 @@
@@ -523,7 +523,7 @@ index e722bb4..98d0579 100644
  static uint8_t personal_camera_read(uint16_t pc,uint16_t address,uint8_t value){
      if((address!=0x56 && address!=0x57) || !s_on || !s_view || !C.initialized ||
          !C.guest_round || C.scene || (R(0x3B7)&2) || R(0x8F)>7 || R(0x58) || R(0x59) || R(0x642) || cyc_mod_isolated())return value;
-@@ -497,6 +631,28 @@ static int shot_hit(uint16_t address){
+@@ -497,6 +631,38 @@ static int shot_hit(uint16_t address){
      if(r.y>=8 && r.y<23)C.damage_owner[r.y]=(uint8_t)(r.a?C.owner+1:0);
      return 0;
  }
@@ -533,14 +533,24 @@ index e722bb4..98d0579 100644
 +    if(!mm6_coop_live(seat) || mm6_coop_read(seat,0x64B)!=0x1F)return 0;
 +    return address!=0x8E47 || world_class((mm6_coop_read(seat,0x46F)<<8)|mm6_coop_read(seat,0x486),mm6_coop_read(seat,0x4CB))==0x10;
 +}
++static int tube_together(int a,int b){
++    int dx=((mm6_coop_read(a,0x46F)<<8)|mm6_coop_read(a,0x486))-((mm6_coop_read(b,0x46F)<<8)|mm6_coop_read(b,0x486));
++    return abs(dx)<32 && abs(mm6_coop_read(a,0x4CB)-mm6_coop_read(b,0x4CB))<32;
++}
++int mm6_coop_tube_waiter(void){
++    if(!s_on || !C.initialized || C.scene || C.guest_round || R(0x51)!=14 || (C.dead[0]|C.dead[1]) || C.withdrawn)return -1;
++    int in[2]={in_tube(0,0x8E47),in_tube(1,0x8E47)};
++    if(in[0]==in[1])return -1;
++    return in[1];
++}
 +static int teleporter(uint16_t address){
 +    if(!s_on || !C.initialized || C.scene==1 || C.scene==2 || C.guest_round || cyc_mod_isolated() || R(0x4A)!=0x39 || R(0x8F)!=22)return 0;
 +    int seat=C.anchor,other=seat^1;
 +    if(!in_tube(seat,address)){seat^=1;other^=1;if(!in_tube(seat,address))return 0;}
-+    if(s_wait_both && mm6_coop_live(other)){
-+        int dx=((mm6_coop_read(seat,0x46F)<<8)|mm6_coop_read(seat,0x486))-((mm6_coop_read(other,0x46F)<<8)|mm6_coop_read(other,0x486));
++    /* Whatever the options say: nobody starts a rematch alone. */
++    if(!C.dead[other] && !(C.withdrawn&(1u<<other))){
 +        /* Both must stand in the same tube. Nobody is held still meanwhile. */
-+        if(!in_tube(other,address) || abs(dx)>=32 || abs(mm6_coop_read(seat,0x4CB)-mm6_coop_read(other,0x4CB))>=32)return 1;
++        if(!in_tube(other,address) || !tube_together(seat,other))return 1;
 +    }
 +    /* Scene 2 keeps the partner in the same column, inside the tube. */
 +    finish_wait();promote(seat);C.scene=2;C.room_address=address;
@@ -552,7 +562,7 @@ index e722bb4..98d0579 100644
  static int boss_lethal(uint16_t address){
      if(address==0x9A18 || address==0x9AFA){if(R(0x4A)!=0x31)return 0;}
      if(!s_on || !C.initialized || cyc_mod_isolated() || !R(0x642) || R(0x3ED)<128)return 0;
-@@ -547,7 +703,38 @@ static int global_ammo(uint16_t address){
+@@ -547,7 +713,38 @@ static int global_ammo(uint16_t address){
      for(int seat=0;seat<2;seat++)C.inventory_ammo[seat][weapon]=r.a;
      return 0;
  }
@@ -591,7 +601,7 @@ index e722bb4..98d0579 100644
      C.owner=C.anchor=C.guest_round=0;C.initialized=1;
      memset(C.riders,0,sizeof C.riders);
      C.carry_active=0;
-@@ -557,7 +744,7 @@ static void initialize(void){
+@@ -557,7 +754,7 @@ static void initialize(void){
       * put the partner in a pit or spikes before its first controller update.
       * Share the original safe body position unless nearby ground is proven. */
      int x=(R(0x46F)<<8)|R(0x486),safe_x,safe_y;
@@ -600,7 +610,7 @@ index e722bb4..98d0579 100644
      put(&C.player[1],0x486,x);put(&C.player[1],0x46F,x>>8);
      for(int slot=1;slot<8;slot++)put(&C.player[1],0x3A0+slot,0);
      put(&C.player[1],0x9E,0);put(&C.player[1],0xA5,255);put(&C.player[1],0x22,0);
-@@ -633,6 +820,11 @@ static int actor_end(uint16_t address){
+@@ -633,6 +830,11 @@ static int actor_end(uint16_t address){
  }
  void mm6_coop_arrival(void){
      if(!s_on || !C.playing || cyc_mod_isolated())return;
@@ -612,7 +622,7 @@ index e722bb4..98d0579 100644
      C.initialized=0;C.eligible=1;C.owner=C.anchor=C.guest_round=0;
      if(C.retry==1)C.retry=2;
  }
-@@ -736,11 +928,9 @@ void mm6_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -736,11 +938,9 @@ void mm6_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
      for(int i=0;i<C.frame.count;i++){
          const Part *p=&C.frame.parts[i];
          if(!p->owner && C.frame.body.active==1){if(!body){mm6_view_draw_character(out,width,origin,&C.frame.body);body=1;}continue;}
@@ -624,7 +634,7 @@ index e722bb4..98d0579 100644
              int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
              if(!(p->attr&32) || !opaque[at])out[at]=cyc_render_color_value(p->colors[value]);
          }
-@@ -767,7 +957,7 @@ void mm6_coop_set(int enabled,int roster){
+@@ -767,7 +967,7 @@ void mm6_coop_set(int enabled,int roster){
      nes_mod_set_function_hook_enabled("mm6.coop.retry",s_on);
      nes_mod_set_function_hook_enabled("mm6.coop.death-music",s_on);
      nes_mod_set_function_hook_enabled("mm6.coop.source-loaded",s_on || C.source_pending);
@@ -633,7 +643,7 @@ index e722bb4..98d0579 100644
      for(unsigned i=0;i<sizeof hooks/sizeof *hooks;i++){char id[80];snprintf(id,sizeof id,"mm6.coop.%s",hooks[i]);nes_mod_set_function_hook_enabled(id,s_on);}
      continuation_hooks();
      mm6_coop_view_set(s_view);
-@@ -775,7 +965,7 @@ void mm6_coop_set(int enabled,int roster){
+@@ -775,7 +975,7 @@ void mm6_coop_set(int enabled,int roster){
  static int get(uint8_t *out,int cap){if(cap<sizeof C)return -1;memcpy(C.magic,"M6CD",4);C.enabled=(uint8_t)s_on;C.roster=(uint8_t)s_roster;C.wait_mode=(uint8_t)s_wait_both;memcpy(out,&C,sizeof C);return sizeof C;}
  static int valid(const uint8_t *in,int len){
      if(!len)return !s_on;if(!in || len!=sizeof C)return 0;Coop p;memcpy(&p,in,sizeof p);
@@ -642,7 +652,7 @@ index e722bb4..98d0579 100644
      if(p.carry_active>1 || p.carry_owner>1 || p.carry_before[0]>0xFFFFFF || p.carry_before[1]>0xFFFFFF ||
         (p.carry_active && (!p.initialized || p.guest_round || p.source_pending || p.scene || p.carry_actor<8 || p.carry_actor>=22 || p.carry_owner!=p.owner)))return 0;
      if(p.wait_mode!=s_wait_both || p.waiting>2 || (p.waiting && (!p.initialized || p.scene || (p.withdrawn&p.waiting) || (p.wait_address!=0xD441 && p.wait_address!=0xD64F && p.wait_address!=0xD6AF && p.wait_address!=0xD53C && p.wait_address!=0xD583 && p.wait_address!=0xD5CD && p.wait_address!=0xD60E))))return 0;
-@@ -786,7 +976,7 @@ static int valid(const uint8_t *in,int len){
+@@ -786,7 +986,7 @@ static int valid(const uint8_t *in,int len){
      for(int i=0;i<23;i++)if(p.damage_owner[i]>2 || p.riders[i]>3 || ((i<8 || i>=22) && p.riders[i]))return 0;
      const Picture *pictures[2]={&p.build,&p.frame};
      for(int k=0;k<2;k++){
@@ -651,7 +661,7 @@ index e722bb4..98d0579 100644
          for(int j=0;j<q->count;j++){const Part *part=&q->parts[j];if(part->owner>7)return 0;for(int n=0;n<4;n++)if(part->colors[n]>63)return 0;for(int n=0;n<64;n++)if(part->pixels[n]>3)return 0;}
      }
      return 1;
-@@ -821,6 +1011,8 @@ void mm6_coop_register(void){
+@@ -821,6 +1021,8 @@ void mm6_coop_register(void){
          {"mm6.coop.room-end-down-left",0xD828},{"mm6.coop.room-end-up-right",0xD86D},{"mm6.coop.room-end-up-left",0xD8AA}};
      for(unsigned i=0;i<sizeof rooms/sizeof *rooms;i++)nes_mod_register_function_entry_plugin(rooms[i].id,rooms[i].address,room_check);
      for(unsigned i=0;i<sizeof ends/sizeof *ends;i++)nes_mod_register_function_entry_plugin(ends[i].id,ends[i].address,room_end);
@@ -660,7 +670,7 @@ index e722bb4..98d0579 100644
      nes_mod_register_function_entry_plugin("mm6.coop.hit-normal",0x9024,shot_hit);
      nes_mod_register_function_entry_plugin("mm6.coop.hit-piercing",0x906A,shot_hit);
      nes_mod_register_function_entry_plugin("mm6.coop.hit-clear",0x9093,shot_hit);
-@@ -831,6 +1023,7 @@ void mm6_coop_register(void){
+@@ -831,6 +1033,7 @@ void mm6_coop_register(void){
      nes_mod_register_function_entry_plugin("mm6.coop.global-scene",0xCD67,global_scene);
      nes_mod_register_function_entry_plugin("mm6.coop.stage-begin",0xCDC3,stage_begin);
      nes_mod_register_function_entry_plugin("mm6.coop.personal-camera",0x8C39,personal_camera);
@@ -669,10 +679,10 @@ index e722bb4..98d0579 100644
      nes_mod_register_function_entry_plugin("mm6.coop.beat-refill",0xBA75,global_ammo);
      nes_mod_register_function_entry_plugin("mm6.coop.weapon-grant",0xBE39,global_ammo);
 diff --git a/src/mm6_coop.h b/src/mm6_coop.h
-index 1e5d37c..96eb18f 100644
+index 1e5d37c..9d53eb2 100644
 --- a/src/mm6_coop.h
 +++ b/src/mm6_coop.h
-@@ -15,6 +15,10 @@ int mm6_coop_ready(void);
+@@ -15,10 +15,15 @@ int mm6_coop_ready(void);
  int mm6_coop_live(int seat);
  int mm6_coop_wait_both(void);
  void mm6_coop_wait_set(int both);
@@ -683,6 +693,11 @@ index 1e5d37c..96eb18f 100644
  int mm6_coop_teleport(int seat);
  int mm6_coop_seat(void);
  int mm6_coop_character(void);
+ int mm6_coop_character_for(int seat);
++int mm6_coop_tube_waiter(void); /* seat waiting in a teleporter, or -1 */
+ int mm6_coop_independent(void);
+ int mm6_coop_view_mode(void);
+ void mm6_coop_view_set(int mode);
 diff --git a/src/mm6_host.c b/src/mm6_host.c
 index 4fcafde..0665fc5 100644
 --- a/src/mm6_host.c
@@ -884,6 +899,26 @@ index 4fcafde..0665fc5 100644
  #endif
      };
      return &extras;
+diff --git a/src/mm6_hud.c b/src/mm6_hud.c
+index 1002fc8..56327a2 100644
+--- a/src/mm6_hud.c
++++ b/src/mm6_hud.c
+@@ -4,6 +4,7 @@
+ #include "mm6_proto.h"
+ #include "cyc_mod.h"
+ #include "cyc_render.h"
++#include "coop_cue.h"
+ #include "mod_savestate.h"
+ #include <string.h>
+ #define R(a) cyc_mod_peek((uint16_t)(a))
+@@ -66,6 +67,7 @@ void mm6_hud_draw(uint32_t *out,int width,int height,int own){
+     if(F.boss_on)for(int y=0;y<56;y++)for(int x=0;x<8;x++){
+         int v=F.boss[y*8+x],px=width-16+x,py=20+y;if(v && px>=0 && px<width && py<height){int c=(int)F.boss_colors[v&3]-(int)R(0x48);out[py*width+px]=cyc_render_color_value(c<0?15:c&63);}
+     }
++    int waiting=own<0?mm6_coop_tube_waiter():-1;if(waiting>=0)coop_cue_draw(out,width,height,mm6_coop_character_for(waiting));
+ }
+ static int get(uint8_t *out,int cap){if(cap<sizeof B+sizeof F)return -1;memcpy(B.magic,"M6H1",4);memcpy(F.magic,"M6H1",4);memcpy(out,&B,sizeof B);memcpy(out+sizeof B,&F,sizeof F);return sizeof B+sizeof F;}
+ static int valid(const uint8_t *in,int len){
 diff --git a/src/mm6_menu.c b/src/mm6_menu.c
 index 333abf6..5199aec 100644
 --- a/src/mm6_menu.c
