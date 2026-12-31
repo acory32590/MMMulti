@@ -173,7 +173,7 @@ index f833671..9692d87 100644
  
  [[plugin]]
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
-index c11edd0..a11eaf7 100644
+index c11edd0..28ecedb 100644
 --- a/src/mm5_coop.c
 +++ b/src/mm5_coop.c
 @@ -48,12 +48,14 @@ typedef struct {
@@ -210,7 +210,23 @@ index c11edd0..a11eaf7 100644
  int mm5_coop_menu_active(void) {return s_on && C.menu;}
  int mm5_coop_menu_cursor(int seat) {return C.menu && seat>=0 && seat<2?(seat==C.current?R(0x50):C.menu_cursor[seat]):0;}
  void mm5_coop_view_set(int mode) {
-@@ -283,6 +290,7 @@ static int hooks(int enable) {
+@@ -114,9 +121,13 @@ int mm5_coop_view_rects(int left[2]) {
+     }
+     return 2;
+ }
++int mm5_coop_shared_camera(void) {
++    if(!s_on || s_view || !C.initialized || C.menu || C.scene_active || C.follow || C.outro)return 0;
++    for(int seat=0;seat<2;seat++)if(C.player[seat].dead || C.player[seat].teleport!=TELE_NONE || (C.withdrawn&(1u<<seat)) || mm5_coop_read(seat,0x30)>=9)return 0;
++    return 1;
++}
+ int mm5_coop_shared_left(int proposed,int width,int lo,int hi) {
+-    if(!s_on || s_view || !C.initialized || C.menu || C.scene_active || C.follow || C.outro)return proposed;
+-    for(int seat=0;seat<2;seat++)if(C.player[seat].dead || C.player[seat].teleport!=TELE_NONE || (C.withdrawn&(1u<<seat)) || mm5_coop_read(seat,0x30)>=9)return proposed;
++    if(!mm5_coop_shared_camera())return proposed;
+     int x0=(mm5_coop_read(0,0x348)<<8)|mm5_coop_read(0,0x330),x1=(mm5_coop_read(1,0x348)<<8)|mm5_coop_read(1,0x330);
+     int left=(x0+x1-width)/2;if(left<lo)left=lo;if(left+width>hi)left=hi-width;return left;
+ }
+@@ -283,6 +294,7 @@ static int hooks(int enable) {
              HookSetting *h=&s_hooks[i];nes_mod_function_hook_at(i,&h->id,NULL,&h->enabled,NULL);
              int allowed=!strncmp(h->id,"mm5.proto.",10) && strcmp(h->id,"mm5.proto.controller") && strcmp(h->id,"mm5.proto.shield");
              allowed|=!strcmp(h->id,"mm5.coop.personal-end");
@@ -218,7 +234,7 @@ index c11edd0..a11eaf7 100644
              allowed|=!strncmp(h->id,"mm5.world.",10);
              if(h->enabled && !allowed)nes_mod_set_function_hook_enabled(h->id,0);
          }
-@@ -336,6 +344,7 @@ static void limit_private_room(const uint8_t before[2048]) {
+@@ -336,6 +348,7 @@ static void limit_private_room(const uint8_t before[2048]) {
      if(clamped!=x){P(0x330,clamped);P(0x348,clamped>>8);P(0x318,0);}
  }
  static int private_step(int seat) {
@@ -226,7 +242,7 @@ index c11edd0..a11eaf7 100644
      Player *p=&C.player[seat];int state=personal(p,0x30);
      if(p->teleport==TELE_OUT && personal(p,0x390)) {
          p->teleport=TELE_HIDDEN;set_personal(p,0x528,0);return 1;
-@@ -390,7 +399,28 @@ static int private_step(int seat) {
+@@ -390,7 +403,28 @@ static int private_step(int seat) {
      if(enabled)hooks(0);s_scope=0;cyc_mod_isolate_end();C.current=(uint8_t)owner;mm5_world_private_end(ok);
      if(ok)merge_world(before,after);return ok;
  }
@@ -255,7 +271,7 @@ index c11edd0..a11eaf7 100644
      C.anchor=C.current=C.camera_owner=0;C.stage=R(0x26);C.initialized=1;C.menu=0;C.pending_pause=255;
      Player saved[2];memcpy(saved,C.player,sizeof saved);
      capture(&C.player[0]);C.player[1]=C.player[0];
-@@ -446,6 +476,22 @@ static int after_controller(uint16_t address) {
+@@ -446,6 +480,22 @@ static int after_controller(uint16_t address) {
          limit_shared();capture(&C.player[C.anchor]);C.updates[C.anchor]++;C.last_step[C.anchor]=cyc_ring_frame;
      }return 0;
  }
@@ -278,7 +294,7 @@ index c11edd0..a11eaf7 100644
  /* Match the cartridge's DEDF..DEF1 position history at its exact tail.
   * The private controller does not execute this shared main-loop code. */
  static int previous_point(uint16_t address) {
-@@ -597,11 +643,36 @@ static int personal_end(uint16_t address) {
+@@ -597,11 +647,36 @@ static int personal_end(uint16_t address) {
      return mm5_pool_next(address);
  }
  static int world_begin(uint16_t address) { (void)address;if(s_on && C.initialized && !cyc_mod_isolated()){C.world_updates++;mm5_pool_begin();}return 0; }
@@ -315,7 +331,7 @@ index c11edd0..a11eaf7 100644
          memset(&C.build,0,sizeof C.build);memset(&C.frame,0,sizeof C.frame);
          mm5_hud_reset();
      }
-@@ -750,16 +821,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
+@@ -750,16 +825,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
      p->dead=0;p->teleport=TELE_IN;p->arrival_follow=0;p->arrival_floor=(uint8_t)y;p->previous=C.raw[seat];C.revive_pending&=(uint8_t)~(1u<<seat);
      reset_select();
  }
@@ -335,7 +351,7 @@ index c11edd0..a11eaf7 100644
      sound(0x35);
  }
  static int scene_changed(void) {
-@@ -767,26 +836,35 @@ static int scene_changed(void) {
+@@ -767,26 +840,35 @@ static int scene_changed(void) {
  }
  static void scene_start(void) {
      C.scene_active=1;C.transitions++;reset_select();
@@ -387,7 +403,7 @@ index c11edd0..a11eaf7 100644
  }
  /* Match C9DD's authored exit tests against the initiating body. The native
   * camera script still accepts the exit and owns every progression write. */
-@@ -874,9 +952,18 @@ static int scene_camera(int page) {
+@@ -874,9 +956,18 @@ static int scene_camera(int page) {
          ciram[base+y*32+x]=tile.tile;ciram[at]=(uint8_t)((ciram[at]&~(3<<shift))|(tile.palette<<shift));
      }
      if(!cyc_mod_ciram_upload(0,ciram,sizeof ciram)){C.failures++;return 0;}
@@ -408,7 +424,7 @@ index c11edd0..a11eaf7 100644
      int cursor=mm5_cart_prg(C.stage,0xAC00+page);P(0xAD,cursor);P(0xAE,cursor);
      C.scene_page=(uint8_t)page;return 1;
  }
-@@ -913,18 +1000,17 @@ static void scene_tick(void) {
+@@ -913,18 +1004,17 @@ static void scene_tick(void) {
      if(!C.scene_active && scene_changed()) {
          C.scene_vertical=(uint8_t)(R(0x28)>=4);C.scene_scroll_y=0;scene_start();
      }
@@ -434,7 +450,7 @@ index c11edd0..a11eaf7 100644
          C.follow&=(uint8_t)~(1u<<seat);
      }
  }
-@@ -979,14 +1065,14 @@ static void select_tick(void) {
+@@ -979,14 +1069,14 @@ static void select_tick(void) {
          if(C.withdrawn&(1u<<seat)) {
              int x,y;if((C.fresh[seat]&32) && C.select_armed[seat] && safe_position(&x,&y))start_arrival(seat,x,y,0);
          } else if(held && C.select_armed[seat] && personal(p,0x30)<=3 && ++C.select_hold[seat]>=90) {
@@ -451,7 +467,7 @@ index c11edd0..a11eaf7 100644
      }
      int x,y;if(C.revive_pending && safe_position(&x,&y))for(int seat=0;seat<2;seat++)
          if((C.revive_pending&(1u<<seat)) && C.player[seat].dead)start_arrival(seat,x,y,1);
-@@ -1018,11 +1104,15 @@ void mm5_coop_build(void) {
+@@ -1018,11 +1108,15 @@ void mm5_coop_build(void) {
      outro_tick();
      if(!mm5_hud_capture())C.failures++;
      int seat=C.current^1,owner=C.current;
@@ -471,7 +487,7 @@ index c11edd0..a11eaf7 100644
      /* Native rendering also owns the upper/lower-screen pit checks. */
      if(C.player[seat].teleport!=TELE_NONE){P(0xAF,0);P(0x528,R(0x528)&0xBF);}
      P(0x9F,4);for(int i=0;i<256;i+=4)P(0x200+i,248);P(0xEC,255);P(0xEE,255);P(0xEF,255);
-@@ -1046,6 +1136,8 @@ void mm5_coop_build(void) {
+@@ -1046,6 +1140,8 @@ void mm5_coop_build(void) {
          if(end==256)break;
      }
      uint8_t banks[6];for(int i=0;i<6;i++)banks[i]=R(0xEA+i);
@@ -480,7 +496,7 @@ index c11edd0..a11eaf7 100644
      int end=R(0x9F);if(!end)end=256;
      for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
          int top=R(0x200+offset)+1;if(top>=240)continue;
-@@ -1080,7 +1172,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -1080,7 +1176,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
      }
  }
  void mm5_coop_power(void) { memset(&C,0,sizeof C);memset(&H,0,sizeof H);C.pending_pause=255;s_scope=s_personal_bhv=0;addresses();mm5_hud_reset();mm5_menu_reset();mm5_pool_reset(); }
@@ -489,7 +505,7 @@ index c11edd0..a11eaf7 100644
  void mm5_coop_set(int enabled,int roster) {
      if(mm5_net_locked())return;
      if(!enabled)helper_end();
-@@ -1102,7 +1194,7 @@ static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"
+@@ -1102,7 +1198,7 @@ static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"
  static int valid(const uint8_t *in,int len) {
      if(!len)return !s_on;if(!in || len!=sizeof C)return 0;
      static Coop p;memcpy(&p,in,sizeof p);
@@ -498,7 +514,7 @@ index c11edd0..a11eaf7 100644
      for(int seat=0;seat<2;seat++)if((p.waiting&(1u<<seat)) &&
          (p.player[seat].teleport!=TELE_HIDDEN || (p.wait_direction[seat]!=64 && p.wait_direction[seat]!=128) || p.wait_page[seat]>=0x4F))return 0;
      for(int seat=0;seat<2;seat++)if(personal(&p.player[seat],0xAF)>1)return 0;
-@@ -1142,6 +1234,9 @@ void mm5_coop_register(void) {
+@@ -1142,6 +1238,9 @@ void mm5_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[13],0x80A3,menu_idle);
      nes_mod_register_function_entry_plugin(HOOKS[14],0xCA03,vehicle_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[15],0xDEF3,previous_point);
@@ -509,10 +525,10 @@ index c11edd0..a11eaf7 100644
      nes_mod_register_savestate_hook("mm5.coop-helper",helper_get,helper_set);nes_mod_register_savestate_validator("mm5.coop-helper",helper_valid);
  }
 diff --git a/src/mm5_coop.h b/src/mm5_coop.h
-index 53c4f23..f7e2435 100644
+index 53c4f23..003cbbd 100644
 --- a/src/mm5_coop.h
 +++ b/src/mm5_coop.h
-@@ -16,13 +16,19 @@ void mm5_coop_draw(uint32_t *out, int width, int origin, const uint8_t *opaque,
+@@ -16,13 +16,20 @@ void mm5_coop_draw(uint32_t *out, int width, int origin, const uint8_t *opaque,
  int mm5_coop_json(char *out, int capacity);
  int mm5_coop_test_poke(const char *value);
  int mm5_coop_character_at(int seat);
@@ -531,6 +547,7 @@ index 53c4f23..f7e2435 100644
 +int mm5_coop_scrolling(void);
  int mm5_coop_menu_active(void);
  int mm5_coop_menu_cursor(int seat);
++int mm5_coop_shared_camera(void);
  int mm5_coop_shared_left(int proposed,int width,int lo,int hi);
 diff --git a/src/mm5_host.c b/src/mm5_host.c
 index 14db452..390e512 100644
@@ -655,7 +672,7 @@ index 14db452..390e512 100644
      };
      return &extras;
 diff --git a/src/mm5_hud.c b/src/mm5_hud.c
-index 05449e2..73dd42a 100644
+index 05449e2..f7b90f2 100644
 --- a/src/mm5_hud.c
 +++ b/src/mm5_hud.c
 @@ -4,6 +4,7 @@
@@ -666,7 +683,18 @@ index 05449e2..73dd42a 100644
  #include "mod_savestate.h"
  #include <string.h>
  #define R(a) cyc_mod_peek((uint16_t)(a))
-@@ -97,6 +98,7 @@ void mm5_hud_draw(uint32_t *out,int width,int height,int own) {
+@@ -46,7 +47,9 @@ int mm5_hud_capture(void) {
+     /* The native script clears the meter-enable bit for story/ending scenes.
+      * Do not manufacture personal meters when the game hides its own HUD. */
+     if(!mm5_coop_enabled() || cyc_mod_isolated() || !(R(0x2D)&128))return 1;
+-    Hud next={0};int boss=(R(0x2F)&128) && R(0x56)<24 && R(0x450+R(0x56));
++    /* MMMulti: $2F bit 7 alone switches the bar on, as in the cartridge. The
++     * boss's own health is still 0 while it fills up, which hid the filling. */
++    Hud next={0};int boss=(R(0x2F)&128)!=0;
+     for(int seat=0;seat<2;seat++) {
+         uint8_t inventory[13],banks[6];
+         for(int i=0;i<13;i++)inventory[i]=(uint8_t)mm5_coop_read(seat,(uint16_t)(0xB0+i));
+@@ -97,6 +100,7 @@ void mm5_hud_draw(uint32_t *out,int width,int height,int own) {
          uint8_t palette[16]={0};for(int i=0;i<4;i++)palette[8+i]=s_frame.boss_palette[i];
          draw_meter(out,width,height,width-16,20,s_frame.boss_meter,palette,0);
      }
@@ -773,10 +801,20 @@ index 77ffb1d..c1dd350 100644
              if (s_claimed[at]) continue;
              s_claimed[at] = 1;
 diff --git a/src/mm5_wide.c b/src/mm5_wide.c
-index 0a479f2..6e27d06 100644
+index 0a479f2..55b89a4 100644
 --- a/src/mm5_wide.c
 +++ b/src/mm5_wide.c
-@@ -46,6 +46,9 @@ static int geometry(int width, int *camera, int *left, int *lo, int *hi) {
+@@ -37,6 +37,9 @@ typedef struct {
+ static WideState S;
+ static int s_on,s_no_flicker;
+ 
++/* MMMulti: the shared screen starts actors at its very edge, as the cartridge
++ * does. Started further out, those that first drift away were deleted unseen. */
++static int spawn_margin(void) {return mm5_coop_shared_camera()?0:24;}
+ static int in_views(int x,int radius) {
+     int left[2];if(!mm5_coop_independent() || !mm5_coop_view_rects(left))return 0;
+     return (x+radius>=left[0] && x-radius<left[0]+256) || (x+radius>=left[1] && x-radius<left[1]+256);
+@@ -46,6 +49,9 @@ static int geometry(int width, int *camera, int *left, int *lo, int *hi) {
      int independent=mm5_coop_independent(),coop=mm5_coop_enabled();
      if ((!s_on && !coop) || (!coop && width<=256) || width > CYC_VIDEO_MAX_WIDTH || R(0x26) >= 16 || R(0x59) || R(0x1B) ||
          !(R(0x29) & 32) || R(0xFA)) return 0;
@@ -786,7 +824,7 @@ index 0a479f2..6e27d06 100644
      int page = R(0xF9), start = page - R(0x2B);
      if (page>=0x4F || start < 0 || R(0x2A) > 31) return 0;
      *camera = page * 256 + R(0xFC); *lo = start * 256; *hi = (start + R(0x2A) + 1) * 256;
-@@ -105,6 +108,10 @@ static int capture_actor(int slot,int owner,int extra) {
+@@ -105,6 +111,10 @@ static int capture_actor(int slot,int owner,int extra) {
      uint8_t fields[30],banks[6];
      for (int base=0x300;base<=0x5B8;base+=0x18) fields[n++]=R(base+slot);
      for (int i=0;i<6;i++) banks[i]=R(0xEA+i);
@@ -797,7 +835,42 @@ index 0a479f2..6e27d06 100644
      if(complete && !slot) {
          mm5_proto_body(&S.build.body);S.build.body.x+=(int16_t)(camera-S.build.camera);
      }
-@@ -200,8 +207,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -143,7 +153,7 @@ static int authored(uint16_t address) {
+     if(!geometry(width,&camera,&left,&lo,&hi) || !mm5_cart_ready())return 0;
+     int index=R(6);if(index>=128)return 0;seen_stage(R(0x26));
+     int wx=mm5_cart_prg(R(0x26),0xAA00+index)*256+mm5_cart_prg(R(0x26),0xAA80+index);
+-    int visible=mm5_coop_independent()?in_views(wx,24):(wx+24>=left && wx-24<left+width);
++    int visible=mm5_coop_independent()?in_views(wx,24):(wx+spawn_margin()>=left && wx-spawn_margin()<left+width);
+     if(!visible){S.seen[index]=0;return 0;}if(!S.seen[index])return 0;
+     CycModRegs r;cyc_mod_regs(&r);r.a=(uint8_t)index;r.x=23;r.p=(uint8_t)((r.p&~0x82)|3);cyc_mod_set_regs(&r);return 1;
+ }
+@@ -161,19 +171,22 @@ static int spawn(uint16_t address) {
+     int camera,left,lo,hi;
+     int width=mm5_net_simulation_width(cyc_video_width());
+     if (!geometry(width,&camera,&left,&lo,&hi) || !mm5_cart_ready()) return 0;
+-    int stage=R(0x26);seen_stage(stage);
++    int stage=R(0x26),margin=spawn_margin();seen_stage(stage);
+     for (int index=0;index<128;index++) {
+         int screen=mm5_cart_prg(stage,0xAA00+index);
+         if (screen>=0x80) break; /* native sorted-list terminator; tail is other data */
+         int wx=screen*256+mm5_cart_prg(stage,0xAA80+index);
+         int code=mm5_cart_prg(stage,0xAB80+index), y=mm5_cart_prg(stage,0xAB00+index);
+         if (code>=0xC0 || y>=240)continue;
+-        int visible=wx>=lo && wx<hi && (mm5_coop_independent()?in_views(wx,24):(wx+24>=left && wx-24<left+width));
++        int visible=wx>=lo && wx<hi && (mm5_coop_independent()?in_views(wx,24):(wx+margin>=left && wx-margin<left+width));
+         if(!visible){S.seen[index]=0;continue;}
+         int active=mm5_pool_authored(index),free_slot=0;
+         for (int slot=8;slot<24;slot++) { if (!R(0x300+slot)) free_slot=1; else if (R(0x438+slot)==index) active=1; }
+         if(active){S.seen[index]=1;continue;}
+-        if (wx>=camera && wx<camera+256) continue; /* native traversal owns its rectangle */
++        /* Native traversal owns its rectangle. MMMulti: on the shared screen it
++         * misses what stayed inside the leader's camera while the picture left
++         * it and came back, and what found every slot taken. */
++        if (wx>=camera && wx<camera+256 && !mm5_coop_shared_camera()) continue;
+         if (S.seen[index] || (R(0x100+(index>>3))&(1<<(index&7)))) continue;
+         if (!free_slot && !mm5_pool_make_room()) { S.full++; continue; }
+         if (!cyc_mod_isolate_begin()) { S.failed++; continue; }
+@@ -200,8 +213,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
      uint8_t valid_tiles[CYC_VIDEO_MAX_WIDTH/8+2];
      int cache_x=-100000,cache_y=-1,tile_count=width/8+2;
      for (int y=0;y<240;y++) {
@@ -812,7 +885,7 @@ index 0a479f2..6e27d06 100644
          int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
          if (cache_x!=first_tile || cache_y!=sy/8) {
              cache_x=first_tile;cache_y=sy/8;
-@@ -217,7 +228,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -217,7 +234,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
          }
          for (int x=0;x<width;x++) {
              int nx=x-*origin,wx=actual+nx,value=0;

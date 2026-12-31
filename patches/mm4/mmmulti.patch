@@ -472,7 +472,7 @@ index 4b3c63a..b664c18 100644
      return &extras;
  }
 diff --git a/src/mm4_hud.c b/src/mm4_hud.c
-index 0ec3ba5..ec1f0c7 100644
+index 0ec3ba5..5ad38b4 100644
 --- a/src/mm4_hud.c
 +++ b/src/mm4_hud.c
 @@ -3,6 +3,7 @@
@@ -483,7 +483,18 @@ index 0ec3ba5..ec1f0c7 100644
  #include "mod_savestate.h"
  #include "mod_function_hooks.h"
  #include <string.h>
-@@ -77,6 +78,7 @@ void mm4_hud_draw(uint32_t *out,int width,int height,int own) {
+@@ -37,7 +38,9 @@ void mm4_hud_begin(void) {memset(&B,0,sizeof B);}
+ int mm4_hud_capture(void) {
+     memset(&B,0,sizeof B);
+     if(!mm4_coop_enabled() || cyc_mod_isolated() || R(0x22)>=16 || !(R(0x130)&128))return 1;
+-    Hud next={0};int actor=R(0x146),boss=(R(0x132)&128) && actor>=5 && actor<24 && R(0x450+actor);
++    /* MMMulti: as the cartridge does (DF00), whatever the boss's own health is.
++     * It is still 0 while the bar fills up, which hid the filling. */
++    Hud next={0};int boss=(R(0x132)&128)!=0;
+     for(int seat=0;seat<2;seat++) {
+         uint8_t inventory[14];for(int i=0;i<14;i++)inventory[i]=(uint8_t)mm4_coop_read(seat,(uint16_t)(0xB0+i));
+         for(int i=0;i<8;i++)next.palette[seat][i]=(uint8_t)(mm4_coop_read(seat,(uint16_t)(0x610+i))&63);
+@@ -77,6 +80,7 @@ void mm4_hud_draw(uint32_t *out,int width,int height,int own) {
          draw(out,width,height,24,top,F.meters[seat][1],F.palette[seat],0);
      }
      if(F.boss){uint8_t palette[16]={0};for(int i=0;i<4;i++)palette[8+i]=F.boss_palette[i];draw(out,width,height,width-16,20,F.boss_meter,palette,0);}
@@ -599,10 +610,92 @@ index 042806f..2edf639 100644
              int at = py * W + origin + px;
              if (s_claimed[at]) continue;
 diff --git a/src/mm4_wide.c b/src/mm4_wide.c
-index c759c2b..c738ede 100644
+index c759c2b..1d016aa 100644
 --- a/src/mm4_wide.c
 +++ b/src/mm4_wide.c
-@@ -187,6 +187,12 @@ static int born(uint16_t address) {
+@@ -31,6 +31,14 @@ typedef struct {
+ } WideState;
+ static WideState S;
+ static int s_on,s_no_flicker;
++/* MMMulti: an ordinary scroll queues new scenery ($19/$1A) every few frames.
++ * Treating those frames as a scene change let the cartridge delete every actor
++ * and shot outside the leader's own camera, although the shared screen shows
++ * them, and they stayed away while their spawn point was in view. */
++static int scene_locked(void) {return mm4_coop_native_scene();}
++/* MMMulti: the shared screen starts actors at its very edge, as the cartridge
++ * does. Started further out, those that first drift away were deleted unseen. */
++static int spawn_margin(void) {return mm4_coop_shared_camera()?0:24;}
+ static int in_views(int x,int radius) {
+     int left[2];if(!mm4_coop_independent() || !mm4_coop_view_rects(left))return 0;
+     return (x+radius>=left[0] && x-radius<left[0]+256) || (x+radius>=left[1] && x-radius<left[1]+256);
+@@ -84,7 +92,7 @@ int mm4_wide_personal_camera(int slot,int *camera) {
+     int wx=(R(0x348+slot)<<8)|R(0x330+slot),dx=wx-*camera;
+     int visible=mm4_coop_independent()?in_views(wx,32):
+         (wx+32>=S.build.left && wx-32<S.build.left+S.build.width);
+-    if(!visible || (dx>=32 && dx<224) || mm4_coop_scene_locked())return 0;
++    if(!visible || (dx>=32 && dx<224) || scene_locked())return 0;
+     *camera=wx-128;return 1;
+ }
+ static int actor(uint16_t address) {
+@@ -95,8 +103,10 @@ static int actor(uint16_t address) {
+     int complete=s_no_flicker || mm4_coop_independent();
+     S.build.rank[slot]=complete?(uint8_t)(slot+1):S.build.next_rank++;
+     int wx=(R(0x348+slot)<<8)|R(0x330+slot), dx=wx-S.build.camera;
+-    int visible=mm4_coop_independent()?in_views(wx,32):(wx+32>=S.build.left && wx-32<S.build.left+S.build.width);
+-    int widened=S.build.extended && slot && !(dx>=32 && dx<224) && visible && !(R(0x2B)&0xC0) && !mm4_coop_scene_locked();
++    /* MMMulti: flag 8 lets an actor stray 48 pixels (DBA0). */
++    int keep=mm4_coop_shared_camera() && (R(0x528+slot)&8)?48:32;
++    int visible=mm4_coop_independent()?in_views(wx,32):(wx+keep>=S.build.left && wx-keep<S.build.left+S.build.width);
++    int widened=S.build.extended && slot && !(dx>=32 && dx<224) && visible && !(R(0x2B)&0xC0) && !scene_locked();
+     if(!R(0x300+slot) || (!complete && !widened))return 0;
+     if (!cyc_mod_isolate_begin()) { S.failed++; return 0; }
+     int saved_count=S.build.count;
+@@ -138,21 +148,24 @@ static int spawn(uint16_t address) {
+     if (cyc_mod_isolated()) return 0;
+     int camera,left,lo,hi;
+     int width=mm4_coop_independent()?256:mm4_net_simulation_width(cyc_video_width());
+-    if (!geometry(width,&camera,&left,&lo,&hi) || !mm4_cart_ready() || mm4_coop_scene_locked()) return 0;
+-    int stage=R(0x22),bank=stage|0x20;
++    if (!geometry(width,&camera,&left,&lo,&hi) || !mm4_cart_ready() || scene_locked()) return 0;
++    int stage=R(0x22),bank=stage|0x20,margin=spawn_margin();
+     seen_stage();
+     for (int index=0;index<128;index++) {
+         int screen=mm4_cart_prg(bank,0xB100+index);
+         if (screen>=0x80) break; /* native sorted-list terminator; tail is other data */
+         int wx=screen*256+mm4_cart_prg(bank,0xB180+index);
+         int code=mm4_cart_prg(bank,0xB280+index), y=mm4_cart_prg(bank,0xB200+index);
+-        int visible=mm4_coop_independent()?in_views(wx,24):(wx+24>=left && wx-24<left+width);
++        int visible=mm4_coop_independent()?in_views(wx,24):(wx+margin>=left && wx-margin<left+width);
+         if (code>=0xC0 || y>=240)continue;
+         if(wx<lo || wx>=hi || !visible){S.seen[index]=0;continue;}
+         int active=0,free_slot=0;
+         for (int slot=8;slot<24;slot++) { if (!R(0x300+slot)) free_slot=1; else if (R(0x438+slot)==index) active=1; }
+         if(active){S.seen[index]=1;continue;}
+-        if (wx>=camera && wx<camera+256) continue; /* native traversal owns its rectangle */
++        /* Native traversal owns its rectangle. MMMulti: on the shared screen it
++         * misses what stayed inside the leader's camera while the picture left
++         * it and came back, and what found every slot taken. */
++        if (wx>=camera && wx<camera+256 && !mm4_coop_shared_camera()) continue;
+         if (S.seen[index] || (R(0x100+(index>>3))&(0x80>>(index&7)))) continue;
+         if (!free_slot) { S.full++; continue; }
+         if (!cyc_mod_isolate_begin()) { S.failed++; continue; }
+@@ -169,13 +182,13 @@ static int spawn(uint16_t address) {
+     return 0;
+ }
+ static int authored(uint16_t address) {
+-    (void)address;if(cyc_mod_isolated() || !mm4_cart_ready() || mm4_coop_scene_locked())return 0;
++    (void)address;if(cyc_mod_isolated() || !mm4_cart_ready() || scene_locked())return 0;
+     int camera,left,lo,hi,width=mm4_coop_independent()?256:mm4_net_simulation_width(cyc_video_width());
+     if(!geometry(width,&camera,&left,&lo,&hi))return 0;
+     CycModRegs r;cyc_mod_regs(&r);int index=r.y;if(index>=128)return 0;
+     int bank=R(0x22)|0x20;if(mm4_cart_prg(bank,0xB280+index)>=0xC0)return 0;
+     seen_stage();int wx=mm4_cart_prg(bank,0xB100+index)*256+mm4_cart_prg(bank,0xB180+index);
+-    int visible=wx>=lo && wx<hi && (mm4_coop_independent()?in_views(wx,24):(wx+24>=left && wx-24<left+width));
++    int visible=wx>=lo && wx<hi && (mm4_coop_independent()?in_views(wx,24):(wx+spawn_margin()>=left && wx-spawn_margin()<left+width));
+     if(!visible){S.seen[index]=0;return mm4_coop_independent();}
+     return S.seen[index]!=0;
+ }
+@@ -187,6 +200,12 @@ static int born(uint16_t address) {
  static int clear(uint16_t address) {
      (void)address;if(!cyc_mod_isolated()){memset(S.seen,0,sizeof S.seen);S.seen_stage=255;}return 0;
  }
@@ -615,7 +708,7 @@ index c759c2b..c738ede 100644
  int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *native,uint8_t *opaque,int *origin) {
      int shared=mm4_coop_shared_camera();
      if ((!s_on && !shared) || !S.frame.room_valid || (!shared && width<=256) || width>CYC_VIDEO_MAX_WIDTH || height!=240 || !native) return 0;
-@@ -200,6 +206,9 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -200,6 +219,9 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
      for (int y=0;y<240;y++) {
          int delta=(cyc_render_line_scroll_x(y)-S.frame.ppu_camera+256)&511;
          int actual=camera+delta-256,sy=cyc_render_line_scroll_y(y)%240;
@@ -625,7 +718,7 @@ index c759c2b..c738ede 100644
          int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
          if (cache_x!=first_tile || cache_y!=sy/8) {
              cache_x=first_tile;cache_y=sy/8;
-@@ -222,7 +231,12 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -222,7 +244,12 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
              }
              uint32_t color=0xFF000000u;
              int cell=wx/8-first_tile;
@@ -639,7 +732,7 @@ index c759c2b..c738ede 100644
                  int bit=7-(wx&7);
                  if (cyc_render_line_mask(y)&8) value=((low[cell]>>bit)&1)|(((high[cell]>>bit)&1)<<1);
                  color=cyc_render_color(value?tiles[cell].palette*4+value:0);
-@@ -254,7 +268,7 @@ void mm4_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -254,7 +281,7 @@ void mm4_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
              if (!v || px<0 || px>=width || py<0 || py>=240) continue;
              if(complete && !p->owner && body.active && !mm4_view_native_body_pixel(&body,0,px,py))continue;
              unsigned mask=cyc_render_line_mask(py);

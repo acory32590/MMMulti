@@ -43,6 +43,8 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 | **Switching weapons with L/R stops the charging sound,** solo and co-op. Before, it went on for up to a second after the charge was gone. If the partner is still charging, the sound stays. | `charge_silence` in `mm4_host.c` | The switch cleared the charge but not its sound. |
 | **The whole shared screen shows the room** in Dive Man's tide rooms. Before, a box around the leader showed the sky and the strip beside it showed floor pieces. | `mm4_wide_background` in `mm4_wide.c` | The game scrolls the sky from its second screen page, which isn't part of the room's map. |
 | **Players and enemies are no longer cut off** at the leader's own left edge in the shared view. | `mm4_wide.c`, `mm4_view.c`, `mm4_coop.c` | The console's hidden left 8 pixels were also hidden in the middle of the shared picture. |
+| **Enemies and moving platforms no longer go missing on the shared screen** (2026-12-30). | `scene_locked`, `spawn_margin`, `actor` and `spawn` in `mm4_wide.c` | The cartridge only starts and keeps actors around the leader's own camera; the port adds the rest of the shared screen. Three gaps: (1) while new scenery loads (`$19`/`$1A`, every few frames of walking) it stood aside, and the cartridge deleted every actor and shot outside the leader's camera; (2) actors started 24 pixels outside the picture, and those that first move away, such as Ring Ring, were deleted unseen; they now start at its edge, as in solo play; (3) a spawn point that left the picture but not the leader's camera, or that found all 16 slots taken, was never tried again. |
+| **The boss's health bar is seen filling up** (2026-12-30). | `mm4_hud_capture` in `mm4_hud.c` | It was drawn only once the boss had health, which is set after the bar is full. It now follows the switch the cartridge uses (`$0132`, bit 7). |
 | **A teleporter works only when both living players stand in it** (2026-12-29), whatever the options say, as in MM2, so nobody starts a boss fight alone. "JOIN MEGA MAN" or "JOIN PROTO MAN" at the bottom of the screen says who is waiting. A player whose partner is defeated or gone (Select) can go alone. This covers the way back from a rematch too. | `pad_wait` and `mm4_coop_pad_waiter` in `mm4_coop.c`; hook `mm4.coop.pad` (`$35:A797`); message in `coop_cue.h` (nesrecomp) | One player on a pad (`$B3`) took both along. |
 
 ## Testing (2026-12-27)
@@ -78,6 +80,14 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
   in this repository. Both living players must stand in one, on the way back
   too; both arrive together with their own health. A lone survivor can go, and
   a defeated partner stays out. The charge part of the charge fix isn't checked there.
+
+- **Enemies on the shared screen (2026-12-30):** `tools/shared_spawn_check.py` in
+  this repository; every case fails on the previous build. A one-off run moved
+  both players at random through the start of seven stages, three times each:
+  with only gap 1
+  closed, 9 of 294 spawn points came into view empty; now none of 295.
+  Of the 18 MM4 checks, 12 match the previous run. The other 6 are co-op runs
+  that change where an actor now starts or stays.
 
 To apply it: `docs/building.md`. To refresh it after more changes, save the
 output of `git diff --ignore-submodules=all` in the port here.

@@ -45,13 +45,20 @@ index 0f10c00..4d52d2c 100644
  
  Either controller can open and operate its own native inventory while the world pauses. The menu page, cursor, equipment and ammo belong to that player; E-tanks and stage progress remain shared. Native base/form and weapon graphics packets keep different equipped weapons from sharing the wrong patterns.
 diff --git a/game.toml b/game.toml
-index 09e448d..02e10e8 100644
+index 09e448d..be118b9 100644
 --- a/game.toml
 +++ b/game.toml
-@@ -219,6 +219,18 @@ addr = 0xD1F2
+@@ -219,6 +219,25 @@ addr = 0xD1F2
  length = 8
  crc32 = 0xA6468233
  
++# MMMulti: the routine that draws the bars; a boss intro fills them in its own loop.
++[[mod_function_hook]]
++id = "mm6.view.hud-draw"
++addr = 0xCF4A
++length = 8
++crc32 = 0xAFD357C9
++
 +[[mod_function_hook]]
 +id = "mm6.coop.teleporter-in"
 +addr = 0x89A5
@@ -67,7 +74,7 @@ index 09e448d..02e10e8 100644
  [[mod_function_hook]]
  id = "mm6.coop.room-door"
  addr = 0xD441
-@@ -357,6 +369,12 @@ addr = 0x8C39
+@@ -357,6 +376,12 @@ addr = 0x8C39
  length = 8
  crc32 = 0x63A727A9
  
@@ -3646,7 +3653,7 @@ index 0000000..69262ab
 +".............KRRRK...........\n"
 +"..............KKK............\n";
 diff --git a/src/mm6_view.c b/src/mm6_view.c
-index 9ecf508..0bd43a7 100644
+index 9ecf508..28e36af 100644
 --- a/src/mm6_view.c
 +++ b/src/mm6_view.c
 @@ -20,7 +20,7 @@ typedef struct {
@@ -3802,6 +3809,15 @@ index 9ecf508..0bd43a7 100644
      for(int i=0;i<W*H;i++)out[i]=0xff000000u;
      const uint8_t *opaque=cyc_frame_bg_opaque();
      for(int y=0;y<H;y++) {
+@@ -224,7 +248,7 @@ void mm6_view_power(void) {
+ }
+ static void refresh(void) {
+     int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);
+-    static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","animation","animation-update","complete","complete-full","hud"};
++    static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","animation","animation-update","complete","complete-full","hud","hud-draw"};
+     for(int i=0;i<sizeof ids/sizeof *ids;i++){char id[48];snprintf(id,sizeof id,"mm6.view.%s",ids[i]);nes_mod_set_function_hook_enabled(id,active);}
+     cyc_render_set_compositor(active?render:NULL,NULL);cyc_render_set_stock_compositing(active);
+     if(s_capture_policy!=active){cyc_render_capture_background(active);s_capture_policy=active;}
 @@ -253,7 +277,7 @@ static int valid(const uint8_t *in,int len) {
      for(int i=0;i<2;i++) {
          if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
@@ -3811,6 +3827,15 @@ index 9ecf508..0bd43a7 100644
          for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
          for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
      }
+@@ -276,5 +300,8 @@ void mm6_view_register(void) {
+     nes_mod_register_function_entry_plugin("mm6.view.complete",0xe27a,complete);
+     nes_mod_register_function_entry_plugin("mm6.view.complete-full",0xe283,complete);
+     nes_mod_register_function_entry_plugin("mm6.view.hud",0xd1f2,hud);
++    /* MMMulti: a boss intro fills the bar in its own loop (EF37), which never
++     * reaches D1F2, so the picture kept the bars from before the intro. */
++    nes_mod_register_function_entry_plugin("mm6.view.hud-draw",0xcf4a,hud);
+     nes_mod_register_savestate_hook("mm6.view",get,set);nes_mod_register_savestate_validator("mm6.view",valid);
+ }
 diff --git a/src/mm6_world.c b/src/mm6_world.c
 index 44cc68f..f3a3310 100644
 --- a/src/mm6_world.c
