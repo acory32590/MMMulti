@@ -88,11 +88,11 @@ def setup(exe, out, game, role, last_game):
     return here
 
 
-def start(here, script, pad, ticks=TICKS):
+def start(here, script, pad, ticks=TICKS, extra={}):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('NES_NET', 'NES_LOBBY', 'LNG_', 'RNET_'))}
     env.update(LNG_SCRIPT=';'.join(script), LNG_TEST_HIDDEN='1', SDL_AUDIODRIVER='dummy', NESRECOMP_REPLAY_RECORD='0',
                NES_NET_MATCH_TICKS=str(ticks), NES_NET_SHOT_TICK=str(DIGEST_TICK),
-               **{f'SDL_{k}': '0' for k in REAL_PADS})
+               **{f'SDL_{k}': '0' for k in REAL_PADS}, **extra)
     args = [str(here / 'MMMulti.exe'), '--hidden']
     if pad:
         (here / 'pad.txt').write_text(pad)

@@ -109,6 +109,7 @@ python tools/boss_clear_check.py --exe build/mmmulti/MMMulti.exe --out build/bos
 python tools/room_change_check.py --exe build/mmmulti/MMMulti.exe --out build/room-change
 python tools/teleporter_check.py --exe build/mmmulti/MMMulti.exe --out build/teleporters
 python tools/online_lobby_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-lobby --jobs 6
+python tools/online_pace_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-pace --net cross-country
 ```
 
 The first runs a game's own automated checks, the second compares two runs
@@ -118,8 +119,9 @@ a row in one process, the fifth checks that co-op always uses the shared
 screen, even if an earlier build saved another view, the sixth beats bosses
 with one player out and checks that both can play the next stage, the seventh
 checks room changes in co-op, the eighth checks that the teleporters to the
-boss rematches need both players in every game, and the last plays two local
-online matches in a row between two hidden copies of the program. The last four
+boss rematches need both players in every game, the ninth plays two local
+online matches in a row between two hidden copies of the program, and the last
+checks that both online players keep seeing 60 pictures a second. The last five
 take a minute or less each and delete the files of every case that passes.
 Ten of MM1's 63 checks don't pass or don't run; `plans/PLANS.md` lists
 them ("MM1 test failures from plan 2").
