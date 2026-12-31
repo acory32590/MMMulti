@@ -18,7 +18,7 @@ it when a plan's status changes or a new item appears.
 | 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | Done: same options, names and shared-screen rules in all six games; its leftover checks were done in plan 7 |
 | 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | Done and tested by hand 2026-12-28 |
 | 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Done 2026-12-29: open cells and leftover checks settled, bugs found on the way fixed; "experimental" labels removed. Rematch teleporters need both players in every game |
-| 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Online fixes (goals 8-12) merged 2026-12-30 (PR #58) and tested between two real computers; the low picture rate found there is fixed, to be retested. The launcher itself: draft, waiting for review |
+| 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Online fixes (goals 8-12) merged 2026-12-30 (PR #58) and tested between two real computers; the low picture rate found there is fixed and confirmed on v0.2. The launcher itself: draft, waiting for review |
 | 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review. For **v1.0** |
 
 Plans 5–9 were one plan until 2026-12-22 (plan 5, "Integration design"),
@@ -54,7 +54,7 @@ Approach step 2): a test counts when it checks what co-op does.
 | MM1 | Partial | **Partial** | The most co-op tests. Three of them expect an older build and wait for a quick check by hand (items 1-3 below); two more are for online play. |
 | MM2 | Partial | **Solid** | Most human playtesting. Room changes, boss clears and health bars are tested; respawn was tested by hand. |
 | MM3 | Thin | **Solid** | Tests for respawn, boss doors, held charges, the shared screen, Rush and the picture. Playtested. |
-| MM4 | Thin | **Partial** | Tests for respawn, boss doors, held charges, room changes and teleporters. Playtested. Open: a partner at the left edge can stop the other just before a right-hand exit. |
+| MM4 | Thin | **Partial** | Tests for respawn, boss doors, held charges, room changes, teleporters and enemies on the shared screen. Playtested. Missing enemies and the hidden boss bar found on v0.2 are fixed, to be retested. Open: a partner at the left edge can stop the other just before a right-hand exit. |
 | MM5 | Partial | **Partial** | Tests for room changes, respawn, boss clears and teleporters. Playtested. The retest list below is still open. |
 | MM6 | Thin | **Solid** | Tests for respawn, boss doors, held charges, the shared screen, suits and teleporters. Playtested. |
 

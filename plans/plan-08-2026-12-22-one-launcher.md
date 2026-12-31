@@ -99,6 +99,7 @@ different games.
   while MM2 was fine. Cause: with VSync on, the window skips pictures when a
   game runs late, and online the player who is ahead can't catch up. Online
   matches now run without VSync; `tools/online_pace_check.py` checks it.
+  Confirmed between the two computers the same day (v0.2).
 
 Both players still need the same release. The other workarounds were for
 builds before v0.1:
