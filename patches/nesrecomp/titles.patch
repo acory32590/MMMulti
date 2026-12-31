@@ -252,7 +252,7 @@ index 4f90cfa..5026449 100644
   * and FDS drive state, compiled-view validity - bit for bit, so the game's
   * time line is exactly as if nothing ran. Hook sites do not fire and device
 diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
-index 002ebb7..da4dce6 100644
+index 002ebb7..e96bd6c 100644
 --- a/runner/cyc/cyc_sdl.c
 +++ b/runner/cyc/cyc_sdl.c
 @@ -58,6 +58,7 @@
@@ -314,6 +314,20 @@ index 002ebb7..da4dce6 100644
          cyc_input_eval(&s_set.bind, &in, &st);
          if (st.shortcut[CYC_SC_FAST_FORWARD] && s_extras && s_extras->fast_forward_allowed &&
              !s_extras->fast_forward_allowed(s_extras->ctx))
+@@ -2425,7 +2446,12 @@ int cyc_sdl_main(const char *title_in, int scale)
+         bool unpaced = fast || s_uncapped;
+         cyc_interpolation_window(s_win);
+         const bool high_refresh=s_extras && s_extras->present_phase && s_extras->present_rate;
+-        renderer_vsync(s_set.vsync && !unpaced && !high_refresh);
++        /* MMMulti: no VSync online. Frames can't come faster than the other
++         * player's, so a player whose schedule runs ahead of theirs stays late
++         * for the whole match, and cyc_frame_present_due would then show one
++         * picture in six. Waiting for the display would also hold back this
++         * player's input. */
++        renderer_vsync(s_set.vsync && !unpaced && !high_refresh && !online);
+         bool present = cyc_frame_present_due(tnow, next, frame_ticks, shown,
+                                              s_vsync_active, unpaced || open || inactive);
+         if (present && !(unpaced && s_vsync_active) &&
 diff --git a/runner/cyc/cyc_session.c b/runner/cyc/cyc_session.c
 index fd0bef3..d0fad15 100644
 --- a/runner/cyc/cyc_session.c

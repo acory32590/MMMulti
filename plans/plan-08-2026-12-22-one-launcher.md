@@ -94,8 +94,11 @@ different games.
 - **Goal 9, game ROM:** not reproduced. The ROM was kept in every run, also on
   the old build. The old lobby kept showing the first game's name, which may
   be what was seen.
-- **Not tested:** the online server (it needs two signed-in accounts) and two
-  real computers.
+- **Tested between two real computers, 2026-12-30** (v0.1, over the internet):
+  all of the above works. Player 2 saw only 10-20 pictures a second in MM4,
+  while MM2 was fine. Cause: with VSync on, the window skips pictures when a
+  game runs late, and online the player who is ahead can't catch up. Online
+  matches now run without VSync; `tools/online_pace_check.py` checks it.
 
 Both players still need the same release. The other workarounds were for
 builds before v0.1:

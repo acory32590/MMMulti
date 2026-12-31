@@ -51,6 +51,10 @@ teleporter. MM1 and MM3 to MM6 use it; MM2 has its own, which it copies.
 - "Online controls" (`online-input`) is personal: not part of the shared mods.
 - One person plays on each computer, so their controller always moves their
   character, whichever player it is set up as (`cyc_input_eval_online`).
+- No VSync in online matches. With it, a player whose game ran slightly ahead of
+  the other's stayed "late" for the whole match, and the window then skipped
+  most pictures: 9 to 20 a second instead of 60. MM2 wasn't affected with its
+  High Refresh Rate mod on, which turns VSync off.
 
 ## Refresh a patch
 
