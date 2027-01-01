@@ -86,10 +86,10 @@ index 88096dd..381e6ca 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-index eddd6d1..2318293 100644
+index eddd6d1..5917e31 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-@@ -16,34 +16,15 @@ rom_crc32 = "3edcf7e8"
+@@ -16,39 +16,20 @@ rom_crc32 = "3edcf7e8"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
@@ -125,6 +125,13 @@ index eddd6d1..2318293 100644
  [[option]]
  feature = "coop"
  id = "wait-for-both"
+-label = "Wait for both players"
+-description = "Wait at room exits until both players arrive. A lone survivor can continue."
++label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
+ default = "off"
+ [[option.choice]]
 @@ -71,6 +52,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
@@ -657,7 +664,7 @@ index 53c4f23..003cbbd 100644
 +int mm5_coop_shared_camera(void);
  int mm5_coop_shared_left(int proposed,int width,int lo,int hi);
 diff --git a/src/mm5_host.c b/src/mm5_host.c
-index 14db452..390e512 100644
+index 14db452..3eabb99 100644
 --- a/src/mm5_host.c
 +++ b/src/mm5_host.c
 @@ -31,17 +31,17 @@ static void activate_slowdown(void) {if(!mm5_net_locked())timing(262);}
@@ -723,7 +730,7 @@ index 14db452..390e512 100644
  }
  static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
      (void)ctx;
-@@ -179,32 +186,20 @@ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
+@@ -179,32 +186,21 @@ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
          if(!mm5_coop_enabled() || mm5_net_locked() || value<0 || value>1)return 0;
          mm5_coop_wait_both_set(value);return mm5_coop_wait_both()==value;
      }
@@ -745,13 +752,17 @@ index 14db452..390e512 100644
  }
 -#endif
 -static const char *const view_choices[]={"Shared screen","Split screen","Player one","Player two"};
++static const char *const wait_choices[]={"Either player can lead","Wait for both players"};
  static const RecompRuntimeUiItem menu_items[]={
 -    {.key="mm5.coop_view",.section="Display",.label="Two-player view",
 -     .description="Choose a view. Online matches keep their camera mode.",
 -     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=3,.step=1,.choices=view_choices,.choice_count=4},
-     {.key="mm5.coop_wait_both",.section="Game",.label="Wait for both players",
-      .description="Wait at room exits. A lone survivor can continue.",
-      .type=RECOMP_RUNTIME_UI_BOOL,.minimum=0,.maximum=1,.step=1}
+-    {.key="mm5.coop_wait_both",.section="Game",.label="Wait for both players",
+-     .description="Wait at room exits. A lone survivor can continue.",
+-     .type=RECOMP_RUNTIME_UI_BOOL,.minimum=0,.maximum=1,.step=1}
++    {.key="mm5.coop_wait_both",.section="Game",.label="Room transitions",
++     .description="Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on.",
++     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=1,.step=1,.choices=wait_choices,.choice_count=2}
  };
  static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
  #endif
@@ -759,7 +770,7 @@ index 14db452..390e512 100644
  const CycHostExtras *cyc_host_extras(void) {
      static const CycInputProfile profile = {
          .id = "megaman-weapons-1", .game_label = {"Previous weapon (L)", "Next weapon (R)"},
-@@ -226,15 +221,14 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -226,15 +222,14 @@ const CycHostExtras *cyc_host_extras(void) {
          {"--no-flicker", true, "on|off: retain complete actors beyond scanline and OAM limits"},
          {"--coop-view", true, "shared|split|p1|p2: co-op display and independent native cameras"},
          {"--coop-wait-both", true, "on|off: wait for both players at room exits (default off)"},
@@ -876,7 +887,7 @@ index 9207bfa..ff95072 100644
  int mm5_net_simulation_width(int local_width);
  void mm5_net_note_option(const char *name);
 diff --git a/src/mm5_proto.c b/src/mm5_proto.c
-index b32f83c..5096f9d 100644
+index b32f83c..94ccbc7 100644
 --- a/src/mm5_proto.c
 +++ b/src/mm5_proto.c
 @@ -209,6 +209,9 @@ void mm5_proto_body(Mm5ProtoBody *body) {
@@ -889,6 +900,17 @@ index b32f83c..5096f9d 100644
      } else if (state == 8 || state == 0x10 || state == 0x15 || state == 0x16) {
          body->pose = (uint8_t)(native_frame == 11 ? CYC_PROTO_TELEPORT_PARTIAL : native_frame == 12 ? CYC_PROTO_TELEPORT_FULL : CYC_PROTO_TELEPORT);
      } else if (state == 6) {
+@@ -221,7 +224,9 @@ void mm5_proto_body(Mm5ProtoBody *body) {
+     else if (state == 3) {
+         body->pose = firing ? CYC_PROTO_LADDER_FIRE0 : base == 0x14 ? CYC_PROTO_LADDER_TOP0 : CYC_PROTO_LADDER0;
+         if (!firing) body->right = (uint8_t)(phase & 1);
+-    } else if (state == 1 || (state==4 && base==0x1E)) body->pose = firing ? (throwing ? CYC_PROTO_THROW_JUMP : CYC_PROTO_JUMP_FIRE) :
++    /* MMMulti: the leap after a boss is state $0F (or $18, when he is still
++     * falling), shown with the same animation $07. He used to stand there. */
++    } else if (state == 1 || (state==4 && base==0x1E) || (state >= 0x0C && base == 7)) body->pose = firing ? (throwing ? CYC_PROTO_THROW_JUMP : CYC_PROTO_JUMP_FIRE) :
+         shield_up() ? CYC_PROTO_JUMP_GUARD : CYC_PROTO_JUMP_OPEN;
+     else if (base == 4) body->pose = (uint8_t)((throwing ? CYC_PROTO_THROW_RUN0 : firing ? CYC_PROTO_FIRE_RUN0 : CYC_PROTO_RUN0) + run[phase]);
+     else if (base == 0x0D) body->pose = (uint8_t)(CYC_PROTO_STEP0 + (phase & 1));
 diff --git a/src/mm5_view.c b/src/mm5_view.c
 index 77ffb1d..c1dd350 100644
 --- a/src/mm5_view.c

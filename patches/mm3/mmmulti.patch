@@ -1075,7 +1075,7 @@ index 4eec5d7..bbef280 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-index ebb3352..a9c6226 100644
+index ebb3352..0961478 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 @@ -14,33 +14,15 @@ rom_crc32 = "603aaa57"
@@ -1113,10 +1113,25 @@ index ebb3352..a9c6226 100644
  id = "player-one"
  label = "Player one character"
  type = "choice"
-@@ -65,6 +47,20 @@ value = "on"
- label = "Both players meet at the exit"
+@@ -54,15 +36,30 @@ label = "Proto Man"
  [[option]]
  feature = "coop"
+ id = "wait-both"
+-label = "Wait for both at room exits"
++label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
+ default = "off"
+ [[option.choice]]
+ value = "off"
+-label = "Follow the first player"
++label = "Either player can lead"
+ [[option.choice]]
+ value = "on"
+-label = "Both players meet at the exit"
++label = "Wait for both players"
++[[option]]
++feature = "coop"
 +id = "checkpoint-respawn"
 +label = "Respawn at checkpoints"
 +description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
@@ -1129,11 +1144,9 @@ index ebb3352..a9c6226 100644
 +description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
 +type = "boolean"
 +default = true
-+[[option]]
-+feature = "coop"
+ [[option]]
+ feature = "coop"
  id = "online-input"
- label = "Online controls"
- description = "Choose a local binding row before joining. The default follows your occupied room seat."
 diff --git a/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml
 index eb813c4..f266c31 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml

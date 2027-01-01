@@ -752,7 +752,7 @@ index 5c8016d..b61b31a 100644
  
  [[plugin]]
 diff --git a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
-index f3a6564..b48d86c 100644
+index f3a6564..69d8892 100644
 --- a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 @@ -16,34 +16,15 @@ rom_crc32 = "6ee4bb0a"
@@ -791,7 +791,18 @@ index f3a6564..b48d86c 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -70,6 +51,22 @@ label = "Follow the room leader"
+@@ -61,15 +42,32 @@ label = "Proto Man"
+ feature = "coop"
+ id = "wait-both"
+ label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
+ default = "off"
+ [[option.choice]]
+ value = "off"
+-label = "Follow the room leader"
++label = "Either player can lead"
+ [[option.choice]]
  value = "on"
  label = "Wait for both players"
  

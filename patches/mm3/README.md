@@ -27,6 +27,7 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 |--------|-------|-------|
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm3_coop.c`, `mm3_net.c`, `cycle_extras.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm3_coop.c`, `cycle_extras.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+| **Room transitions option** (2026-12-31): the same name, description and two choices in all six games, "Either player can lead" (the default) and "Wait for both players". What it does is unchanged. | the co-op `manifest.toml` |
 
 **No longer marked experimental** (developer, 2026-12-29): Co-op, Proto Man and Charged Mega Buster.
 

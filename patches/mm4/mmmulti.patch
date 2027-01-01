@@ -59,7 +59,7 @@ index 5b87b47..6dcfda2 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
-index 687555e..fc34eb5 100644
+index 687555e..08e14eb 100644
 --- a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
 @@ -16,9 +16,9 @@ rom_crc32 = "2bc67aa8"
@@ -73,7 +73,17 @@ index 687555e..fc34eb5 100644
  requires = ["mega-man-4-usa.character.protoman/protoman"]
  
  [[plugin]]
-@@ -38,25 +38,6 @@ label = "Either player can lead"
+@@ -28,7 +28,8 @@ id = "mega-man-4-usa.coop"
+ [[option]]
+ feature = "coop"
+ id = "wait-for-both"
+-label = "Stage exits"
++label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
+ default = "either"
+ [[option.choice]]
+@@ -38,25 +39,6 @@ label = "Either player can lead"
  value = "both"
  label = "Wait for both players"
  
@@ -99,7 +109,7 @@ index 687555e..fc34eb5 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -70,6 +51,22 @@ label = "Mega Man"
+@@ -70,6 +52,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
  
@@ -610,6 +620,21 @@ index 1e5802d..55cdc12 100644
  int mm4_net_locked(void);
  int mm4_host_view_preference(void);
  void mm4_host_view_set(int mode);
+diff --git a/src/mm4_proto.c b/src/mm4_proto.c
+index b78b306..078f9c2 100644
+--- a/src/mm4_proto.c
++++ b/src/mm4_proto.c
+@@ -251,7 +251,9 @@ void mm4_proto_body(Mm4ProtoBody *b) {
+     else if(state==3) {
+         b->pose=firing?CYC_PROTO_LADDER_FIRE0:base==0x14?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;
+         if(!firing)b->right=(uint8_t)(phase&1);
+-    } else if(state==1)b->pose=firing?(throwing?CYC_PROTO_THROW_JUMP:CYC_PROTO_JUMP_FIRE):
++    /* MMMulti: the leap after a boss is state $0B, shown with the same falling
++     * animation ($07). He used to stand in mid-air there. */
++    } else if(state==1 || (state>=0x0B && base==7))b->pose=firing?(throwing?CYC_PROTO_THROW_JUMP:CYC_PROTO_JUMP_FIRE):
+         shield_up()?CYC_PROTO_JUMP_GUARD:CYC_PROTO_JUMP_OPEN;
+     else if(base==4)b->pose=(uint8_t)((throwing?CYC_PROTO_THROW_RUN0:firing?CYC_PROTO_FIRE_RUN0:CYC_PROTO_RUN0)+run[phase]);
+     else if(base==0x0d)b->pose=(uint8_t)(CYC_PROTO_STEP0+(phase&1));
 diff --git a/src/mm4_view.c b/src/mm4_view.c
 index 042806f..957d800 100644
 --- a/src/mm4_view.c
