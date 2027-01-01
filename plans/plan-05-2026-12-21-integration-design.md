@@ -18,7 +18,7 @@ rest of the original plan 5 is now its own plan:
 | 6 [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | The three missing fixes in MM1 and MM3–MM6 | — |
 | 7 [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Plan 4's unknown cells, MM1 test item 4 | — |
 | 8 [One launcher](plan-08-2026-12-22-one-launcher.md) | Game select, ROM checks, mods, settings and defaults | 5 |
-| 9 [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Roster, seats, netplay, P1–P4 labels, order of work | 5, 6 |
+| 9 [Eight-player co-op design](plan-09-2026-12-22-eight-player-coop.md) (four players until 2027-01-01) | Roster, seats, netplay, player labels, order of work | 5, 6 |
 
 **Starting point (2026-12-22).** Plans 2, 2b, 3 and 4 are done:
 

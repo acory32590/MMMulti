@@ -42,7 +42,7 @@ You need your own ROM of each game you want to play. **No ROMs are included.**
 | Version | Milestone |
 |---------|-----------|
 | **v0.1** | First test release: six games, two-player co-op |
-| **v1.0** | First release with **four-player co-op** |
+| **v1.0** | First release with **eight-player co-op** |
 | **v2.0** | **Chaos Coop**: up to 50 players in one online lobby |
 
 **Chaos Coop** will be separate from regular co-op. It is online only, and each
