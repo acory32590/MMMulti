@@ -79,7 +79,9 @@ play doesn't.
 ## Reporting a problem
 
 Open an [issue](https://github.com/acory32590/MMMulti/issues) with the MMMulti
-version, the game, which mods were on and what happened. Keep the `diagnostics`
+version, the game, which mods were on and what happened. If it can happen again,
+turn on **Replay capture** on that game's Mods page first: it records your play
+so the bug can be repeated exactly. It is off by default. Keep the `diagnostics`
 folder beside `MMMulti.exe`, but **don't attach it to a public issue**: its
 recordings of your play can contain data from your ROM.
 

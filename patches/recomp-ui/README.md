@@ -23,6 +23,10 @@ not sent upstream. Apply them in this order:
 - **Mod files in a room** (2026-12-31): the room's Mods window shows each mod's
   file, such as the Mega Man 4 ROM, with a button to choose it. Switching on a
   mod whose file is missing asks for the file, there and on the Mods page.
+- **Volume** (2027-01-01): a slider from 0 to 100 and a box to type in, in the
+  launcher and the in-game menu (`launcher_volume.h`). The box takes only the
+  digits 0 to 9 and refuses a number above 100. While it is being typed in, the
+  in-game menu ignores its own keys. Test: `tests/launcher_volume_test.cpp`.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
 
@@ -35,6 +39,7 @@ git -C recomp-ui read-tree HEAD
 git -C recomp-ui apply --cached "$PWD/patches/recomp-ui/mm2-coop.patch"
 base=$(git -C recomp-ui write-tree)
 git -C recomp-ui add -u
+git -C recomp-ui add src/common/backends/imgui/launcher_volume.h tests/launcher_volume_test.cpp
 git -C recomp-ui diff --cached $base > patches/recomp-ui/rom-card.patch
 unset GIT_INDEX_FILE
 ```

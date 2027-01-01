@@ -1,8 +1,72 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0f684a0..0eda470 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -523,6 +523,22 @@ if(BUILD_TESTING)
+     endif()
+     add_test(NAME recomp-ui-launcher-mod-button COMMAND recomp-ui-launcher-mod-button-test)
+ 
++    add_executable(recomp-ui-launcher-volume-test
++        tests/launcher_volume_test.cpp
++        src/common/recomp_runtime_ui.c
++        src/common/launcher_theme_overrides.c
++        src/common/recomp_runtime_settings.c
++        src/third_party/imgui/imgui.cpp src/third_party/imgui/imgui_draw.cpp
++        src/third_party/imgui/imgui_tables.cpp src/third_party/imgui/imgui_widgets.cpp)
++    target_include_directories(recomp-ui-launcher-volume-test PRIVATE
++        src src/common src/third_party/imgui)
++    if(MSVC)
++        target_compile_options(recomp-ui-launcher-volume-test PRIVATE /UNDEBUG)
++    else()
++        target_compile_options(recomp-ui-launcher-volume-test PRIVATE -UNDEBUG)
++    endif()
++    add_test(NAME recomp-ui-launcher-volume COMMAND recomp-ui-launcher-volume-test)
++
+     add_executable(recomp-ui-launcher-option-extensions-test
+         tests/launcher_option_extensions_test.cpp
+         src/common/launcher_launch_options.c src/common/launcher_mod_text_path.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index cde406a..e80599d 100644
+index cde406a..c564f4f 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
-@@ -9397,6 +9397,47 @@ static void prompt_missing_mod_resources(LauncherModel* m,
+@@ -1,4 +1,5 @@
+ #include "launcher_mod_integer.h"
++#include "launcher_volume.h"
+ #include "launcher_mod_text.h"
+ // launcher_imgui.cpp — Dear ImGui (MIT) backend for the next-gen launcher.
+ //
+@@ -6465,8 +6466,7 @@ static void content_pick(LauncherModel* m, const RecompLauncherCCustomContentTyp
+ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+     eyebrow("AUDIO");
+     // Labels at the card's left edge, controls at its right (row_label_right),
+-    // matching DISPLAY. Every control is SETTINGS_CTRL_W wide -- including the
+-    // volume stepper, which stretches its value field to reach it -- so the
++    // matching DISPLAY. Every control but the volume is SETTINGS_CTRL_W wide, so the
+     // column is flush on both sides.
+     const float cb = ImGui::GetFrameHeight();   // a checkbox is square
+     // Sample rate: hidden for consoles whose runtime has no audio-frequency
+@@ -6487,10 +6487,16 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+             launcher_model_cycle_freq(m);
+         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Choose the host audio output sample rate. Game and music speed stay unchanged.");
+     }
+-    row_label_right("Volume", th, px(SETTINGS_CTRL_W));
+-    int dv = 0; stepper("vol", m->s.volume, "%", &dv, px(SETTINGS_CTRL_W));
+-    if (dv) launcher_model_volume_delta(m, dv);
+-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Adjust the game's output volume.");
++    /* Wider than the other controls, so each step of 1 is easy to hit. */
++    const float volume_w = std::max(px(SETTINGS_CTRL_W),
++        std::min(px(340), ImGui::GetContentRegionAvail().x * 0.7f));
++    row_label_right("Volume", th, volume_w);
++    int volume = m->s.volume;
++    ImGui::PushStyleColor(ImGuiCol_SliderGrab, col(th.accent));
++    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, col(th.accent));
++    if (rui_volume_control("vol", &volume, volume_w, px(6)).changed)
++        launcher_model_volume_delta(m, volume - m->s.volume);
++    ImGui::PopStyleColor(2);
+ 
+     // Output-device pick (host-enumerated names; N64/RT64 hosts) — "(system
+     // default)" first, committing "" so an unplugged device degrades sanely.
+@@ -9397,6 +9403,47 @@ static void prompt_missing_mod_resources(LauncherModel* m,
      }
  }
  
@@ -50,7 +114,7 @@ index cde406a..e80599d 100644
  /* One owner file (a source ROM, say) the lobby's mod plan needs from THIS
   * peer before the match can start. */
  struct LobbyMissingFile {
-@@ -12448,13 +12489,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12448,13 +12495,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
  
                  bool enabled = f.enabled != 0;
                  if (ImGui::Checkbox("##en", &enabled)) {
@@ -72,7 +136,7 @@ index cde406a..e80599d 100644
                      } else {
                          mod_note_error(m);
                      }
-@@ -12475,6 +12518,39 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12475,6 +12524,39 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                         f.package_version);
                  }
  
@@ -112,7 +176,7 @@ index cde406a..e80599d 100644
                  /* Options of an ENABLED feature are part of the plan, so they
                   * belong here — a divergent option value is exactly the kind
                   * of mismatch that only shows up as a mid-race desync. */
-@@ -14733,10 +14809,10 @@ struct ModFeatureListItem {
+@@ -14733,10 +14815,10 @@ struct ModFeatureListItem {
  // One feature switch for the Mods page and the dashboard's Quick Mods card.
  static void change_mod_feature(LauncherModel* m, const RecompLauncherCModFeature& feature,
                                 bool enabled) {
@@ -126,7 +190,7 @@ index cde406a..e80599d 100644
      if (m->has_bios && m->bios_verify_for_rom_cb)
          launcher_model_refresh_bios_status(m);
  }
-@@ -18331,6 +18407,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18331,6 +18413,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
      g_boxart = launcher_texture_load(
          asset(m->boxart_path && m->boxart_path[0] ? m->boxart_path
                                                    : "assets/img/boxart.tga").c_str());
@@ -135,7 +199,7 @@ index cde406a..e80599d 100644
      g_source_boxart_path.clear();
      if (m->fixed_controller && m->fixed_controller->image_path && m->fixed_controller->image_path[0])
          g_fixed_controller = launcher_texture_load(asset(m->fixed_controller->image_path).c_str());
-@@ -18567,6 +18645,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18567,6 +18651,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
              card_manager_ui::request_close(true);
          }
  
@@ -155,6 +219,164 @@ index cde406a..e80599d 100644
          launcher_platform_refresh_metrics(p);
          /* Also when a never-seen emoji was registered last frame: the atlas
           * is static, so it is rebuilt once here, before NewFrame. */
+diff --git a/src/common/backends/imgui/launcher_volume.h b/src/common/backends/imgui/launcher_volume.h
+new file mode 100644
+index 0000000..5b6e6bd
+--- /dev/null
++++ b/src/common/backends/imgui/launcher_volume.h
+@@ -0,0 +1,86 @@
++#pragma once
++/* The volume control: a slider from 0 to 100 with a box beside it that can be
++ * typed into. Shared by the launcher and the in-game menu. */
++#include "imgui.h"
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++
++struct RuiVolumeEdit {
++    bool changed = false;   /* *value is new */
++    bool typing = false;    /* the box has the keyboard */
++    bool finished = false;  /* a drag or an edit just ended */
++};
++
++/* The text of the box now, and the last text it accepted. */
++struct RuiVolumeText { char text[16]; char good[16]; };
++
++/* Only 0-9 can be typed, and an edit that leaves 0-100 is undone. An empty box
++ * is allowed while typing. */
++inline int rui_volume_filter(ImGuiInputTextCallbackData* data) {
++    if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
++        return data->EventChar < '0' || data->EventChar > '9';
++    RuiVolumeText* t = static_cast<RuiVolumeText*>(data->UserData);
++    if (data->BufTextLen > 3 || std::atoi(data->Buf) > 100) {
++        data->DeleteChars(0, data->BufTextLen);
++        data->InsertChars(0, t->good);
++    } else {
++        std::snprintf(t->good, sizeof(t->good), "%s", data->Buf);
++    }
++    return 0;
++}
++
++inline RuiVolumeEdit rui_volume_control(const char* id, int* value, float width,
++                                        float gap) {
++    static RuiVolumeText t;
++    static ImGuiID owner = 0;
++    static int before = 0;
++    RuiVolumeEdit result;
++    ImGui::PushID(id);
++    const float box = ImGui::CalcTextSize("0000").x +
++                      ImGui::GetStyle().FramePadding.x * 2.0f;
++
++    int v = *value < 0 ? 0 : *value > 100 ? 100 : *value;
++    ImGui::SetNextItemWidth(width - box - gap > 1.0f ? width - box - gap : 1.0f);
++    /* No number on the slider: the box shows it. */
++    if (ImGui::SliderInt("##slider", &v, 0, 100, "",
++                         ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoInput)) {
++        *value = v;
++        result.changed = true;
++    }
++    if (ImGui::IsItemDeactivated()) result.finished = true;
++    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Volume, 0 to 100");
++
++    ImGui::SameLine(0.0f, gap);
++    const ImGuiID box_id = ImGui::GetID("##value");
++    if (owner != box_id) {
++        std::snprintf(t.text, sizeof(t.text), "%d", *value);
++        std::snprintf(t.good, sizeof(t.good), "%s", t.text);
++    }
++    ImGui::SetNextItemWidth(box);
++    const bool edited = ImGui::InputText("##value", t.text, sizeof(t.text),
++        ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll |
++            ImGuiInputTextFlags_CallbackCharFilter | ImGuiInputTextFlags_CallbackEdit,
++        rui_volume_filter, &t);
++    if (ImGui::IsItemActivated()) {
++        owner = box_id;
++        before = *value;
++    }
++    result.typing = ImGui::IsItemActive();
++    /* Applied while typing, so closing the window in the middle keeps it. An
++     * empty box means the volume from before the edit. */
++    if (edited) {
++        const int typed = t.text[0] ? std::atoi(t.text) : before;
++        if (typed >= 0 && typed <= 100 && typed != *value) {
++            *value = typed;
++            result.changed = true;
++        }
++    }
++    if (ImGui::IsItemDeactivated()) {
++        result.finished = true;
++        if (owner == box_id) owner = 0;
++    }
++    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Type a volume from 0 to 100");
++    ImGui::PopID();
++    return result;
++}
+diff --git a/src/common/backends/imgui/runtime_ui_imgui.cpp b/src/common/backends/imgui/runtime_ui_imgui.cpp
+index d1b9c05..cf76a35 100644
+--- a/src/common/backends/imgui/runtime_ui_imgui.cpp
++++ b/src/common/backends/imgui/runtime_ui_imgui.cpp
+@@ -4,6 +4,7 @@
+ #include "recomp_runtime_ui_internal.h"
+ #include "launcher_theme.h"
+ #include "launcher_theme_overrides.h"
++#include "launcher_volume.h"
+ 
+ #include "imgui.h"
+ 
+@@ -93,6 +94,7 @@ void reveal_changed_row(bool reveal) {
+ 
+ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
+                 bool touch_friendly, float desktop_scale = 1.0f) {
++    ui->editing_number = 0;
+     ImGuiStorage *storage = ImGui::GetStateStorage();
+     ImGui::PushID(ui);
+     const ImGuiID row_key = ImGui::GetID("last-selected-row");
+@@ -192,10 +194,12 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
+         draw->AddText(ImVec2(start.x + theme.spacing_md,
+                             start.y + theme.spacing_sm),
+                       label_color, item->label ? item->label : "");
+-        const bool stepped_value = item->type == RECOMP_RUNTIME_UI_INT;
++        const bool volume = item->key &&
++            std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_VOLUME) == 0;
++        const bool stepped_value = item->type == RECOMP_RUNTIME_UI_INT && !volume;
+         const bool editing_this = item->type == RECOMP_RUNTIME_UI_TEXT &&
+                                   ui->editing_text && selected;
+-        if (!editing_this) {
++        if (!editing_this && !(volume && enabled)) {
+             const ImVec2 value_size = ImGui::CalcTextSize(value);
+             draw->AddText(ImVec2(end.x - theme.spacing_md - value_size.x -
+                                     step_controls_w,
+@@ -243,6 +247,30 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
+             }
+             ImGui::SetCursorScreenPos(next);
+         }
++        int level = 0;
++        if (volume && enabled && recomp_runtime_ui_current_value(ui, item, &level)) {
++            const float control_w = touch_friendly
++                ? std::clamp((end.x - start.x) * 0.42f, 240.0f, 520.0f)
++                : std::min(220.0f * desktop_scale, (end.x - start.x) * 0.5f);
++            ImGui::SetCursorScreenPos(
++                ImVec2(end.x - theme.spacing_sm - control_w,
++                       start.y + (row_h - ImGui::GetFrameHeight()) * 0.5f));
++            ImGui::PushStyleColor(ImGuiCol_FrameBg, col(theme.control));
++            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, col(theme.control_hovered));
++            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, col(theme.control_hovered));
++            ImGui::PushStyleColor(ImGuiCol_SliderGrab, col(theme.accent));
++            ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, col(theme.accent));
++            const RuiVolumeEdit edit =
++                rui_volume_control("volume", &level, control_w, step_gap);
++            ImGui::PopStyleColor(5);
++            if (edit.changed || edit.finished) {
++                ui->row_index = index;
++                ui->in_section = 1;
++                recomp_runtime_ui_set_number(ui, item, level, edit.finished);
++            }
++            if (edit.typing) ui->editing_number = 1;
++            ImGui::SetCursorScreenPos(next);
++        }
+         if (stepped_value && enabled) {
+             const float button_h = touch_friendly
+                 ? std::max(ImGui::GetFrameHeight(), row_h * 0.72f)
 diff --git a/src/common/launcher_debug.c b/src/common/launcher_debug.c
 index 941b104..f805018 100644
 --- a/src/common/launcher_debug.c
@@ -258,6 +480,99 @@ index dbda9c4..8df58d2 100644
      const RecompLauncherCCustomContentProvider* custom_content;
      char      content_pending_type[RECOMP_LAUNCHER_CONTENT_ID_MAX];
      char      content_pending_source[RECOMP_LAUNCHER_CONTENT_PATH_MAX];
+diff --git a/src/common/recomp_runtime_settings.c b/src/common/recomp_runtime_settings.c
+index 5358de4..d659585 100644
+--- a/src/common/recomp_runtime_settings.c
++++ b/src/common/recomp_runtime_settings.c
+@@ -157,7 +157,7 @@ RecompRuntimeUi *recomp_runtime_ui_create_standard(
+                  0, 1, 1, NULL, 0, NULL);
+     if (has(f, RECOMP_RUNTIME_UI_STANDARD_VOLUME))
+         add_item(items, &count, RECOMP_RUNTIME_UI_KEY_VOLUME, "Audio", "Volume",
+-                 "Set the in-game mixer volume.", RECOMP_RUNTIME_UI_INT,
++                 "From 0 to 100.", RECOMP_RUNTIME_UI_INT,
+                  0, 100, 5, NULL, 0, NULL);
+     if (has(f, RECOMP_RUNTIME_UI_STANDARD_RESUME))
+         add_item(items, &count, RECOMP_RUNTIME_UI_KEY_RESUME, "System", "Resume game",
+diff --git a/src/common/recomp_runtime_ui.c b/src/common/recomp_runtime_ui.c
+index 90c5529..543b63a 100644
+--- a/src/common/recomp_runtime_ui.c
++++ b/src/common/recomp_runtime_ui.c
+@@ -220,8 +220,17 @@ static void reset_page(RecompRuntimeUi *ui) {
+     ui->page_depth = 0;
+ }
+ 
++static void save_number(RecompRuntimeUi *ui) {
++    if (!ui->unsaved_number) return;
++    ui->unsaved_number = 0;
++    if (ui->config.callbacks.save)
++        ui->config.callbacks.save(ui->config.callbacks.context);
++}
++
+ static void visibility(RecompRuntimeUi *ui, int open) {
+     if (!ui || ui->open == open) return;
++    ui->editing_number = 0;
++    save_number(ui);
+     ui->pointer_down = 0;
+     ui->open = open;
+     if (!open) { ui->in_section = 0; reset_page(ui); }
+@@ -388,6 +397,22 @@ void recomp_runtime_ui_adjust_current(RecompRuntimeUi *ui, int direction,
+         accepted_change(ui, "Saved");
+ }
+ 
++void recomp_runtime_ui_set_number(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
++                                  int value, int finished) {
++    int now = 0;
++    if (!ui || !item || !ui->config.callbacks.set_value ||
++        !recomp_runtime_ui_item_enabled(ui, item)) return;
++    if (value < item->minimum) value = item->minimum;
++    if (value > item->maximum) value = item->maximum;
++    if (recomp_runtime_ui_current_value(ui, item, &now) && value != now &&
++        ui->config.callbacks.set_value(ui->config.callbacks.context, item, value))
++        ui->unsaved_number = 1;
++    if (finished && ui->unsaved_number) {
++        save_number(ui);
++        show_status(ui, "Saved", 90);
++    }
++}
++
+ void recomp_runtime_ui_current_text(RecompRuntimeUi *ui,
+                                     const RecompRuntimeUiItem *item, char *buf,
+                                     size_t buf_size) {
+@@ -499,6 +524,7 @@ int recomp_runtime_ui_handle_input(RecompRuntimeUi *ui,
+         if (!repeat) recomp_runtime_ui_close(ui);
+         return 1;
+     }
++    if (ui->editing_number) return 1;
+     if (input == RECOMP_RUNTIME_UI_INPUT_BACK) {
+         if (!repeat) {
+             if (ui->in_section) {
+diff --git a/src/common/recomp_runtime_ui_internal.h b/src/common/recomp_runtime_ui_internal.h
+index a5279e0..2fcf9eb 100644
+--- a/src/common/recomp_runtime_ui_internal.h
++++ b/src/common/recomp_runtime_ui_internal.h
+@@ -48,6 +48,11 @@ struct RecompRuntimeUi {
+      * keeps it here only so the host can query wants_text_input.
+      */
+     int editing_text;
++    /* The volume box has the keyboard: Enter, Backspace and the arrows are its
++     * own, not the menu's. Set by each ImGui frame. */
++    int editing_number;
++    /* recomp_runtime_ui_set_number changed a value that is not saved yet. */
++    int unsaved_number;
+     char edit_buffer[128];
+     /* recomp_runtime_ui_set_backdrop: the game's dimming (alpha of black)
+      * and a scale for the panel's background. */
+@@ -84,6 +89,10 @@ int recomp_runtime_ui_current_value(RecompRuntimeUi *ui,
+                                     int *value);
+ void recomp_runtime_ui_adjust_current(RecompRuntimeUi *ui, int direction,
+                                       int activate, int repeat);
++/* Sets a number outright (a slider or typed value). Saved when `finished`, or
++ * when the menu closes, so a drag does not write the settings file each frame. */
++void recomp_runtime_ui_set_number(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
++                                  int value, int finished);
+ void recomp_runtime_ui_enter_section(RecompRuntimeUi *ui, size_t section);
+ void recomp_runtime_ui_leave_section(RecompRuntimeUi *ui);
+ /* Rows of the page currently open inside a section (items and folders). */
 diff --git a/src/netplay/recomp_netplay_host.c b/src/netplay/recomp_netplay_host.c
 index 5ae20d3..b19c293 100644
 --- a/src/netplay/recomp_netplay_host.c
@@ -437,3 +752,166 @@ index c2edc3e..9d392f2 100644
  /* leave + disconnect the lobby client. */
  void recomp_netplay_host_disconnect(void);
  /* LAN endpoint for gi.resume_netplay_endpoint ("" when none). */
+diff --git a/tests/launcher_volume_test.cpp b/tests/launcher_volume_test.cpp
+new file mode 100644
+index 0000000..30a95b0
+--- /dev/null
++++ b/tests/launcher_volume_test.cpp
+@@ -0,0 +1,157 @@
++/* The volume slider and its box (launcher_volume.h), on real Dear ImGui without
++ * a window: first by itself, as the launcher draws it, then in the in-game menu. */
++#include "recomp_runtime_ui.h"
++#include "imgui.h"
++#include "imgui_internal.h"
++#include "../src/common/backends/imgui/runtime_ui_imgui.cpp"
++#include <cassert>
++#include <cstdio>
++#include <functional>
++
++namespace {
++int saves;
++int get_value(void *c, const RecompRuntimeUiItem *, int *out) { *out = *static_cast<int *>(c); return 1; }
++int set_value(void *c, const RecompRuntimeUiItem *, int v) { *static_cast<int *>(c) = v; return 1; }
++void save(void *) { ++saves; }
++
++struct Fixture {
++    std::function<void()> draw;
++    ImRect slider, box;
++    Fixture() {
++        ImGui::CreateContext();
++        ImGuiIO &io = ImGui::GetIO();
++        io.IniFilename = nullptr;
++        io.DisplaySize = ImVec2(1280, 720);
++        io.DeltaTime = 1.0f / 60.0f;
++        unsigned char *p; int w, h;
++        io.Fonts->GetTexDataAsRGBA32(&p, &w, &h);
++    }
++    ~Fixture() { ImGui::DestroyContext(); }
++    void frame(int n = 1) { while (n--) { ImGui::NewFrame(); draw(); ImGui::Render(); } }
++    void move(ImVec2 p) { ImGui::GetIO().AddMousePosEvent(p.x, p.y); frame(2); }
++    void button(bool down) { ImGui::GetIO().AddMouseButtonEvent(0, down); frame(2); }
++    void click(ImVec2 p) { move(p); button(true); button(false); }
++    void key(ImGuiKey k) { ImGui::GetIO().AddKeyEvent(k, true); frame(2); ImGui::GetIO().AddKeyEvent(k, false); frame(2); }
++    /* All at once, as a paste arrives; or one key at a time. */
++    void paste(const char *s) { ImGui::GetIO().AddInputCharactersUTF8(s); frame(2); }
++    void type(const char *s) { for (; *s; ++s) { const char one[2] = { *s, 0 }; paste(one); } }
++    void clear() { key(ImGuiKey_End); for (int i = 0; i < 4; ++i) key(ImGuiKey_Backspace); }
++};
++
++/* What may be typed is the same in both places. `outside` takes the focus. */
++void typing(Fixture &f, const int &value, ImVec2 box, ImVec2 outside) {
++    const int start = value;
++    f.click(box); f.clear(); f.type("42");            assert(value == 42);
++    f.clear();                                        assert(value == start); /* empty: as before */
++    f.type("0");                                      assert(value == 0);
++    f.clear(); f.type("100");                         assert(value == 100);
++    f.type("0");                                      assert(value == 100); /* 1000 */
++    f.clear(); f.type("101");                         assert(value == 10);  /* the last 1 is refused */
++    f.clear(); f.type("7a-.+e %5");                   assert(value == 75);  /* only the digits arrive */
++    f.clear(); f.type("250");                         assert(value == 25);
++    f.paste("999");                                   assert(value == 25);  /* refused whole */
++    f.clear(); f.type("9"); f.click(outside);         assert(value == 9);
++    f.click(box); f.clear(); f.click(outside);        assert(value == 9);
++    f.click(box); f.type("63"); f.key(ImGuiKey_Enter); assert(value == 63); /* a click selects it all */
++}
++
++void dragging(Fixture &f, const int &value, ImRect s) {
++    const float y = s.GetCenter().y;
++    f.move(ImVec2(s.GetCenter().x, y)); f.button(true);
++    assert(value >= 45 && value <= 55);
++    f.move(ImVec2(s.Max.x + 200, y)); assert(value == 100);
++    f.move(ImVec2(s.Min.x - 200, y)); assert(value == 0);
++    f.move(ImVec2(s.Max.x + 200, y)); f.button(false);
++    assert(value == 100);
++}
++
++void launcher_case() {
++    Fixture f;
++    int value = 80;
++    f.draw = [&] {
++        ImGui::SetNextWindowPos(ImVec2(20, 20));
++        ImGui::SetNextWindowSize(ImVec2(400, 300));
++        ImGui::Begin("launcher");
++        const ImVec2 at = ImGui::GetCursorScreenPos();
++        rui_volume_control("vol", &value, 150, 6);
++        const float h = ImGui::GetFrameHeight();
++        const float box = ImGui::CalcTextSize("0000").x + ImGui::GetStyle().FramePadding.x * 2;
++        f.box = ImRect(at.x + 150 - box, at.y, at.x + 150, at.y + h);
++        f.slider = ImRect(at.x, at.y, at.x + 150 - box - 6, at.y + h);
++        ImGui::End();
++    };
++    f.frame(2);
++    typing(f, value, f.box.GetCenter(), ImVec2(300, 250));
++    dragging(f, value, f.slider);
++}
++
++void menu_case() {
++    static const RecompRuntimeUiItem items[] = {
++        { RECOMP_RUNTIME_UI_KEY_VOLUME, "Audio", "Volume", "Set the in-game mixer volume.",
++          RECOMP_RUNTIME_UI_INT, 0, 100, 5, nullptr, 0, nullptr },
++        { "other", "Audio", "Other", nullptr, RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr },
++    };
++    int value = 80;
++    RecompRuntimeUiConfig config{};
++    config.items = items; config.item_count = 2;
++    config.callbacks.context = &value;
++    config.callbacks.get_value = get_value;
++    config.callbacks.set_value = set_value;
++    config.callbacks.save = save;
++    RecompRuntimeUi *ui = recomp_runtime_ui_create(&config);
++    recomp_runtime_ui_open(ui);
++    recomp_runtime_ui_enter_section(ui, 0);
++    Fixture f;
++    const LauncherTheme theme = launcher_theme_default();
++    f.draw = [&] {
++        ImGui::SetNextWindowPos(ImVec2(20, 20));
++        ImGui::SetNextWindowSize(ImVec2(600, 400));
++        ImGui::Begin("menu");
++        const ImVec2 at = ImGui::GetCursorScreenPos();
++        const float w = ImGui::GetContentRegionAvail().x;
++        draw_items(ui, theme, false);
++        /* The first row: its control is 220 wide at the right, in the middle. */
++        const float right = at.x + w - theme.spacing_sm;
++        const float box = ImGui::CalcTextSize("0000").x + ImGui::GetStyle().FramePadding.x * 2;
++        const float y = at.y + (theme.row_height + theme.spacing_sm) * 0.5f;
++        f.box = ImRect(right - box, y - 4, right, y + 4);
++        f.slider = ImRect(right - 220, y - 4, right - box - 6, y + 4);
++        ImGui::End();
++    };
++    f.frame(2);
++
++    /* Keys and pads still step it by five, and save each time. */
++    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_LEFT, 1, 0);
++    assert(value == 75 && saves == 1);
++
++    typing(f, value, f.box.GetCenter(), ImVec2(300, 380));
++    /* A drag is saved once, when it ends. */
++    saves = 0;
++    dragging(f, value, f.slider);
++    assert(saves == 1);
++
++    /* The menu must not act on keys that belong to the box. */
++    f.click(f.box.GetCenter());
++    assert(ui->editing_number);
++    value = 50;
++    const RecompRuntimeUiInput keys[] = { RECOMP_RUNTIME_UI_INPUT_ACCEPT, RECOMP_RUNTIME_UI_INPUT_BACK,
++        RECOMP_RUNTIME_UI_INPUT_LEFT, RECOMP_RUNTIME_UI_INPUT_DOWN };
++    for (RecompRuntimeUiInput k : keys) recomp_runtime_ui_handle_input(ui, k, 1, 0);
++    assert(value == 50 && ui->in_section && ui->row_index == 0 && recomp_runtime_ui_is_open(ui));
++
++    /* Closing the menu in the middle of typing keeps and saves the number. */
++    f.clear(); f.type("33");
++    saves = 0;
++    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_TOGGLE, 1, 0);
++    assert(!recomp_runtime_ui_is_open(ui) && value == 33 && saves == 1 && !ui->editing_number);
++    recomp_runtime_ui_destroy(ui);
++}
++} // namespace
++
++int main() {
++    IMGUI_CHECKVERSION();
++    launcher_case();
++    menu_case();
++    std::puts("volume: ok");
++    return 0;
++}

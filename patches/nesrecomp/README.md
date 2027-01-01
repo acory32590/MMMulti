@@ -48,6 +48,10 @@ for the charge or slide mod in one game also serves the others. The choice is
 kept in `mods/shared-roms.txt` (the ROM's SHA-1 and its path), and is checked
 again before use. A game's own verified choice always comes first.
 
+**Replay capture off by default** (2027-01-01): a program can set
+`NESRECOMP_CYC_REPLAY_DEFAULT` to false, as MMMulti's `CMakeLists.txt` does.
+Players turn the mod on to record a bug. The engine's own default stays on.
+
 **Online play** (plan 8):
 
 - The lobby follows the selected ROM (`nes_host_lobby_rom_changed`).
