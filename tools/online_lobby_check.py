@@ -3,7 +3,7 @@
 usage: python tools/online_lobby_check.py --exe build/mmmulti/MMMulti.exe --out DIR [--games mm1 mm2 ...] [--jobs N]
 
 For each game, a host and a guest each get their own copy of the program, last
-used with two other games. Both pick the same ROM in the launcher and change
+used with two other games. Both pick the same game in the launcher and change
 their mods without playing offline first. Then they play a match, go back to
 the room, and play a second match. Checks:
 - both join and play both matches, under the selected game's name;
@@ -112,11 +112,10 @@ def check(exe, out, game, port):
     manifest = next((host / 'mods' / game / 'packages' / features[coop][0]).glob('*/manifest.toml'))
     wait_both, wait_on = other_value(manifest.read_text(encoding='utf-8'), 'wait-')
     charge = next((k for k, p in enumerate(features) if p[2]), None)
-    choose = ['wait:20', f'rom:{rom}', 'wait:20', f'mod-select:{coop}']
+    choose = ['wait:20', f'library-game:{i}', 'wait:20', f'mod-select:{coop}']
     charge_rom = []
     if charge is not None:
-        charge_rom = [f'mod-select:{charge}', f'mod-rom:{features[charge][2]}:{ROMS / GAMES["mm4"][1]}',
-                      'mod-enable:1']
+        charge_rom = [f'mod-select:{charge}', 'mod-enable:1']    # its ROM comes from the folder
     match = ['netplay:wait-players=2', 'netplay:wait-rtt=0']
     host_script = [*choose, f'mod-option:{wait_both}:{wait_on}', 'mod-option:online-input:device1', *charge_rom, 'wait:5',
                    f'netplay:host={room}', *match, 'netplay:play', 'netplay:wait-start', 'wait:150',

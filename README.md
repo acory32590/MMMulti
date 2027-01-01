@@ -17,15 +17,16 @@ You need your own ROM of each game you want to play. **No ROMs are included.**
 
 ## What works now
 
-- **Six games, one program:** *Mega Man* 1 to 6. The ROM you pick decides the
-  game.
+- **Six games, one program:** *Mega Man* 1 to 6. Pick one from the list; your
+  ROMs stay in one folder.
 - **Two-player co-op:** Mega Man and Proto Man on one shared screen, each with
   their own health and weapons.
 - **Online play:** co-op over your local network or the internet, set up in
   the launcher.
 - **Proto Man:** play as him alone too, and press Select to swap with Mega Man.
 - **Newer moves in older games:** the charge shot in *Mega Man* 1 to 3 and the
-  slide in 1 and 2. These need your own *Mega Man 4* ROM.
+  slide in 1 and 2. These need your own *Mega Man 4* ROM in
+  the same folder.
 - **Conveniences:** save states, rewind, fast-forward, controller support and
   quick weapon switching. Every game but *Mega Man 3* can also reduce sprite
   flicker and slowdown.
@@ -58,7 +59,8 @@ You need 64-bit Windows.
    code" files are not the program.
 2. Extract the whole zip to a normal folder and run `MMMulti.exe`. Windows may
    show "Windows protected your PC", because the program isn't signed.
-3. Pick your ROM in the launcher. Extras are on the **Mods** page.
+3. Put your ROMs in one folder, press **Choose ROM Folder** and pick a game
+   from the list. Extras are on the **Mods** page.
 
 Only these versions of the games work. The CRC32 is of the ROM without its
 16-byte header; `DESIGN.md` has the SHA-1 and SHA-256.

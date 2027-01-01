@@ -52,6 +52,12 @@ again before use. A game's own verified choice always comes first.
 `NESRECOMP_CYC_REPLAY_DEFAULT` to false, as MMMulti's `CMakeLists.txt` does.
 Players turn the mod on to record a bug. The engine's own default stays on.
 
+**ROM folder** (plan 8, 2027-01-01): `cyc_title_library.c` looks through one
+folder for the titles' ROMs, by CRC32, and remembers the folder and the last
+game in `roms.cfg` beside `config.ini`. Mods take their Mega Man 4 ROM from it
+before one chosen earlier. Picking another game first saves the mod choices made
+for the one before. Check: `tools/rom_folder_check.py`.
+
 **Online play** (plan 8):
 
 - The lobby follows the selected ROM (`nes_host_lobby_rom_changed`).

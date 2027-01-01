@@ -26,7 +26,7 @@ index 0f684a0..0eda470 100644
          tests/launcher_option_extensions_test.cpp
          src/common/launcher_launch_options.c src/common/launcher_mod_text_path.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index cde406a..c564f4f 100644
+index cde406a..6be33cc 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
 @@ -1,4 +1,5 @@
@@ -35,7 +35,110 @@ index cde406a..c564f4f 100644
  #include "launcher_mod_text.h"
  // launcher_imgui.cpp — Dear ImGui (MIT) backend for the next-gen launcher.
  //
-@@ -6465,8 +6466,7 @@ static void content_pick(LauncherModel* m, const RecompLauncherCCustomContentTyp
+@@ -3241,6 +3242,76 @@ static void draw_rom_sources(LauncherModel* m, const LauncherTheme& th, float wi
+ 
+ }
+ 
++/* The game library (GameInfo.game_library): a list of the program's games over
++ * the picture, and the ROM folder they come from under it. */
++static void draw_library_games(LauncherModel* m, const LauncherTheme& th, float width) {
++    const auto* lib = m->library;
++    const int current = launcher_model_library_current(m);
++    RecompLauncherCLibraryGame g{};
++    const char* preview = ui_text("Choose a game");
++    if (current >= 0 && lib->get(lib->ctx, current, &g)) preview = g.name;
++    ImGui::SetNextItemWidth(width);
++    if (ImGui::BeginCombo("##library_game", preview)) {
++        for (int i = 0; i < lib->count(lib->ctx); ++i) {
++            if (!lib->get(lib->ctx, i, &g)) continue;
++            const bool ready = g.state == RECOMP_LAUNCHER_LIBRARY_READY;
++            const bool wrong = g.state == RECOMP_LAUNCHER_LIBRARY_WRONG;
++            const std::string label = std::string(g.name) +
++                (ready ? "" : wrong ? " (wrong version)" : " (not in this folder)");
++            if (ImGui::Selectable(label.c_str(), i == current,
++                                  ready ? 0 : ImGuiSelectableFlags_Disabled) && i != current)
++                launcher_model_library_pick(m, i);
++            if (wrong && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
++                ImGui::SetTooltip("%s is not the version MMMulti supports.", g.file);
++        }
++        ImGui::EndCombo();
++    }
++    (void)th;
++    ImGui::Dummy(ImVec2(0, px(10)));
++}
++
++static void pick_library_folder(LauncherModel* m) {
++    PickRequest request;
++    request.mode = PickMode::Folder;
++    request.title = "Select the folder with your ROMs";
++    request.start_path = m->library->folder(m->library->ctx);
++    request.on_pick = [m](const char* folder) {
++        if (folder && folder[0]) launcher_model_library_scan(m, folder);
++    };
++    ui_pick(m, std::move(request));
++}
++
++static void draw_library_folder(LauncherModel* m, const LauncherTheme& th, float width) {
++    const auto* lib = m->library;
++    const char* folder = lib->folder(lib->ctx);
++    int ready = 0;
++    RecompLauncherCLibraryGame g{};
++    const int count = lib->count(lib->ctx);
++    for (int i = 0; i < count; ++i)
++        ready += lib->get(lib->ctx, i, &g) && g.state == RECOMP_LAUNCHER_LIBRARY_READY;
++    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
++    if (!folder[0])
++        ImGui::TextColored(col(th.warn), "%s", "Choose the folder that holds your ROMs.");
++    else if (!lib->folder_found(lib->ctx))
++        ImGui::TextColored(col(th.warn), "%s", "Your ROM folder can't be found. Was it moved?");
++    else
++        ImGui::TextColored(col(ready ? th.text_muted : th.warn),
++                           "%d of %d games in your ROM folder", ready, count);
++    ImGui::PopTextWrapPos();
++    if (folder[0] && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", folder);
++    ImGui::Dummy(ImVec2(0, px(6)));
++    ImGui::BeginDisabled(m->in_session);
++    const float gap = px(8), rescan_w = px(84);
++    if (ImGui::Button("Choose ROM Folder", ImVec2(width - rescan_w - gap, px(34))))
++        pick_library_folder(m);
++    ImGui::SameLine(0, gap);
++    if (ImGui::Button("Rescan", ImVec2(rescan_w, px(34))))
++        launcher_model_library_scan(m, nullptr);
++    if (ImGui::IsItemHovered())
++        ImGui::SetTooltip("Look through the folder again");
++    ImGui::EndDisabled();
++}
++
+ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = false) {
+     if (!begin_panel("game", 0, fill_h)) { end_panel(); return; }
+     // No "GAME" eyebrow: the box art itself tells the user this is the game.
+@@ -3250,6 +3321,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+         end_panel();
+         return;
+     }
++    if (m->library) draw_library_games(m, th, availw);
+     if (m->rom_sources) {
+         draw_rom_sources(m, th, availw);
+         RecompLauncherCRomSource selected{};
+@@ -3274,6 +3346,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+         // Reserve space for everything under the art: verified line + 2 meta rows
+         // + Change ROM, plus the SAVES block when this game has battery SRAM.
+         float reserve = px(198.0f);
++        if (m->library) reserve += px(66.0f) + ImGui::GetTextLineHeight();   // the game list and folder line
+         if(disc_verdict)reserve+=px(54.0f);
+         if (disc_verdict) reserve += px(120.0f);          // taller: icon+headline + tracks row
+         // Disc Selection label + combo + spacing, for a multi-image title
+@@ -3420,7 +3493,8 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+     // machine. Naming the disc number is what keeps those two apart. A
+     // single-image title has nothing to number, so it reads "Browse For Disc"
+     // ("Browse For ROM" on cartridge consoles, from the profile's rom_noun).
+-    if(!m->disc_selection_locked) {
++    if (m->library) draw_library_folder(m, th, availw);
++    else if(!m->disc_selection_locked) {
+     const int disc_no = launcher_model_disc_count(m) > 1
+                             ? launcher_model_disc_number(
+                                   m, launcher_model_disc_selected(m))
+@@ -6465,8 +6539,7 @@ static void content_pick(LauncherModel* m, const RecompLauncherCCustomContentTyp
  void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
      eyebrow("AUDIO");
      // Labels at the card's left edge, controls at its right (row_label_right),
@@ -45,7 +148,7 @@ index cde406a..c564f4f 100644
      // column is flush on both sides.
      const float cb = ImGui::GetFrameHeight();   // a checkbox is square
      // Sample rate: hidden for consoles whose runtime has no audio-frequency
-@@ -6487,10 +6487,16 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -6487,10 +6560,16 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
              launcher_model_cycle_freq(m);
          if (ImGui::IsItemHovered()) ImGui::SetTooltip("Choose the host audio output sample rate. Game and music speed stay unchanged.");
      }
@@ -66,7 +169,15 @@ index cde406a..c564f4f 100644
  
      // Output-device pick (host-enumerated names; N64/RT64 hosts) — "(system
      // default)" first, committing "" so an unplugged device degrades sanely.
-@@ -9397,6 +9403,47 @@ static void prompt_missing_mod_resources(LauncherModel* m,
+@@ -9369,6 +9448,7 @@ static void prompt_missing_mod_resources(LauncherModel* m,
+     if (!mods || !mods->feature_resource_count || !mods->feature_resource_get ||
+         (!mods->feature_resource_set_path && !mods->feature_resource_import))
+         return;
++    if (m->library) return;   /* files come from the ROM folder; the mod says what is missing */
+     const int count = mods->feature_resource_count(
+         mods->ctx, package_id.c_str(), feature_id.c_str());
+     for (int index = first_index; index < count; ++index) {
+@@ -9397,6 +9477,49 @@ static void prompt_missing_mod_resources(LauncherModel* m,
      }
  }
  
@@ -98,6 +209,8 @@ index cde406a..c564f4f 100644
 +                                        index, &resource) ||
 +            !resource.required || resource.verified ||
 +            recomp_mod_resource_is_managed(&resource)) continue;
++        if (launcher_model_library_missing(m, resource.label, m->mod_status, sizeof(m->mod_status)))
++            return;
 +        const std::string label = resource.label;
 +        pick_mod_feature_resource(
 +            m, feature.package_id, feature.id, resource,
@@ -114,7 +227,76 @@ index cde406a..c564f4f 100644
  /* One owner file (a source ROM, say) the lobby's mod plan needs from THIS
   * peer before the match can start. */
  struct LobbyMissingFile {
-@@ -12448,13 +12495,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12003,6 +12126,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+ /* The dashboard's Browse For ROM, from the lobby: same filter, same picker,
+  * same verification (launcher_model_set_rom). */
+ static void lobby_pick_game_rom(LauncherModel* m) {
++    if (m->library) { pick_library_folder(m); return; }
+     const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
+     char title[64];
+     std::snprintf(title, sizeof(title), "Select %s", noun);
+@@ -12056,7 +12180,7 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+     ImGui::PopTextWrapPos();
+     ImGui::Spacing();
+     char label[64];
+-    std::snprintf(label, sizeof(label), "Select %s…", noun);
++    std::snprintf(label, sizeof(label), m->library ? "Choose ROM Folder" : "Select %s…", noun);
+     if (ImGui::Button(label, ImVec2(px(180), 0)))
+         lobby_pick_game_rom(m);
+     ImGui::SameLine();
+@@ -12102,10 +12226,12 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+     const float wrap = px(520);
+     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
+     ImGui::TextUnformatted(
+-        is_host ? "Mods enabled for this lobby use files from your own copy "
+-                  "of other games. Select them before you start the match."
+-                : "The host enabled mods that use files from your own copy of "
+-                  "other games. Select them so the match can start.");
++        m->library ? "This lobby's mods use your own copy of other games. Add "
++                     "them to your ROM folder, then press Rescan."
++        : is_host ? "Mods enabled for this lobby use files from your own copy "
++                    "of other games. Select them before you start the match."
++                  : "The host enabled mods that use files from your own copy of "
++                    "other games. Select them so the match can start.");
+     ImGui::PopTextWrapPos();
+     ImGui::Spacing();
+     for (const LobbyMissingFile& file : missing) {
+@@ -12122,11 +12248,17 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+             ImGui::PopTextWrapPos();
+         }
+         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
++        char missing_text[256];
++        const bool from_library = launcher_model_library_missing(
++            m, file.resource.label, missing_text, sizeof(missing_text));
+         ImGui::TextColored(col(th.warn), "%s",
+-                           file.resource.status[0] ? file.resource.status
+-                                                   : "Not selected");
++                           from_library ? missing_text
++                           : file.resource.status[0] ? file.resource.status
++                                                     : "Not selected");
+         ImGui::PopTextWrapPos();
+-        if (ImGui::Button(file.resource.path[0] ? "Change file"
++        if (from_library) {
++            /* Add the ROM to the folder, then Rescan below. */
++        } else if (ImGui::Button(file.resource.path[0] ? "Change file"
+                                                 : "Select file"))
+             pick_mod_feature_resource(m, file.package_id.c_str(),
+                                       file.feature_id.c_str(), file.resource);
+@@ -12134,6 +12266,13 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+     }
+     ImGui::Separator();
+     ImGui::Spacing();
++    if (m->library) {
++        if (ImGui::Button("Rescan ROM folder", ImVec2(px(180), 0))) {
++            launcher_model_library_scan(m, nullptr);
++            if (is_host && np->push_match_caps) np->push_match_caps(np->ctx);
++        }
++        ImGui::SameLine();
++    }
+     if (ImGui::Button("Later", ImVec2(px(120), 0))) {
+         s_lobby_files_open = false;
+         ImGui::CloseCurrentPopup();
+@@ -12448,13 +12587,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
  
                  bool enabled = f.enabled != 0;
                  if (ImGui::Checkbox("##en", &enabled)) {
@@ -136,7 +318,7 @@ index cde406a..c564f4f 100644
                      } else {
                          mod_note_error(m);
                      }
-@@ -12475,6 +12524,39 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12475,6 +12616,41 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                         f.package_version);
                  }
  
@@ -155,13 +337,15 @@ index cde406a..c564f4f 100644
 +                    ImGui::TextColored(col(resource.verified || !resource.required
 +                                               ? th.text_muted : th.warn),
 +                                       "%s: %s", resource.label,
-+                                       resource.verified ? "selected"
++                                       resource.verified ? (m->library ? "found" : "selected")
++                                       : m->library ? "not in your ROM folder"
 +                                       : resource.path[0] ? resource.status
 +                                                          : "not selected");
 +                    if (resource.path[0] && ImGui::IsItemHovered())
 +                        ImGui::SetTooltip("%s", resource.path);
-+                    ImGui::SameLine();
-+                    if (ImGui::SmallButton(resource.path[0] ? "Change file"
++                    if (!m->library) ImGui::SameLine();
++                    if (!m->library &&
++                        ImGui::SmallButton(resource.path[0] ? "Change file"
 +                                                            : "Select file"))
 +                        pick_mod_feature_resource(m, f.package_id, f.id, resource,
 +                            [m, np](const char*, bool stored) {
@@ -176,7 +360,41 @@ index cde406a..c564f4f 100644
                  /* Options of an ENABLED feature are part of the plan, so they
                   * belong here — a divergent option value is exactly the kind
                   * of mismatch that only shows up as a mid-race desync. */
-@@ -14733,10 +14815,10 @@ struct ModFeatureListItem {
+@@ -12587,10 +12763,12 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+                                    s.missing_files_names);
+             if (s.local_missing_files > 0) {
+                 ImGui::TextColored(col(th.warn),
+-                                   "You need to select: %s. These mods use "
+-                                   "files from your own copy of those games.",
++                                   m->library
++                                       ? "You are missing: %s. Add it to your ROM folder."
++                                       : "You need to select: %s. These mods use "
++                                         "files from your own copy of those games.",
+                                    s.local_missing_labels);
+-                if (ImGui::Button("Select files…"))
++                if (ImGui::Button(m->library ? "Details" : "Select files…"))
+                     s_lobby_files_open = true;
+             }
+         }
+@@ -13235,7 +13413,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+             s.seated_players < 2
+                 ? "Waiting for another player to join"
+             : s.local_rom_missing
+-                ? "Select your copy of the game first"
++                ? "Your ROM folder doesn't have this game"
+             : s.local_missing_files > 0
+                 ? "Select the files this lobby's mods need first"
+             : s.peers_not_ready > 0
+@@ -13258,7 +13436,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+          * host's PLAY would be, not after the match has started. */
+         const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
+         char label[64];
+-        std::snprintf(label, sizeof(label), "Select %s…", noun);
++        std::snprintf(label, sizeof(label), m->library ? "ROM Folder" : "Select %s…", noun);
+         ImGui::SetCursorScreenPos(ImVec2(origin.x + fullw - play_w, cta_y));
+         if (neon_cta("##lobby_select_rom", label, ImVec2(play_w, play_h), true))
+             lobby_pick_game_rom(m);
+@@ -14733,10 +14911,10 @@ struct ModFeatureListItem {
  // One feature switch for the Mods page and the dashboard's Quick Mods card.
  static void change_mod_feature(LauncherModel* m, const RecompLauncherCModFeature& feature,
                                 bool enabled) {
@@ -190,7 +408,50 @@ index cde406a..c564f4f 100644
      if (m->has_bios && m->bios_verify_for_rom_cb)
          launcher_model_refresh_bios_status(m);
  }
-@@ -18331,6 +18413,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -15370,6 +15548,22 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+                             ImGui::Text("%s %s", resource.label,
+                                         ui_text("(optional)"));
+                         }
++                        if (m->library) {   /* found by itself, in the ROM folder */
++                            char missing[256];
++                            if (resource.verified) {
++                                ImGui::TextColored(col(th.good), "Found: %s",
++                                                   rui_basename(resource.path));
++                                if (ImGui::IsItemHovered())
++                                    ImGui::SetTooltip("%s", resource.path);
++                            } else if (launcher_model_library_missing(m, resource.label,
++                                                                      missing, sizeof(missing))) {
++                                ImGui::PushTextWrapPos(0.0f);
++                                ImGui::TextColored(col(th.warn), "%s", missing);
++                                ImGui::PopTextWrapPos();
++                            }
++                            ImGui::PopID();
++                            continue;
++                        }
+                         if (resource.description[0])
+                             ImGui::TextWrapped("%s", resource.description);
+                         if (!mod_resource_is_directory(resource)) {
+@@ -16367,7 +16561,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+         } else if (m->has_bios && !m->setup_bios_ok) {
+             ImGui::SetTooltip("Select a valid BIOS first.");
+         } else if (!m->rom_present || strcmp(m->rom_size, "--") == 0) {
+-            ImGui::SetTooltip("Select a valid %s first", noun);
++            if (m->library) ImGui::SetTooltip("Choose your ROM folder and a game first");
++            else ImGui::SetTooltip("Select a valid %s first", noun);
+         } else if (m->profile && m->profile->verify.mode == 1 &&
+                    (m->verify.verdict == 0 || m->verify.verdict == 3)) {
+             ImGui::SetTooltip("Select a verified %s first", noun);
+@@ -16394,7 +16589,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+             ImGui::PopTextWrapPos();
+             ImGui::EndTooltip();
+         } else {
+-            ImGui::SetTooltip("Select a valid %s first", noun);
++            if (m->library) ImGui::SetTooltip("Choose your ROM folder and a game first");
++            else ImGui::SetTooltip("Select a valid %s first", noun);
+         }
+     }
+     if (!play_enabled && !launching && ImGui::IsItemClicked() &&
+@@ -18331,6 +18527,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
      g_boxart = launcher_texture_load(
          asset(m->boxart_path && m->boxart_path[0] ? m->boxart_path
                                                    : "assets/img/boxart.tga").c_str());
@@ -199,7 +460,7 @@ index cde406a..c564f4f 100644
      g_source_boxart_path.clear();
      if (m->fixed_controller && m->fixed_controller->image_path && m->fixed_controller->image_path[0])
          g_fixed_controller = launcher_texture_load(asset(m->fixed_controller->image_path).c_str());
-@@ -18567,6 +18651,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18567,6 +18765,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
              card_manager_ui::request_close(true);
          }
  
@@ -378,10 +639,10 @@ index d1b9c05..cf76a35 100644
              const float button_h = touch_friendly
                  ? std::max(ImGui::GetFrameHeight(), row_h * 0.72f)
 diff --git a/src/common/launcher_debug.c b/src/common/launcher_debug.c
-index 941b104..f805018 100644
+index 941b104..840e3d5 100644
 --- a/src/common/launcher_debug.c
 +++ b/src/common/launcher_debug.c
-@@ -318,6 +318,27 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
+@@ -318,6 +318,40 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
                                                feature.id, option, value + 1))
                  fprintf(stderr, "Launcher script: mod option rejected: %s\n", option);
          }
@@ -404,6 +665,19 @@ index 941b104..f805018 100644
 +            !m->mods->feature_get(m->mods->ctx, m->mod_selected, &feature) ||
 +            !m->mods->feature_enable(m->mods->ctx, feature.package_id, feature.id, atoi(c + 11)))
 +            fprintf(stderr, "Launcher script: mod not switched\n");
++    } else if (strncmp(c, "library-folder:", 15) == 0) {
++        launcher_model_library_scan(m, c[15] ? c + 15 : NULL);
++    } else if (strcmp(c, "library-print") == 0 && m->library) {
++        const RecompLauncherCGameLibrary* lib = m->library;
++        RecompLauncherCLibraryGame g;
++        fprintf(stderr, "[dbg] library found=%d current=%d games=", lib->folder_found(lib->ctx),
++                launcher_model_library_current(m));
++        for (int i = 0; i < lib->count(lib->ctx); ++i)
++            if (lib->get(lib->ctx, i, &g)) fprintf(stderr, "%d", g.state);
++        fprintf(stderr, " rom=%s\n", m->rom_full);
++    } else if (strncmp(c, "library-game:", 13) == 0) {
++        if (!launcher_model_library_pick(m, atoi(c + 13)))
++            fprintf(stderr, "Launcher script: no such game in the folder: %s\n", c + 13);
 +    } else if (strncmp(c, "rom:", 4) == 0) {
 +        launcher_model_set_rom(m, c + 4);
      } else if (strncmp(c, "resource-import:", 16) == 0) {
@@ -427,18 +701,28 @@ index a5485a5..4e1baba 100644
  //   play                                  press PLAY through its normal launch gate
  //   import-save:PATH                      preview selected game's native save (legacy: import SRAM)
 diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
-index 65599cd..985c01b 100644
+index 65599cd..e248369 100644
 --- a/src/common/launcher_model.c
 +++ b/src/common/launcher_model.c
-@@ -785,6 +785,7 @@ void launcher_model_init(LauncherModel* m,
+@@ -785,6 +785,8 @@ void launcher_model_init(LauncherModel* m,
          m->custom_content       = game->custom_content;
          m->content_status.progress = -1;
          launcher_model_custom_content_poll(m);
 +        m->rom_card_cb          = game->rom_card_cb;
++        m->library              = game->game_library;
          m->rom_patch_supported  = game->rom_patch_supported != 0;
          m->rom_patch_note       = game->rom_patch_note;
          m->rom_patch_cache_dir  = game->rom_patch_cache_dir;
-@@ -1586,6 +1587,10 @@ static bool lm_has_supported_revision(const LauncherModel* m) {
+@@ -1178,7 +1180,7 @@ void launcher_model_init(LauncherModel* m,
+                 break;
+             }
+         }
+-        if (!source_seed && (!game || !game->disc_selection_locked) && lm_load_cached_rom_path(game, initial_rom, cached_rom,
++        if (!source_seed && !m->library && (!game || !game->disc_selection_locked) && lm_load_cached_rom_path(game, initial_rom, cached_rom,
+                                     sizeof(cached_rom)))
+             seeded_rom = cached_rom;
+         launcher_model_set_rom(m, seeded_rom);
+@@ -1586,6 +1588,10 @@ static bool lm_has_supported_revision(const LauncherModel* m) {
   * digest, else the legacy fingerprint the game was built from. */
  static void lm_rom_requirement(const LauncherModel* m, char* out, size_t cap) {
      out[0] = '\0';
@@ -449,7 +733,7 @@ index 65599cd..985c01b 100644
      int listed = 0;
      for (int i = 0; i < m->num_rom_revisions; ++i) {
          const RecompLauncherCRomRevision* r = &m->rom_revisions[i];
-@@ -1694,6 +1699,7 @@ static void lm_identify_rom(LauncherModel* m, const uint8_t* buf, size_t n) {
+@@ -1694,6 +1700,7 @@ static void lm_identify_rom(LauncherModel* m, const uint8_t* buf, size_t n) {
      char need[640];
      lm_rom_requirement(m, need, sizeof(need));
      const char* game = m->game_name && m->game_name[0] ? m->game_name : "This game";
@@ -457,7 +741,7 @@ index 65599cd..985c01b 100644
      if (hit) {
          m->rom_verdict = LNG_ROM_WRONG;
          snprintf(m->rom_detail, sizeof(m->rom_detail), "This is %s. %s needs %s.",
-@@ -1892,6 +1898,9 @@ static void lm_adopt_rom(LauncherModel* m, const char* path) {
+@@ -1892,6 +1899,9 @@ static void lm_adopt_rom(LauncherModel* m, const char* path) {
              m->verified_rom_changed_cb(NULL);
          }
      }
@@ -467,19 +751,91 @@ index 65599cd..985c01b 100644
      update_msu1_patch_available(m);
      /* A host whose BIOS lookup sees the image answers again for this one. */
      if (m->has_bios && m->bios_verify_for_rom_cb) launcher_model_refresh_bios_status(m);
+@@ -2271,6 +2281,52 @@ float launcher_model_scroll_into_view(float item_top, float item_bottom,
+     return 0.0f;
+ }
+ 
++int launcher_model_library_current(const LauncherModel* m) {
++    RecompLauncherCLibraryGame g;
++    if (!m || !m->library || !launcher_model_rom_verified(m) || !m->game_name) return -1;
++    for (int i = 0; i < m->library->count(m->library->ctx); ++i)
++        if (m->library->get(m->library->ctx, i, &g) && g.name && !strcmp(g.name, m->game_name)) return i;
++    return -1;
++}
++
++bool launcher_model_library_pick(LauncherModel* m, int index) {
++    RecompLauncherCLibraryGame g;
++    if (!m || !m->library || m->in_session || !m->library->get(m->library->ctx, index, &g) ||
++        g.state != RECOMP_LAUNCHER_LIBRARY_READY) return false;
++    launcher_model_set_rom(m, g.path);
++    return launcher_model_rom_verified(m);
++}
++
++void launcher_model_library_scan(LauncherModel* m, const char* folder) {
++    if (!m || !m->library || m->in_session) return;
++    const int current = launcher_model_library_current(m);
++    m->library->scan(m->library->ctx, folder);
++    if (launcher_model_library_pick(m, current)) return;
++    for (int i = 0; i < m->library->count(m->library->ctx); ++i)
++        if (launcher_model_library_pick(m, i)) return;
++    launcher_model_set_rom(m, "");
++}
++
++bool launcher_model_library_missing(const LauncherModel* m, const char* label,
++                                    char* out, size_t cap) {
++    RecompLauncherCLibraryGame g;
++    const char* name = NULL;
++    size_t longest = 0;
++    int wrong = 0;
++    if (!m || !m->library) return false;
++    for (int i = 0; label && i < m->library->count(m->library->ctx); ++i) {
++        if (!m->library->get(m->library->ctx, i, &g) || !g.name) continue;
++        const size_t n = strlen(g.name);
++        if (n <= longest || strncmp(label, g.name, n)) continue;
++        longest = n;
++        name = g.name;
++        wrong = g.state == RECOMP_LAUNCHER_LIBRARY_WRONG;
++    }
++    if (wrong) snprintf(out, cap, "The %s in your ROM folder is the wrong version.", name);
++    else snprintf(out, cap, "Your ROM folder has no %s.", name ? name : label && label[0] ? label : "such file");
++    return true;
++}
++
+ const char* launcher_model_rom_path(const LauncherModel* m) {
+     return m->rom_full;
+ }
 diff --git a/src/common/launcher_model.h b/src/common/launcher_model.h
-index dbda9c4..8df58d2 100644
+index dbda9c4..c235d1e 100644
 --- a/src/common/launcher_model.h
 +++ b/src/common/launcher_model.h
-@@ -520,6 +520,8 @@ typedef struct {
+@@ -520,6 +520,9 @@ typedef struct {
      const RecompLauncherCNetplayCallbacks* netplay;
      const RecompLauncherCModProvider* mods;
      int (*verified_rom_changed_cb)(const char* path);
++    const RecompLauncherCGameLibrary* library;
 +    void (*rom_card_cb)(const char* verified_path, int selected,
 +                        const char** name, const char** boxart_path);
      const RecompLauncherCCustomContentProvider* custom_content;
      char      content_pending_type[RECOMP_LAUNCHER_CONTENT_ID_MAX];
      char      content_pending_source[RECOMP_LAUNCHER_CONTENT_PATH_MAX];
+@@ -1032,6 +1035,17 @@ int  launcher_model_autofill_sibling_discs(LauncherModel* m);
+ 
+ // Full path of the currently selected ROM ("" when none).
+ const char* launcher_model_rom_path(const LauncherModel* m);
++// The game library (GameInfo.game_library): the index of the selected game or
++// -1, picking one, and looking through the folder (a new one, or NULL for the
++// same one again). Scanning keeps the selected game if it is still there, and
++// otherwise selects the first game found.
++int  launcher_model_library_current(const LauncherModel* m);
++bool launcher_model_library_pick(LauncherModel* m, int index);
++void launcher_model_library_scan(LauncherModel* m, const char* folder);
++// Why a mod's file is missing, when it comes from the folder: "Your ROM folder
++// has no Mega Man 4." False when there is no library.
++bool launcher_model_library_missing(const LauncherModel* m, const char* label,
++                                    char* out, size_t cap);
+ 
+ // Effective path returned to the host after a patch was prepared; otherwise
+ // the selected stock-ROM path.
 diff --git a/src/common/recomp_runtime_settings.c b/src/common/recomp_runtime_settings.c
 index 5358de4..d659585 100644
 --- a/src/common/recomp_runtime_settings.c
@@ -720,10 +1076,10 @@ index 5ae20d3..b19c293 100644
  static void mod_set_sync_step(void)
  {
 diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
-index 7315463..229a00c 100644
+index 7315463..7615c5b 100644
 --- a/src/recomp_launcher.h
 +++ b/src/recomp_launcher.h
-@@ -3190,6 +3190,12 @@ typedef struct RecompLauncherCGameInfo {
+@@ -3190,7 +3190,35 @@ typedef struct RecompLauncherCGameInfo {
      /* PSX: the host implements pad_mode 4 (RECOMP_LAUNCHER_PAD_MODE_ANALOG_HOLD,
       * a DualShock held in analog mode). 0 hides that Type. Appended. */
      int has_analog_hold_mode;
@@ -733,9 +1089,32 @@ index 7315463..229a00c 100644
 +     * borrowed for the life of the launcher. NULL keeps the fixed ones. */
 +    void (*rom_card_cb)(const char* verified_path, int selected,
 +                        const char** name, const char** boxart_path);
++    /* MMMulti: the games are picked from a folder of ROMs, not as files. */
++    const struct RecompLauncherCGameLibrary* game_library;
  } RecompLauncherCGameInfo;
++
++enum {
++    RECOMP_LAUNCHER_LIBRARY_MISSING = 0,
++    RECOMP_LAUNCHER_LIBRARY_WRONG = 1,   /* a file is named after it, but isn't the supported version */
++    RECOMP_LAUNCHER_LIBRARY_READY = 2,
++};
++typedef struct RecompLauncherCLibraryGame {
++    const char* name;
++    const char* path;    /* READY */
++    const char* file;    /* READY or WRONG: the file's name */
++    int state;
++} RecompLauncherCLibraryGame;
++typedef struct RecompLauncherCGameLibrary {
++    void* ctx;
++    const char* (*folder)(void* ctx);              /* "" when none was chosen */
++    int (*folder_found)(void* ctx);
++    void (*scan)(void* ctx, const char* folder);   /* NULL: the same folder again */
++    int (*count)(void* ctx);
++    int (*get)(void* ctx, int index, RecompLauncherCLibraryGame* out);
++} RecompLauncherCGameLibrary;
  #define RECOMP_LAUNCHER_HAS_SELECTION_PREPARATION 1
  #define RECOMP_LAUNCHER_HAS_SYSTEM_MEDIA_KEY_OPTIONS 1
+ #define RECOMP_LAUNCHER_HAS_VIRTUAL_BUTTONS 1
 diff --git a/src/recomp_netplay_host.h b/src/recomp_netplay_host.h
 index c2edc3e..9d392f2 100644
 --- a/src/recomp_netplay_host.h
