@@ -100,6 +100,11 @@ different games.
   game runs late, and online the player who is ahead can't catch up. Online
   matches now run without VSync; `tools/online_pace_check.py` checks it.
   Confirmed between the two computers the same day (v0.2).
+- **v0.3 hand test, 2026-12-31** (all six games, two copies on one PC): eight
+  findings, all fixed in one PR. Two are the launcher's: one Mega Man 4 ROM
+  choice now serves every game's mods, and a room's Mods window can ask for it.
+  The others are co-op fixes in MM1, MM3, MM4 and MM5 (`patches/`). To be
+  confirmed by hand.
 
 Both players still need the same release. The other workarounds were for
 builds before v0.1:

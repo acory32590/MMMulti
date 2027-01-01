@@ -12,10 +12,29 @@ index 24b22e5..f8e6f95 100644
  ```text
  python tools/qa_coop_checkpoint.py --exe build/Release/MegaMan4Recomp.exe --rom "/path/to/Mega Man 4 (USA).nes" --out qa/checkpoint
 diff --git a/game.toml b/game.toml
-index 6d7ef56..66c4e0a 100644
+index 6d7ef56..4127e8f 100644
 --- a/game.toml
 +++ b/game.toml
-@@ -285,3 +285,9 @@ id = "mm4.coop.rain-frozen"
+@@ -201,6 +201,18 @@ addr = 0xC65B
+ length = 8
+ crc32 = 0x2BFCB732
+ 
++[[mod_function_hook]]
++id = "mm4.view.stage-end"
++addr = 0xC7F6
++length = 8
++crc32 = 0x6497EB4E
++
++[[mod_function_hook]]
++id = "mm4.view.stage-start"
++addr = 0xC65B
++length = 8
++crc32 = 0x2BFCB732
++
+ [[mod_function_hook]]
+ id = "mm4.coop.death-wait"
+ addr = 0xC7F3
+@@ -285,3 +297,9 @@ id = "mm4.coop.rain-frozen"
  addr = 0x80EA
  length = 8
  crc32 = 0xADD87249
@@ -40,7 +59,7 @@ index 5b87b47..6dcfda2 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
-index 687555e..fc34eb5 100644
+index 687555e..08e14eb 100644
 --- a/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-4-usa.coop/1.0.0/manifest.toml
 @@ -16,9 +16,9 @@ rom_crc32 = "2bc67aa8"
@@ -54,7 +73,17 @@ index 687555e..fc34eb5 100644
  requires = ["mega-man-4-usa.character.protoman/protoman"]
  
  [[plugin]]
-@@ -38,25 +38,6 @@ label = "Either player can lead"
+@@ -28,7 +28,8 @@ id = "mega-man-4-usa.coop"
+ [[option]]
+ feature = "coop"
+ id = "wait-for-both"
+-label = "Stage exits"
++label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
+ default = "either"
+ [[option.choice]]
+@@ -38,25 +39,6 @@ label = "Either player can lead"
  value = "both"
  label = "Wait for both players"
  
@@ -80,7 +109,7 @@ index 687555e..fc34eb5 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -70,6 +51,22 @@ label = "Mega Man"
+@@ -70,6 +52,22 @@ label = "Mega Man"
  value = "protoman"
  label = "Proto Man"
  
@@ -128,7 +157,7 @@ index fa8c919..6c4c4f0 100644
  
  [[plugin]]
 diff --git a/src/mm4_coop.c b/src/mm4_coop.c
-index 83a4b27..792ac03 100644
+index 83a4b27..9d98b81 100644
 --- a/src/mm4_coop.c
 +++ b/src/mm4_coop.c
 @@ -50,6 +50,8 @@ static Effects E={{0},0,{0},-1};
@@ -193,16 +222,20 @@ index 83a4b27..792ac03 100644
  static int safe_arrival(int *x,int *y) {
      if(R(0x30)!=0 || R(0x390))return 0;
      static const int offsets[]={24,-24,0,8,-8,16,-16,32,-32};
-@@ -391,7 +409,7 @@ static int safe_arrival(int *x,int *y) {
+@@ -391,7 +409,11 @@ static int safe_arrival(int *x,int *y) {
      if(R(0x2B)&0xC0){lo=R(0x348)*256+8;hi=lo+239;}
      for(unsigned i=0;i<sizeof offsets/sizeof *offsets;i++) {
          int xx=base+offsets[i];if(xx<lo || xx>hi)continue;
 -        if(mm4_world_class(xx-7,yy-12)==0 && mm4_world_class(xx+7,yy-12)==0 && mm4_world_class(xx,yy)==0 &&
++        /* MMMulti: stepping off a ladder leaves the survivor 5 pixels inside
++         * the floor for one frame. Landing at that height never finished, so
++         * the beam stood there forever. Wait until they stand on top of it. */
++        if(mm4_world_class(xx-6,yy+11)==0x10 || mm4_world_class(xx+6,yy+11)==0x10)continue;
 +        if(open_class(xx-7,yy-12) && open_class(xx+7,yy-12) && open_class(xx,yy) &&
             mm4_world_class(xx-6,yy+12)==0x10 && mm4_world_class(xx+6,yy+12)==0x10){*x=xx;*y=yy;return 1;}
      }
      return 0;
-@@ -410,7 +428,14 @@ static void start_arrival(int seat,int x,int y) {
+@@ -410,7 +432,14 @@ static void start_arrival(int seat,int x,int y) {
       * convention. The original gravity routine accelerates it downward. */
      set_personal(p,0x318,0);set_personal(p,0x360,0);set_personal(p,0x3D8,0);set_personal(p,0x3F0,0xFF);
      set_personal(p,0x558,0x13);set_personal(p,0x540,0);set_personal(p,0x570,0);set_personal(p,0x5B8,0);
@@ -218,7 +251,7 @@ index 83a4b27..792ac03 100644
      C.teleport[seat]=TELE_IN;C.arrival_floor[seat]=(uint8_t)y;p->previous=C.raw[seat];
      memset(C.select_hold,0,sizeof C.select_hold);memset(C.select_armed,0,sizeof C.select_armed);
  }
-@@ -419,7 +444,7 @@ static void checkpoint_recovery(void) {
+@@ -419,7 +448,7 @@ static void checkpoint_recovery(void) {
      if(checkpoint!=C.checkpoint){
          /* Observe the original C7B2 checkpoint result. The survivor must
           * actually reach it; positioning never supplies a recovery flag. */
@@ -227,7 +260,7 @@ index 83a4b27..792ac03 100644
              if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
          C.checkpoint=(uint8_t)checkpoint;
      }
-@@ -633,7 +658,9 @@ static void scene_follow(void) {
+@@ -633,7 +662,9 @@ static void scene_follow(void) {
       * clock, including intermediate vertical/door animation frames. */
      C.current=C.anchor;capture(&C.player[C.anchor]);
      for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
@@ -238,7 +271,7 @@ index 83a4b27..792ac03 100644
      int x=(R(0x348)<<8)|R(0x330);if(C.scene_active==1)x-=16;if(x<0)x=0;
      set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
      set_personal(p,0x3C,60);set_personal(p,0x5B8,60);
-@@ -810,7 +837,14 @@ static int after_horizontal_scroll(uint16_t address) {
+@@ -810,7 +841,14 @@ static int after_horizontal_scroll(uint16_t address) {
      CycModRegs r;cyc_mod_regs(&r);if(r.s!=C.scene_stack)return 0;
      /* The original 128-frame door script moved the real player and camera.
       * Bring the partner into that completed destination, retaining inventory. */
@@ -254,7 +287,7 @@ index 83a4b27..792ac03 100644
  }
  static int before_vertical_scroll(uint16_t address) {
      (void)address;if(s_on && C.initialized && !C.menu && !cyc_mod_isolated()){
-@@ -977,14 +1011,34 @@ void mm4_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -977,14 +1015,34 @@ void mm4_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
              if(!value || px<0 || px>=width || py<0 || py>=240)continue;
              if(!p->owner && C.frame.body.active && !mm4_view_native_body_pixel(&C.frame.body,origin,px,py))continue;
              unsigned mask=cyc_render_line_mask(py);
@@ -291,7 +324,7 @@ index 83a4b27..792ac03 100644
  void mm4_coop_set(int enabled,int roster) {
      int on=enabled!=0,roles=roster!=0;
      /* The catalog reapplies every feature after any option changes. An
-@@ -1065,6 +1119,7 @@ void mm4_coop_register(void) {
+@@ -1065,6 +1123,7 @@ void mm4_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[16],0xCDD5,before_vertical_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[17],0xCE96,after_vertical_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[18],0xDB3A,scene_draw);
@@ -587,11 +620,62 @@ index 1e5802d..55cdc12 100644
  int mm4_net_locked(void);
  int mm4_host_view_preference(void);
  void mm4_host_view_set(int mode);
+diff --git a/src/mm4_proto.c b/src/mm4_proto.c
+index b78b306..078f9c2 100644
+--- a/src/mm4_proto.c
++++ b/src/mm4_proto.c
+@@ -251,7 +251,9 @@ void mm4_proto_body(Mm4ProtoBody *b) {
+     else if(state==3) {
+         b->pose=firing?CYC_PROTO_LADDER_FIRE0:base==0x14?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;
+         if(!firing)b->right=(uint8_t)(phase&1);
+-    } else if(state==1)b->pose=firing?(throwing?CYC_PROTO_THROW_JUMP:CYC_PROTO_JUMP_FIRE):
++    /* MMMulti: the leap after a boss is state $0B, shown with the same falling
++     * animation ($07). He used to stand in mid-air there. */
++    } else if(state==1 || (state>=0x0B && base==7))b->pose=firing?(throwing?CYC_PROTO_THROW_JUMP:CYC_PROTO_JUMP_FIRE):
+         shield_up()?CYC_PROTO_JUMP_GUARD:CYC_PROTO_JUMP_OPEN;
+     else if(base==4)b->pose=(uint8_t)((throwing?CYC_PROTO_THROW_RUN0:firing?CYC_PROTO_FIRE_RUN0:CYC_PROTO_RUN0)+run[phase]);
+     else if(base==0x0d)b->pose=(uint8_t)(CYC_PROTO_STEP0+(phase&1));
 diff --git a/src/mm4_view.c b/src/mm4_view.c
-index 042806f..2edf639 100644
+index 042806f..957d800 100644
 --- a/src/mm4_view.c
 +++ b/src/mm4_view.c
-@@ -163,7 +163,7 @@ static void character_body(uint32_t *out, int W, int origin, const Mm4ProtoBody
+@@ -19,6 +19,7 @@ typedef struct {
+     uint8_t tiles[2][30][33],palettes[2][30][33],present[2][30][33];
+     Mm4ProtoBody body;
+     uint8_t rain_colors[4];
++    uint8_t outside; /* MMMulti: between a stage's end and the next start */
+ } ViewFrame;
+ static ViewFrame s_build, s_frame;
+ static int s_enabled,s_wide,s_coop,s_no_flicker,s_capture_policy=-1,s_panel_drawing;
+@@ -45,13 +46,26 @@ static void panels_build(void) {
+ static int begin(uint16_t address) {
+     (void)address;
+     if(cyc_mod_isolated() || mm4_coop_source_pending())return 0;
++    uint8_t outside=s_build.outside;
+     memset(&s_build, 0, sizeof s_build); memset(s_build.owners, 255, sizeof s_build.owners);
+-    mm4_wide_begin();
++    s_build.outside=outside;
++    mm4_wide_begin();if(outside)return 0;
+     mm4_coop_build();
+     panels_build();
+     mm4_hud_begin();
+     return 0;
+ }
++/* MMMulti: the new weapon screen after a boss still holds the stage's number
++ * and draws its large Mega Man through the stage's actor code ($DB3A), and the
++ * password screen after it draws no actors at all. Both are the cartridge's
++ * own pictures: from the stage's end until the next one starts, add nothing. */
++int mm4_view_outside_stage(void) {return s_build.outside;}
++static int stage_end(uint16_t address) {
++    (void)address;if(!cyc_mod_isolated())s_build.outside=s_frame.outside=1;return 0;
++}
++static int stage_start(uint16_t address) {
++    (void)address;if(!cyc_mod_isolated())s_build.outside=s_frame.outside=0;return 0;
++}
+ static int part(uint16_t address) {
+     (void)address;
+     if(cyc_mod_isolated())return 0;
+@@ -163,7 +177,7 @@ static void character_body(uint32_t *out, int W, int origin, const Mm4ProtoBody
              if(px<b->x-8 || px>=b->x+8)continue;
          }
          if (origin + px < 0 || origin + px >= W || py < 0 || py >= 240 ||
@@ -600,7 +684,7 @@ index 042806f..2edf639 100644
              s_claimed[py * W + origin + px]) continue;
          int at = py * W + origin + px;
          s_claimed[at] = 1;
-@@ -191,7 +191,7 @@ static void sprite(uint32_t *out, int W, int origin, int slot, const uint8_t *oa
+@@ -191,7 +205,7 @@ static void sprite(uint32_t *out, int W, int origin, int slot, const uint8_t *oa
          for (int x = 0; x < 8; ++x) {
              int px = o[3] + x, bit = (o[2] & 64) ? x : 7 - x;
              int v = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
@@ -609,8 +693,43 @@ index 042806f..2edf639 100644
              if(body && !mm4_view_native_body_pixel(body,origin,origin+px,py))continue;
              int at = py * W + origin + px;
              if (s_claimed[at]) continue;
+@@ -256,7 +270,7 @@ static int panels(uint32_t *out,int width,int height) {
+     cyc_render_set_native_origin(0);return 1;
+ }
+ static int render(uint32_t *out, int W, int H, int native_x0, const uint32_t *native, void *ctx) {
+-    if(mm4_coop_global_screen())return 0;
++    if(mm4_coop_global_screen() || s_frame.outside)return 0;
+     (void)ctx; (void)native_x0;
+     sprite_limits(cyc_render_oam());
+     if(cyc_mod_peek(0x22)==16){
+@@ -323,6 +337,8 @@ static void refresh(void) {
+     nes_mod_set_function_hook_enabled("mm4.view.begin", active);
+     nes_mod_set_function_hook_enabled("mm4.view.part", active);
+     nes_mod_set_function_hook_enabled("mm4.view.dma", active);
++    nes_mod_set_function_hook_enabled("mm4.view.stage-end", active);
++    nes_mod_set_function_hook_enabled("mm4.view.stage-start", active);
+     nes_mod_set_function_hook_enabled("mm4.hud.native",s_coop);
+     cyc_render_set_compositor(active ? render : NULL, NULL);
+     cyc_render_set_stock_compositing(active != 0);
+@@ -344,7 +360,7 @@ static int valid(const uint8_t *in, int len) {
+     ViewFrame frames[2]; memcpy(frames, in, sizeof frames);
+     for (int i = 0; i < 2; ++i) {
+         const Mm4ProtoBody *b = &frames[i].body;
+-        if (memcmp(frames[i].magic, "MV04", 4) || frames[i].valid > 1 || frames[i].panels>1 || frames[i].native_scene>1 || b->pose >= CYC_PROTO_POSE_COUNT ||
++        if (memcmp(frames[i].magic, "MV04", 4) || frames[i].valid > 1 || frames[i].outside>1 || frames[i].panels>1 || frames[i].native_scene>1 || b->pose >= CYC_PROTO_POSE_COUNT ||
+             b->active > 1 || b->right > 1 || b->flipped > 1 || b->behind > 1 || b->weapon > 13) return 0;
+         int rain=frames[i].owners[0]==254;
+         for (int j = 0; j < 64; ++j) {
+@@ -368,5 +384,7 @@ void mm4_view_register(void) {
+     nes_mod_register_function_entry_plugin("mm4.view.begin", 0xDB3A, begin);
+     nes_mod_register_function_entry_plugin("mm4.view.part", 0xDE39, part);
+     nes_mod_register_function_entry_plugin("mm4.view.dma", 0xC065, dma);
++    nes_mod_register_function_entry_plugin("mm4.view.stage-end", 0xC7F6, stage_end);
++    nes_mod_register_function_entry_plugin("mm4.view.stage-start", 0xC65B, stage_start);
+     nes_mod_register_savestate_hook("mm4.view", get, set); nes_mod_register_savestate_validator("mm4.view", valid);
+ }
 diff --git a/src/mm4_wide.c b/src/mm4_wide.c
-index c759c2b..1d016aa 100644
+index c759c2b..702cd5a 100644
 --- a/src/mm4_wide.c
 +++ b/src/mm4_wide.c
 @@ -31,6 +31,14 @@ typedef struct {
@@ -628,7 +747,15 @@ index c759c2b..1d016aa 100644
  static int in_views(int x,int radius) {
      int left[2];if(!mm4_coop_independent() || !mm4_coop_view_rects(left))return 0;
      return (x+radius>=left[0] && x-radius<left[0]+256) || (x+radius>=left[1] && x-radius<left[1]+256);
-@@ -84,7 +92,7 @@ int mm4_wide_personal_camera(int slot,int *camera) {
+@@ -60,6 +68,7 @@ static int geometry(int width, int *camera, int *left, int *lo, int *hi) {
+ }
+ void mm4_wide_begin(void) {
+     memset(&S.build,0,sizeof S.build); memset(S.build.rank,255,sizeof S.build.rank); S.build.next_rank = 1;
++    if(mm4_view_outside_stage())return;
+     int camera,left,lo,hi,width = mm4_coop_independent()?256:mm4_net_simulation_width(cyc_video_width());
+     /* A blinking/absent player packet does not invalidate the room. Keep
+      * presentation geometry independently from actor capture eligibility. */
+@@ -84,7 +93,7 @@ int mm4_wide_personal_camera(int slot,int *camera) {
      int wx=(R(0x348+slot)<<8)|R(0x330+slot),dx=wx-*camera;
      int visible=mm4_coop_independent()?in_views(wx,32):
          (wx+32>=S.build.left && wx-32<S.build.left+S.build.width);
@@ -637,7 +764,7 @@ index c759c2b..1d016aa 100644
      *camera=wx-128;return 1;
  }
  static int actor(uint16_t address) {
-@@ -95,8 +103,10 @@ static int actor(uint16_t address) {
+@@ -95,8 +104,10 @@ static int actor(uint16_t address) {
      int complete=s_no_flicker || mm4_coop_independent();
      S.build.rank[slot]=complete?(uint8_t)(slot+1):S.build.next_rank++;
      int wx=(R(0x348+slot)<<8)|R(0x330+slot), dx=wx-S.build.camera;
@@ -650,7 +777,7 @@ index c759c2b..1d016aa 100644
      if(!R(0x300+slot) || (!complete && !widened))return 0;
      if (!cyc_mod_isolate_begin()) { S.failed++; return 0; }
      int saved_count=S.build.count;
-@@ -138,21 +148,24 @@ static int spawn(uint16_t address) {
+@@ -138,21 +149,24 @@ static int spawn(uint16_t address) {
      if (cyc_mod_isolated()) return 0;
      int camera,left,lo,hi;
      int width=mm4_coop_independent()?256:mm4_net_simulation_width(cyc_video_width());
@@ -679,7 +806,7 @@ index c759c2b..1d016aa 100644
          if (S.seen[index] || (R(0x100+(index>>3))&(0x80>>(index&7)))) continue;
          if (!free_slot) { S.full++; continue; }
          if (!cyc_mod_isolate_begin()) { S.failed++; continue; }
-@@ -169,13 +182,13 @@ static int spawn(uint16_t address) {
+@@ -169,13 +183,13 @@ static int spawn(uint16_t address) {
      return 0;
  }
  static int authored(uint16_t address) {
@@ -695,7 +822,7 @@ index c759c2b..1d016aa 100644
      if(!visible){S.seen[index]=0;return mm4_coop_independent();}
      return S.seen[index]!=0;
  }
-@@ -187,6 +200,12 @@ static int born(uint16_t address) {
+@@ -187,6 +201,12 @@ static int born(uint16_t address) {
  static int clear(uint16_t address) {
      (void)address;if(!cyc_mod_isolated()){memset(S.seen,0,sizeof S.seen);S.seen_stage=255;}return 0;
  }
@@ -708,7 +835,7 @@ index c759c2b..1d016aa 100644
  int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *native,uint8_t *opaque,int *origin) {
      int shared=mm4_coop_shared_camera();
      if ((!s_on && !shared) || !S.frame.room_valid || (!shared && width<=256) || width>CYC_VIDEO_MAX_WIDTH || height!=240 || !native) return 0;
-@@ -200,6 +219,9 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -200,6 +220,9 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
      for (int y=0;y<240;y++) {
          int delta=(cyc_render_line_scroll_x(y)-S.frame.ppu_camera+256)&511;
          int actual=camera+delta-256,sy=cyc_render_line_scroll_y(y)%240;
@@ -718,7 +845,7 @@ index c759c2b..1d016aa 100644
          int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
          if (cache_x!=first_tile || cache_y!=sy/8) {
              cache_x=first_tile;cache_y=sy/8;
-@@ -222,7 +244,12 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -222,7 +245,12 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
              }
              uint32_t color=0xFF000000u;
              int cell=wx/8-first_tile;
@@ -732,7 +859,7 @@ index c759c2b..1d016aa 100644
                  int bit=7-(wx&7);
                  if (cyc_render_line_mask(y)&8) value=((low[cell]>>bit)&1)|(((high[cell]>>bit)&1)<<1);
                  color=cyc_render_color(value?tiles[cell].palette*4+value:0);
-@@ -254,7 +281,7 @@ void mm4_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+@@ -254,7 +282,7 @@ void mm4_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
              if (!v || px<0 || px>=width || py<0 || py>=240) continue;
              if(complete && !p->owner && body.active && !mm4_view_native_body_pixel(&body,0,px,py))continue;
              unsigned mask=cyc_render_line_mask(py);
@@ -741,12 +868,23 @@ index c759c2b..1d016aa 100644
              if(!S.frame.extended && !mm4_coop_independent() && (px<origin || px>=origin+256))continue;
              int at=py*width+px;
              if (claimed[at]) continue;
+diff --git a/src/mm4_wide.h b/src/mm4_wide.h
+index 0da6fb6..579d3cf 100644
+--- a/src/mm4_wide.h
++++ b/src/mm4_wide.h
+@@ -14,5 +14,6 @@ int mm4_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+ void mm4_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint8_t *claimed,int rank);
+ int mm4_wide_rank(int owner);
+ int mm4_wide_json(char *out,int cap);
++int mm4_view_outside_stage(void);
+ void mm4_view_wide(int enabled);
+ void mm4_view_no_flicker(int enabled);
 diff --git a/tests/coop/options.py b/tests/coop/options.py
 new file mode 100644
-index 0000000..14f39a5
+index 0000000..d41bdcb
 --- /dev/null
 +++ b/tests/coop/options.py
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,151 @@
 +"""Co-op respawn option and held charges through room changes.
 +
 +Respawn: the actual pit death and checkpoint corridor from
@@ -784,7 +922,7 @@ index 0000000..14f39a5
 +def main():
 +    p=argparse.ArgumentParser(description=__doc__)
 +    for name in ('rom','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
-+    p.add_argument('--only',help='respawn, doors, flooded, struck, hum or charge')
++    p.add_argument('--only',help='respawn, ladder, doors, flooded, struck, hum or charge')
 +    a=p.parse_args();a.exe=a.exe.resolve();a.rom=a.rom.resolve();a.out=a.out.resolve()
 +    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
 +    def run(name,lines,flags,frames,saves):
@@ -808,6 +946,19 @@ index 0000000..14f39a5
 +        died=rows[2599]['coop']['dead'][leader^1]>0
 +        res=dict(died=died,dead=last['dead'],lives=last['lives'],failed=last['failed'])
 +        return name,died and last['dead'][leader]==0 and bool(last['dead'][leader^1])==(not on) and not last['failed'],res
++    def ladder(job):
++        # Dust Man's and Skull Man's first checkpoints are at the top of a ladder.
++        stage,leader=job;name=f'ladder-{"dust" if stage==5 else "skull"}-{leader+1}';pad='2:' if leader else ''
++        entry,offset,x,y,at=('5,10,1,0,0,0',5,216,84,2450) if stage==5 else ('7,12,4,0,0,0',0,40,180,2880)
++        lines=[l for l in BOSS if int(l.split()[0])<2390 and '001F' not in l]+[f'2390 POKE 002E {offset:02X}','2390 HOLD 0305-0317 00',f'2560 {pad}A+UP',f'2580 {pad}UP']
++        stand={0x390:0,0x30:0,0x3D8:0,0x3F0:0,0x3C:60}
++        flags=['--mm4-qa-entry',entry]+poke(2390,leader,{0x330:x,0x378:y,**stand})+poke(2390,leader^1,{0x330:120,0x378:180,**stand})
++        flags+=poke(at,leader^1,{0x378:20,0x390:1,0x30:1,0x3F0:0xFC})
++        for f in range(2500,3300,100):flags+=poke(f,leader,{0xB0:0x9C})
++        _,rows=run(name,lines,flags,3300,[]);last=rows[3299]['coop'];a,b=last['players'][leader],last['players'][leader^1]
++        res=dict(died=rows[at+5]['coop']['dead'][leader^1],pages=[a[5],b[5]],y=[a[1],b[1]],state=b[4],transport=last['transport'][:3],dead=last['dead'],failed=last['failed'])
++        ok=res['died'] and a[5]==b[5]==(11 if stage==5 else 16) and a[1]==b[1] and not b[4] and last['transport'][:3]==[0,0,0] and last['dead']==[0,0] and not last['failed']
++        return name,bool(ok),res
 +    def doors(job):
 +        leader,when=job;name=f'boss-doors-{when}-{leader+1}';pad='2:' if leader else ''
 +        lines=[x for x in BOSS if int(x.split()[0])<2390 and '001F' not in x]+['2390 POKE 002E 00','2390 HOLD 0305-0317 00',f'2600 {pad}RIGHT',f'3300 {pad}-']
@@ -878,7 +1029,7 @@ index 0000000..14f39a5
 +        # A charged shot starts as type 32. A player who never held B must have none.
 +        ok=pages[1]>pages[0] and not early and not res['failed'] and all((min(kept[s])>=90 and 32 in fired[s]) if holding[s] else (not any(kept[s]) and not fired[s]) for s in (0,1))
 +        return name,ok,res
-+    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(flooded,l) for l in (0,1)]+[(struck,s) for s in (0,1)]+[(hum,(s,b)) for s in (0,1) for b in (False,True)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
++    jobs=[(respawn,(l,o)) for l in (0,1) for o in (True,False)]+[(ladder,(s,l)) for s in (5,7) for l in (0,1)]+[(doors,(l,w)) for l in (0,1) for w in ('on','off','late')]+[(flooded,l) for l in (0,1)]+[(struck,s) for s in (0,1)]+[(hum,(s,b)) for s in (0,1) for b in (False,True)]+[(charge,(k,l,h,0)) for k in ('ladder','door') for l in (0,1) for h in ('both','leader','partner')]+[(charge,(k,l,'both',1)) for k in ('ladder','door') for l in (0,1)]
 +    if a.only:jobs=[j for j in jobs if j[0].__name__==a.only]
 +    with ThreadPoolExecutor(6) as pool:done=list(pool.map(lambda j:j[0](j[1]),jobs))
 +    for name,ok,res in done:print('ok  ' if ok else 'FAIL',name,json.dumps(res))

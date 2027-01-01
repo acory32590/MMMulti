@@ -80,6 +80,9 @@ come from the seeds.
 | **The level stays right after climbing between screens:** later in Star Man's stage, spikes went unseen and enemies stood on nothing. | `mm5_coop.c` | When a player heads for a room exit, co-op re-centres the camera (`scene_camera`) and rebuilds MM5's scroll position `$24`/`$25` as an unsigned column. In vertical rooms MM5 leaves `$25` = `$FF` (−1), so `$24` came out 7 screens ahead; MM5's climb then drew that screen's rows (screen 20) into the visible nametable while the game, its collision and its enemies were on screen 13. Until the next room change, the picture showed the wrong room. Co-op now leaves `$24`/`$25` alone when the camera doesn't move, and reads `$25` as signed when it does. This one changes game state, so the recording diverges at the climb (frame 7425); the replay of that segment then shows the right room. |
 | **Enemies no longer go missing on the shared screen** (2026-12-30). | `spawn_margin` and `spawn` in `mm5_wide.c`, `mm5_coop_shared_camera` in `mm5_coop.c` | As gaps 2 and 3 in MM4 (`patches/mm4/README.md`): actors started 24 pixels outside the picture, and a spawn point that left the picture but not the leader's camera was never tried again. |
 | **The boss's health bar shows from the moment it switches on** (2026-12-30), also while still empty. | `mm5_hud_capture` in `mm5_hud.c` | It was drawn only once the boss had health. It now follows the cartridge's switch (`$2F`, bit 7). |
+| **The picture stays right when a player is defeated** (2026-12-31). Before, it jumped by up to 76 pixels and showed another part of the stage until the survivor had walked a screen further. | `mm5_coop_shared_left`, `hand_over_camera`, `ease_camera` and `source_camera` in `mm5_coop.c` | The console's picture follows the leader. When the survivor took over, only the camera's position moved; the scenery in video memory was still the other player's. It is now redrawn from the stage's map at the hand-over, and the shared picture glides to the survivor. |
+| **Proto Man disappears when he is the last to be defeated,** or plays solo (2026-12-31). Before, his body stayed on screen until the stage restarted. | `mm5_proto_body` in `mm5_proto.c` | State 7, defeated, had no case of its own, so the standing body was drawn. |
+| **A player returning above a ladder lands** (2026-12-31). | `safe_position` in `mm5_coop.c` | As in MM4 (`patches/mm4/README.md`), where it was found. |
 
 ## Co-op options
 
@@ -89,6 +92,8 @@ Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
 |--------|-------|-------|
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm5_coop.c`, `mm5_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 3, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm5_coop.c`, `mm5_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+| **Room transitions option** (2026-12-31): the same name, description and two choices in all six games, "Either player can lead" (the default) and "Wait for both players". What it does is unchanged. | the co-op `manifest.toml`, and the in-game menu in `mm5_host.c` |
+| **Proto Man leaps after beating a boss** (2026-12-31), as Mega Man does. Before, he rose and hung in the air in his standing pose. | `mm5_proto_body` in `mm5_proto.c` |
 
 **No longer marked experimental** (developer, 2026-12-29): Co-op and Proto Man.
 
@@ -114,6 +119,14 @@ As in MM2 (decided 2026-12-27).
 The co-op state layout is unchanged, so existing save states still load. The
 new hooks change the game's mod identity, so recordings and online sessions
 are per build, as usual.
+
+## Testing (2026-12-31): defeat
+
+- **New test:** `tests/coop/death.py`, also run by `tools/port_checks.py`. Each
+  player is defeated ahead of and behind the other: the picture moves at most 5
+  pixels a frame and is redrawn in one. Each player is also the last to die on
+  Napalm Man's spikes, and nothing of them stays. Five of the six cases fail on
+  the previous build (Mega Man already disappeared).
 
 ## Testing (2026-12-29): teleporters
 

@@ -43,6 +43,11 @@ the wrong place. It now takes effect at once. MM6's split-view menu needs this
 "JOIN PROTO MAN" at the bottom of the picture while a player waits in a
 teleporter. MM1 and MM3 to MM6 use it; MM2 has its own, which it copies.
 
+**One ROM choice for every game's mods** (2026-12-31): the Mega Man 4 ROM picked
+for the charge or slide mod in one game also serves the others. The choice is
+kept in `mods/shared-roms.txt` (the ROM's SHA-1 and its path), and is checked
+again before use. A game's own verified choice always comes first.
+
 **Online play** (plan 8):
 
 - The lobby follows the selected ROM (`nes_host_lobby_rom_changed`).

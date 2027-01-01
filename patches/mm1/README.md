@@ -42,6 +42,7 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 | **The white burst flashes when Proto Man is hit,** as it does for Mega Man, solo and co-op. He held his hurt pose instead. | `mm1_proto_pose_begin` in `mm1_proto_video.c` | The hit animation alternates the body (frame `$0F`) with the burst (`$1A`). The code meant to leave the burst alone, but looked for frame `$19`, which isn't in that animation. |
 | **Room changes don't pause:** in co-op, a room scrolls as soon as a player takes the exit, as in MM2, instead of holding still for half a second before and after. Solo is unchanged. | `room_draw` in `mm1_coop.c`, `mm1_world_show_screen` in `game_widescreen.c`, hook `mm1.coop.room-draw` | `draw_full_screen` (`$A0D8`) queues 8 pixels per frame, so each of its two calls takes 32 frames. The finished screen now goes straight into the nametable. Stage starts and the Wily teleporters keep the original drawing, and so does the second call in Elec Man's and Wily 3's boss rooms, which have no screen beyond them. Three of the port's tests had fixed frame numbers and follow the new timing. Checked by `tools/room_change_check.py`. |
 | **A teleporter works only when both living players stand in it** (2026-12-29), whatever the options say, as in MM2, so nobody starts a boss fight alone. "JOIN MEGA MAN" or "JOIN PROTO MAN" at the bottom of the screen says who is waiting. A player whose partner is defeated or gone (Select) can go alone. In MM1 the teleporter is the item a beaten rematch boss leaves in Wily 4. | `warp_item` and `mm1_coop_warp_waiter` in `mm1_coop.c`; hook `mm1.coop.warp-item` (`$C833`); message in `coop_cue.h` (nesrecomp) | Touching the item starts the trip, and one player was enough. The pickup is now skipped until both touch it. |
+| **A held charge survives jumping above the top of the screen** (2026-12-31), solo and co-op. Let go up there, the shot fires when the player is back in view. | `mm1_controls_gameplay` in `mm1_weapons.c`, `mm1_charge_dispatch` in `mm1_charge.c` | The check for normal gameplay refused every height from 240 up, and the charge is cancelled outside gameplay. Just above the screen the height reads `$FC`–`$FF`; only `$F8` means no player. |
 
 **Co-op options (plan 6),** both on by default and the same as Mega Man 2's:
 
@@ -49,6 +50,7 @@ Addresses and names are from plasticsmoke's MM1 disassembly
 |--------|-------|-------|
 | **Respawn at checkpoints:** a dead player rejoins when a survivor reaches a checkpoint. With it off, they stay out until both players are defeated or the stage ends. | `mm1_coop.c`, `mm1_net.c`, the co-op `manifest.toml`; `--coop-checkpoint-respawn on\|off` | Both online players use the host's setting. Netplay settings go to version 2, so both players need the same build. |
 | **Disable fast forward:** in co-op, neither player can fast-forward. Solo play is unaffected. | `mm1_coop.c`, `mm1_host.c`, the co-op `manifest.toml`; `--coop-no-fast-forward on\|off` | Uses `fast_forward_allowed` from the nesrecomp patch. Not shared online, where fast-forward is always blocked. |
+| **Room transitions option** (2026-12-31): the same name, description and two choices in all six games, "Either player can lead" (the default) and "Wait for both players". What it does is unchanged. | the co-op `manifest.toml` |
 
 Neither option is stored in save states, so co-op states made before them still
 load.
@@ -95,6 +97,9 @@ Abilities"). Only `manifest.toml` files change.
   through a ladder room change and an energy refill: no extra shot, the charge
   stays full, and releasing B fires it. In co-op both players charge, with each
   one leading, with and without "Wait for both players".
+- **Charge above the screen:** `tests/charge/above_top.py` has a solo player and
+  each co-op player jump above the top with a full charge, holding on or letting
+  go there. All six cases lose the charge on the previous build.
 - **Partner's picture in a room change:** `tests/coop/room_picture.py` takes a
   ladder and a boss door with each player leading, in shared and split view,
   with and without "No flicker" (16 runs). It checks the pictures as well as the

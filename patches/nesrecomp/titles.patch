@@ -901,10 +901,70 @@ index 187fee8..04b0dba 100644
 +    return s_count;
 +}
 diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
-index b0ba382..98762f9 100644
+index b0ba382..855b493 100644
 --- a/runner/src/mod_runtime.cpp
 +++ b/runner/src/mod_runtime.cpp
-@@ -2371,8 +2371,12 @@ std::vector<const Package*> catalog_packages(Runtime& runtime) {
+@@ -1554,6 +1554,59 @@ bool read_file(const fs::path& path, std::vector<uint8_t>& out,
+     return true;
+ }
+ 
++#if defined(CYC_MULTI_IMAGE)
++/* Several games in one program, each with its own folder and state.toml: a
++ * source ROM chosen for one game's mods serves the others too. One line for
++ * each ROM in the folder above theirs: its normalized SHA-1, then its path. */
++std::map<std::string, std::string> load_shared_roms(const Runtime& runtime) {
++    std::map<std::string, std::string> roms;
++    std::ifstream file(runtime.root.parent_path() / "shared-roms.txt");
++    std::string line;
++    while (std::getline(file, line)) {
++        if (!line.empty() && line.back() == '\r') line.pop_back();
++        if (line.size() > 41 && line[40] == ' ' && valid_sha1(line.substr(0, 40)))
++            roms[line.substr(0, 40)] = line.substr(41);
++    }
++    return roms;
++}
++
++void share_rom(const Runtime& runtime, const ExternalRom& resource, const std::string& path) {
++    if (resource.normalized_sha1s.empty() || path.empty()) return;
++    auto roms = load_shared_roms(runtime);
++    const auto before = roms;
++    for (const std::string& hash : resource.normalized_sha1s) roms[hash] = path;
++    if (roms == before) return;
++    std::ofstream file(runtime.root.parent_path() / "shared-roms.txt", std::ios::trunc);
++    for (const auto& [hash, rom] : roms) file << hash << ' ' << rom << '\n';
++    if (!file) std::fprintf(stderr, "[Mods] the source ROM choice was not shared with the other games\n");
++}
++
++/* A game's own verified choice is shared; a game without one takes it. */
++void exchange_shared_roms(Runtime& runtime) {
++    const auto roms = load_shared_roms(runtime);
++    for (const auto& [id, versions] : runtime.packages) {
++        const Package* package = selected_package(runtime, id);
++        if (!package) continue;
++        for (const ExternalRom& resource : package->external_roms) {
++            std::string& path = package_selection(runtime, *package).resources[resource.id];
++            std::error_code ec;
++            const std::string own = path;
++            if (!own.empty() && verify_external_rom(runtime, *package, resource, false).verified) {
++                share_rom(runtime, resource, own);
++                continue;
++            }
++            for (const std::string& hash : resource.normalized_sha1s) {
++                const auto shared = roms.find(hash);
++                if (shared == roms.end() || !fs::is_regular_file(fs::path(shared->second), ec)) continue;
++                path = shared->second;
++                if (verify_external_rom(runtime, *package, resource, false).verified) break;
++                path = own;
++            }
++        }
++    }
++}
++#endif
++
+ uint32_t rol32(uint32_t value, unsigned bits) {
+     return (value << bits) | (value >> (32 - bits));
+ }
+@@ -2371,8 +2424,12 @@ std::vector<const Package*> catalog_packages(Runtime& runtime) {
      return result;
  }
  
@@ -918,7 +978,7 @@ index b0ba382..98762f9 100644
   * the same build, so the engine's and the title's own packages are the same
   * bytes on both) except a local-only one, which online sessions leave out. */
  std::string effective_set_text(Runtime& runtime) {
-@@ -2384,7 +2388,7 @@ std::string effective_set_text(Runtime& runtime) {
+@@ -2384,7 +2441,7 @@ std::string effective_set_text(Runtime& runtime) {
              text += package->id + "@" + package->version + "/" + feature.id;
              std::map<std::string, std::string> options;
              for (const Option& option : package->options)
@@ -927,7 +987,27 @@ index b0ba382..98762f9 100644
                      options[option.id] = option_value(runtime, *package, feature, option);
              for (const auto& [id, value] : options) text += " " + id + "=" + value;
              text += "\n";
-@@ -3249,9 +3253,30 @@ bool mod_runtime_initialize(const fs::path& root,
+@@ -3119,6 +3176,9 @@ int provider_feature_resource_set_path(
+         state().error = resource->label + ": " + verdict.status;
+         return 0;
+     }
++#if defined(CYC_MULTI_IMAGE)
++    share_rom(state(), *resource, path);
++#endif
+     state().error.clear();
+     return 1;
+ }
+@@ -3242,6 +3302,9 @@ bool mod_runtime_initialize(const fs::path& root,
+      * without its newly declared owner ROM. Preserve the path, but fail closed
+      * to a disabled selection until the user verifies and enables it again. */
+     migrate_feature_selections(runtime);
++#if defined(CYC_MULTI_IMAGE)
++    exchange_shared_roms(runtime);
++#endif
+     disable_invalid_persisted_features(runtime);
+     runtime.validation = validate(runtime);
+     runtime.initialized = true;
+@@ -3249,9 +3312,30 @@ bool mod_runtime_initialize(const fs::path& root,
      return true;
  }
  
@@ -958,7 +1038,7 @@ index b0ba382..98762f9 100644
      /* An offline PLAY runs the player's own selection, never a host's set
       * adopted for a session that did not start. */
      if (persist) end_temporary(runtime);
-@@ -3359,7 +3384,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
+@@ -3359,7 +3443,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
          set_error(error, runtime.error);
          return false;
      }
@@ -967,7 +1047,7 @@ index b0ba382..98762f9 100644
      if (persist && !save_state(runtime, &runtime.error)) {
          runtime.committed_external_rom_paths.clear();
          runtime.committed_hd = {};
-@@ -3681,8 +3706,8 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
+@@ -3681,8 +3765,8 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
  }
  
  /* Netplay launch: the same commit as PLAY (the launcher provider's
@@ -978,7 +1058,7 @@ index b0ba382..98762f9 100644
  extern "C" int nes_mod_runtime_commit_netplay_c(const char* rom_path) {
      std::string error;
      return NESRecomp::mod_runtime_commit_plan(
-@@ -4062,3 +4087,30 @@ nes_mod_runtime_launcher_provider_c(void) {
+@@ -4062,3 +4146,30 @@ nes_mod_runtime_launcher_provider_c(void) {
      return nullptr;
  #endif
  }

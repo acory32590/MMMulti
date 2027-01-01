@@ -20,6 +20,9 @@ not sent upstream. Apply them in this order:
   address, each with that network's own address. Before, only on the network
   Windows prefers. Radmin VPN's addresses are not private ones: use Join
   Direct there.
+- **Mod files in a room** (2026-12-31): the room's Mods window shows each mod's
+  file, such as the Mega Man 4 ROM, with a button to choose it. Switching on a
+  mod whose file is missing asks for the file, there and on the Mods page.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
 

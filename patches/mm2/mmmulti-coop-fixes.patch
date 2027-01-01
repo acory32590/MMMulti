@@ -211,7 +211,7 @@ index 8f1dc61..0000000
 -type = "boolean"
 -default = false
 diff --git a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
-index dda44f4..4a0425c 100644
+index dda44f4..65e8818 100644
 --- a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
 @@ -17,6 +17,7 @@ id = "coop"
@@ -222,15 +222,16 @@ index dda44f4..4a0425c 100644
  default_enabled = false
  requires = ["mega-man-2-usa.character.protoman/protoman"]
  migrate_from_option = "mega-man-2-usa.character.protoman/protoman/two-player"
-@@ -25,25 +26,6 @@ migrate_from_option = "mega-man-2-usa.character.protoman/protoman/two-player"
- feature = "coop"
- id = "mega-man-2-usa.coop"
+@@ -27,30 +28,25 @@ id = "mega-man-2-usa.coop"
  
--[[option]]
--feature = "coop"
+ [[option]]
+ feature = "coop"
 -id = "coop-view"
 -label = "Two-player view"
--type = "choice"
++id = "wait-both"
++label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
 -default = "shared"
 -[[option.choice]]
 -value = "shared"
@@ -238,32 +239,33 @@ index dda44f4..4a0425c 100644
 -[[option.choice]]
 -value = "split"
 -label = "Independent split screen"
--[[option.choice]]
++default = "false"
+ [[option.choice]]
 -value = "p1"
 -label = "Independent: player one"
--[[option.choice]]
++value = "false"
++label = "Either player can lead"
+ [[option.choice]]
 -value = "p2"
 -label = "Independent: player two"
--
++value = "true"
++label = "Wait for both players"
+ 
  [[option]]
  feature = "coop"
- id = "wait-both"
-@@ -52,6 +34,14 @@ description = "Shutters stay closed until both players reach them. At vertical e
- type = "boolean"
- default = false
- 
-+[[option]]
-+feature = "coop"
+-id = "wait-both"
+-label = "Both players must reach transitions"
+-description = "Shutters stay closed until both players reach them. At vertical exits, the first player waits offscreen. When disabled, either player starts these room transitions. Wily 5 teleporters always wait for both active players. A lone surviving player can always continue."
 +id = "checkpoint-respawn"
 +label = "Respawn at checkpoints"
 +description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
-+type = "boolean"
+ type = "boolean"
+-default = false
 +default = true
-+
+ 
  [[option]]
  feature = "coop"
- id = "player-one"
-@@ -88,3 +78,11 @@ label = "Separate E-tanks"
+@@ -88,3 +84,11 @@ label = "Separate E-tanks"
  description = "Each player collects and uses their own E-tanks, up to four each. Turn off to share one stock of four tanks."
  type = "boolean"
  default = true

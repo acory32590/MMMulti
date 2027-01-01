@@ -63,7 +63,7 @@ index 917f169..c289d9f 100644
  static void view_scene(uint32_t *out,int seat) {
      int left=view_shown.left[seat],phase=left&7;
 diff --git a/mm1_charge.c b/mm1_charge.c
-index e91d4a9..fb1c5c6 100644
+index e91d4a9..b61e412 100644
 --- a/mm1_charge.c
 +++ b/mm1_charge.c
 @@ -21,7 +21,7 @@ enum {HALF=1,FULL=2,HALF_AT=32,FULL_AT=92,LOOP_AT=100};
@@ -95,9 +95,12 @@ index e91d4a9..fb1c5c6 100644
  static int field(int i,int slot){return(i<8?0x400+i*32:0x600+(i-8)*32)+slot;}
  static void fire(int kind) {
      int live=0,slot=0;for(int i=2;i<5;i++){live+=R(0x600+i)!=248;if(R(0x600+i)==248)slot=i;}
-@@ -109,14 +113,23 @@ static void steer(void) {
+@@ -108,25 +112,36 @@ static void steer(void) {
+         if(s->age<255)s->age++;
      }
  }
++/* MMMulti: a charge let go above the top of the screen is fired on the way back in. */
++static int off_top(void){int y=mm1_proto_muzzle_y(-1);return y<0||y>=240;}
  void mm1_charge_dispatch(void) {
 -    if(!enabled)return;
 +    /* MMMulti: the player who just led a room change already had this frame's update. */
@@ -120,7 +123,19 @@ index e91d4a9..fb1c5c6 100644
          if(++C.counter>=LOOP_AT)C.counter=FULL_AT;flash();
          if(C.counter==0x32&&C.last_counter!=0x32)cyc_mm4_audio_play(0x22);
          if(C.counter==FULL_AT&&C.last_counter==LOOP_AT-1)cyc_mm4_audio_play(0x27);
-@@ -198,6 +211,7 @@ static void frame_end(void *ctx) {
+     } else if(C.counter) {
+         int count=C.counter;C.counter=0;normal_palette();
+         cyc_mm4_audio_stop(0x22);cyc_mm4_audio_stop(0x27);
+-        if(mm1_slide_active())C.pending=(uint8_t)count;
++        if(mm1_slide_active()||off_top())C.pending=(uint8_t)count;
+         else if(count>=HALF_AT)fire(count>=FULL_AT?FULL:HALF);
+     } else if(fresh&&!mm1_slide_active())C.counter=1;
+-    if(C.pending&&!mm1_slide_active()) {
++    if(C.pending&&!mm1_slide_active()&&!off_top()) {
+         if(C.pending>=HALF_AT)fire(C.pending>=FULL_AT?FULL:HALF);C.pending=0;
+     }
+     C.last_counter=C.counter;
+@@ -198,6 +213,7 @@ static void frame_end(void *ctx) {
      (void)ctx;cyc_mm4_audio_frame_end();
      for(int seat=0;seat<(mm1_coop_available()?2:1);seat++) {
          Charge *n=&charges[seat];
@@ -128,7 +143,7 @@ index e91d4a9..fb1c5c6 100644
          for(int i=16;i<32;i++)if(R(0x600+i)==248||!(R(0x420+i)&128))n->full_hits&=~(1u<<i);
          if(report)fprintf(report,"{\"frame\":%llu,\"seat\":%d,\"counter\":%u,\"flash\":%u,\"hurt\":%u,\"half\":%llu,\"full\":%llu,\"passes\":%llu,\"kinds\":[%u,%u,%u]}\n",
              (unsigned long long)cyc_ring_frame,seat,n->counter,n->flashing,(mm1_coop_read(seat,0x420)&15)==3,
-@@ -212,7 +226,7 @@ static int get(uint8_t *out,int cap) {
+@@ -212,7 +228,7 @@ static int get(uint8_t *out,int cap) {
      memcpy(out,charges,sizeof charges);return sizeof charges;
  }
  static int valid_record(Charge n) {
@@ -680,6 +695,21 @@ index 43b495e..a0fc6f3 100644
  void mm1_sprites_latch(void);
  int mm1_sprites_hud_margin(int x,int y,int tile,int attr);
  void mm1_sprites_draw(uint32_t *out,int width,int origin,int camera,int hud_seat,int hud_origin,const uint8_t *opaque);
+diff --git a/mm1_weapons.c b/mm1_weapons.c
+index 01c8094..2a3d3f5 100644
+--- a/mm1_weapons.c
++++ b/mm1_weapons.c
+@@ -38,7 +38,9 @@ int mm1_controls_safe(void){return safe();}
+ int mm1_weapon_cycle_available(void){return enabled;}
+ int mm1_controls_menu(void){return state.menu!=0;}
+ int mm1_controls_gameplay(void) {
+-    return state.ready&&state.stage==R(0x31)&&R(0x31)<10&&R(0x54)==32&&R(0x600)<248&&
++    /* MMMulti: $F8 is an empty actor, but $FC-$FF is a player jumping over the
++       top of the screen: still playing, so a held charge goes on. */
++    return state.ready&&state.stage==R(0x31)&&R(0x31)<10&&R(0x54)==32&&(R(0x600)<248||R(0x600)>=252)&&
+         R(0x6A)&&!R(0x1E)&&!R(0x26)&&!R(0x41)&&!state.menu;
+ }
+ void mm1_controls_refresh(void) {
 diff --git a/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
 index c044934..34b22dd 100644
 --- a/mods/preloaded/packages/mega-man-usa.backport.mm4/1.0.0/manifest.toml
@@ -722,7 +752,7 @@ index 5c8016d..b61b31a 100644
  
  [[plugin]]
 diff --git a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
-index f3a6564..b48d86c 100644
+index f3a6564..69d8892 100644
 --- a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 @@ -16,34 +16,15 @@ rom_crc32 = "6ee4bb0a"
@@ -761,7 +791,18 @@ index f3a6564..b48d86c 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -70,6 +51,22 @@ label = "Follow the room leader"
+@@ -61,15 +42,32 @@ label = "Proto Man"
+ feature = "coop"
+ id = "wait-both"
+ label = "Room transitions"
++description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
+ type = "choice"
+ default = "off"
+ [[option.choice]]
+ value = "off"
+-label = "Follow the room leader"
++label = "Either player can lead"
+ [[option.choice]]
  value = "on"
  label = "Wait for both players"
  
@@ -843,6 +884,53 @@ index 4bff734..d941abb 100644
  default_enabled = true
  
  [[plugin]]
+diff --git a/tests/charge/above_top.py b/tests/charge/above_top.py
+new file mode 100644
+index 0000000..eff5776
+--- /dev/null
++++ b/tests/charge/above_top.py
+@@ -0,0 +1,41 @@
++"""A charge held while the player jumps above the top of the screen is kept.
++
++Solo and for each co-op player: the charge must survive, and letting go above
++the screen must fire the full charge once the player is back in view.
++"""
++import argparse,json,os,pathlib,subprocess
++from concurrent.futures import ThreadPoolExecutor
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ('rom','donor','exe','out'):p.add_argument('--'+name,type=pathlib.Path,required=True)
++    a=p.parse_args();a.exe=a.exe.resolve();a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
++    env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',NESRECOMP_NO_LAUNCHER='1')
++    def case(job):
++        seat,release=job;name=f'{("solo","p1","p2")[seat]}-{"above" if release else "held"}';key='2:' if seat==2 else ''
++        lines=['0 -','0 2:-','180 START','181 -','360 START','361 -',f'1380 {key}B',f'1500 {key}B+A',f'1540 {key}B']
++        jump={0x600:16,0x680:4,0x660:0xDF,0x55:255};pokes=[]
++        if seat:
++            for address,value in jump.items():pokes+=['--coop-test-poke',f'1501:{seat}:{address:X}:{value:X}']
++        else:lines+=[f'1501 POKE {address:04X} {value:02X}' for address,value in jump.items()]
++        lines+=[f'1512 {key}-'] if release else [f'1700 {key}-']
++        if release:lines=[l for l in lines if not l.startswith('1540')]
++        route=a.out/(name+'.txt');route.write_text('\n'.join(sorted(lines,key=lambda s:int(s.split()[0])))+'\n')
++        with (a.out/(name+'.log')).open('w') as log:
++            subprocess.run([str(a.exe),str(a.rom.resolve()),'--frames','1720','--input',str(route),'--mm4-rom',str(a.donor.resolve()),
++                '--charge','on','--slide','off','--protoman','off','--coop','on' if seat else 'off','--widescreen','off','--no-save',
++                '--config',str(a.out/(name+'.ini')),*pokes,'--charge-report',str(a.out/(name+'.jsonl'))],cwd=a.exe.parent,env=env,check=True,
++                stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
++        rows={r['frame']:r for r in map(json.loads,(a.out/(name+'.jsonl')).read_text().splitlines()) if r['seat']==max(0,seat-1)}
++        return name,rows
++    with ThreadPoolExecutor(6) as pool:done=list(pool.map(case,[(s,r) for s in (0,1,2) for r in (0,1)]))
++    results={}
++    for name,rows in done:
++        let_go=1512 if 'above' in name else 1700
++        kept=min(rows[f]['counter'] for f in range(1495,let_go));shot=next((f for f in rows if f>=1495 and rows[f]['full']),None)
++        results[name]=dict(charge_kept=kept,full_shot=shot);print(name,results[name])
++        # Letting go above the screen waits for the way down; otherwise it fires at once.
++        assert kept>=92 and shot and (shot-let_go>4)==('above' in name),(name,results[name])
++    (a.out/'summary.json').write_text(json.dumps(dict(result='pass',cases=results),indent=2)+'\n')
++
++if __name__=='__main__':main()
 diff --git a/tests/charge/held.py b/tests/charge/held.py
 new file mode 100644
 index 0000000..0559469
