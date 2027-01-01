@@ -104,7 +104,7 @@ Odd players are in the top row and even players in the bottom row, where player
 
 - **Every player keeps a gap for their weapon bar,** also while none is
   selected, so nothing moves when one appears.
-- **2 players:** as today. A bar is 8 pixels wide and 56 high; health starts 8
+- **2 players:** the same places and size as today. A bar is 8 pixels wide and 56 high; health starts 8
   pixels from the left and the weapon bar 24.
 - **3 or 4 players:** the same size, with player 3 and 4 to the right of player 1
   and 2.
@@ -124,10 +124,17 @@ a picture of their own: squeezing the original loses its outline.
 
 **Sprites are drawn over the bars:** characters, enemies, shots and moving
 platforms, so the extra bars never hide them. The bars stay in front of the
-background. Today the games' co-op draws the bars last, over everything. This
-applies from three players up; whether two-player co-op changes too is open
-question 4. Platforms that a game draws as background, not as sprites, would
+background. This applies with any number of players, so two-player co-op changes
+too: today the games' co-op draws the bars last, over everything. Platforms that a game draws as background, not as sprites, would
 still be behind the bars: list them per game.
+
+### Telling players apart
+
+The label "P1" to "P8" stands above each character, and the same label above
+that player's health bar. There are only two characters, so several players look
+alike. The label above a half-width bar has 16 pixels of room, and the top row's
+bars start as little as 8 pixels from the top of the picture, so its lettering
+must be small: try it in MM2 first.
 
 ## Approach
 
@@ -163,14 +170,6 @@ still be behind the bars: list them per game.
    as with two; (b) follow the leader and pull stragglers along. To be
    designed per game; the question is which to try first.
    *Recommendation:* (a), the closest to how the games work now.
-4. **Sprites over the bars with two players too?** *Options:* (a) yes, so
-   co-op looks the same with any number of players; (b) only from three players
-   up, leaving two-player co-op as it is now. *Recommendation:* (a).
-5. **Telling eight characters apart.** There are only two characters, so up to
-   four or more players look alike, and so do their bars. *Options:* (a) the
-   P1-P8 labels above the characters, and the same number above each bar; (b)
-   also a colour for each player. *Recommendation:* (a) first, because weapons
-   already change a character's colours.
 
 ### Answered
 
@@ -178,6 +177,10 @@ still be behind the bars: list them per game.
 - **Eight players on a local network:** yes, by changing `recomp-net` in a patch
   of our own, 2027-01-01.
 - **Where the bars go:** see "Health and weapon bars", 2027-01-01.
+- **Sprites over the bars with two players too:** yes, as part of this plan,
+  2027-01-01.
+- **Telling eight players apart:** a label above each character and above each
+  health bar, 2027-01-01.
 
 ## Affected games
 
@@ -191,6 +194,7 @@ game's implementation plan defines its own tests. All of them include:
 - pictures with 2, 3, 4, 5 and 8 players, with and without weapons selected, and
   during a boss fight;
 - an enemy and a moving platform passing in front of the bars;
+- every label readable, above the characters and above the bars;
 - the launcher with no, one and eight controllers: players 3 to 8 start
   disconnected, and an old settings file keeps players 1 and 2.
 
