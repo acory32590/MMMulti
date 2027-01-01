@@ -18,7 +18,7 @@ it when a plan's status changes or a new item appears.
 | 6 | [Co-op rules in every game](plan-06-2026-12-22-coop-rules-in-every-game.md) | Done: same options, names and shared-screen rules in all six games; its leftover checks were done in plan 7 |
 | 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | Done and tested by hand 2026-12-28 |
 | 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Done 2026-12-29: open cells and leftover checks settled, bugs found on the way fixed; "experimental" labels removed. Rematch teleporters need both players in every game |
-| 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Online fixes (goals 8-12) merged 2026-12-30 (PR #58) and tested between two real computers; the low picture rate found there is fixed and confirmed on v0.2. The launcher itself: draft, waiting for review |
+| 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Online fixes (goals 8-12) merged 2026-12-30 (PR #58) and tested between two real computers; the low picture rate found there is fixed and confirmed on v0.2. The launcher itself: goals reworked 2027-01-01 (ROM folder, lobby controls, Ready button, volume slider), waiting for review |
 | 9 | [Four-player co-op design](plan-09-2026-12-22-four-player-coop.md) | Draft 2026-12-22, waiting for review. For **v1.0** |
 
 Plans 5–9 were one plan until 2026-12-22 (plan 5, "Integration design"),
@@ -30,9 +30,7 @@ four-player co-op, v2.0 the first with Chaos Coop, which has no plan yet.
 
 ## Open action items
 
-- **Pillow not installed.** Needed only by MM1's
-  `widescreen/validate_rendering` (item 11 below); left for plan 8
-  (decided 2026-12-22).
+None.
 
 ## Co-op maturity rating
 
@@ -119,12 +117,12 @@ section "MM1 tests to confirm".
 | 3 | `coop/wily_scroll` | Same | Quick check by hand |
 | 4 | `coop/controls` | Done in plan 7: the test no longer compares the code trace, and passes | Done |
 | 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 9 (netplay) |
-| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Plan 8 (widescreen) |
-| 7 | `widescreen/validate` | Widescreen not on by default; MMMulti doesn't support widescreen | Plan 8 |
-| 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Plan 8 |
+| 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Dropped: no widescreen |
+| 7 | `widescreen/validate` | Widescreen not on by default | Dropped: no widescreen |
+| 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Dropped: no widescreen |
 | 9 | `protoman/continuation` | Needs a special test build; not run | Only if needed |
 | 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 9 (netplay) |
-| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Plan 8 |
+| 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Dropped: no widescreen |
 
 ### MM5 seed coverage beyond the checks (plan 2b)
 

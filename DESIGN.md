@@ -35,9 +35,9 @@ upstream ports' releases. The player still selects their own ROM to play.
 4. **Shared engine, thin titles.** NES hardware (CPU glue, PPU, APU, mappers,
    input) lives in one shared framework; each game supplies only its
    declarations, hooks and game-specific code.
-5. **Robust logging.** Logs are **on by default** so users can attach them to
-   bug reports for any recompilation problem (crash, desync, graphical or audio
-   glitch, interpreter fallback). Users can turn logging off in the launcher.
+5. **Useful logs.** A short log of each start is always kept, so users can
+   attach it to bug reports. Logging a full session is for developers only
+   (decided 2027-01-01).
 
 ### Milestones
 Set by the developer, 2026-12-30.
@@ -167,13 +167,10 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
   hooks, mods and options are active. Another game can start without
   restarting the program. Design: plan 5
   (`plans/plan-05-2026-12-21-integration-design.md`, "Design").
-- **Launcher.** Single executable; pick a game, then configure ROM, controls,
-  mods, hotkeys and logging. Reopen in-game via a hotkey.
-- **Logging.** On by default for the **whole play session**, not just startup
-  (upstream logs only startup unless a developer option is on), with a
-  launcher toggle to disable it. Each log
-  records the build version, game and ROM hash, settings and enabled mods, so
-  a user's log is enough to start investigating their report.
+- **Launcher.** Single executable; choose the folder with the ROMs once, pick a
+  game from a dropdown, then set controls and mods. Design: plan 8.
+- **Logging.** A short startup log by default: build version, game, settings
+  and enabled mods. Logging a full session is for developers only.
 
 ### Decisions
 - **Framework source:** [nesrecomp](https://github.com/mstan/nesrecomp) for
