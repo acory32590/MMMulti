@@ -17,9 +17,9 @@ it produces one implementation plan per game.
    (DESIGN.md, Features: Co-op, eight players). Several players can be the same
    character.
 2. **Seats and input:** lobbies for up to eight players, online and on a local
-   network, and the same eight on one computer if enough controllers are
-   connected (open question 4). The engine doesn't allow this yet; see
-   "Engine limits".
+   network, and up to eight on one computer with enough controllers. The
+   launcher gets a button for each player. See "Design"; the engine doesn't
+   allow this yet, see "Engine limits".
 3. **Work per game,** from plan 4's two-player counts: the limit is each
    game's co-op code, with 26–58 two-element arrays, 18–44 two-player
    loops, and 7–60 "the other player" expressions per game. The design says,
@@ -68,8 +68,66 @@ four today.
 
 - The engine's own tests went up to 4 players online. None was run with 8.
 - The limits in `nesrecomp` can be raised in our patch. The LAN one is in
-  `recomp-net`, a submodule MMMulti keeps unmodified (open question 5).
+  `recomp-net`, a submodule of `nesrecomp` that MMMulti has kept unmodified.
+  The developer agreed to change it (2027-01-01). It needs a patch of its own in
+  `patches/`, and `tools/check_pins.py` and `docs/building.md` must know it.
 - Eight is also the most `recomp-net` allows, so v1.0 uses all of it.
+
+## Design
+
+From the developer's answers, 2027-01-01.
+
+### Player buttons in the launcher
+
+- Two rows of four on the main screen. Each button is half as wide as the
+  player 1 and player 2 buttons are now:
+
+  | | | | |
+  |---|---|---|---|
+  | Player 1 | Player 2 | Player 3 | Player 4 |
+  | Player 5 | Player 6 | Player 7 | Player 8 |
+
+- Players 3 to 8 are disconnected, with no keys or buttons mapped, until someone
+  sets them up. Players 1 and 2 keep their defaults and saved controls.
+- The buttons appear together with the co-op code that uses them, so the
+  launcher never offers a player the games can't show.
+
+### Health and weapon bars
+
+Odd players are in the top row and even players in the bottom row, where player
+1's and player 2's bars are now:
+
+| Row | | | | |
+|---|---|---|---|---|
+| Top | Player 1 | Player 3 | Player 5 | Player 7 |
+| Bottom | Player 2 | Player 4 | Player 6 | Player 8 |
+
+- **Every player keeps a gap for their weapon bar,** also while none is
+  selected, so nothing moves when one appears.
+- **2 players:** as today. A bar is 8 pixels wide and 56 high; health starts 8
+  pixels from the left and the weapon bar 24.
+- **3 or 4 players:** the same size, with player 3 and 4 to the right of player 1
+  and 2.
+- **5 to 8 players:** bars are half as wide, for everyone.
+- **The number of players in the match decides the size,** not how many are alive,
+  so the bars don't change size during a stage.
+
+Positions in the original 256-pixel picture, from the left:
+
+| Players | Health bars at | Weapon bars at | Right edge |
+|---|---|---|---|
+| 3-4 (8 wide) | 8, 40 | 24, 56 | 64 |
+| 5-8 (4 wide) | 8, 24, 40, 56 | 16, 32, 48, 64 | 68 |
+
+The boss's bar stays at the right edge (240), clear of both. Half-width bars need
+a picture of their own: squeezing the original loses its outline.
+
+**Sprites are drawn over the bars:** characters, enemies, shots and moving
+platforms, so the extra bars never hide them. The bars stay in front of the
+background. Today the games' co-op draws the bars last, over everything. This
+applies from three players up; whether two-player co-op changes too is open
+question 4. Platforms that a game draws as background, not as sprites, would
+still be behind the bars: list them per game.
 
 ## Approach
 
@@ -105,19 +163,21 @@ four today.
    as with two; (b) follow the leader and pull stragglers along. To be
    designed per game; the question is which to try first.
    *Recommendation:* (a), the closest to how the games work now.
-4. **How many on one computer?** The developer's goal is lobbies of eight.
-   *Options:* (a) also up to eight locally, with that many controllers; (b) at
-   most four locally. *Recommendation:* (a). Every computer in an online match
-   runs all eight players anyway, so the game code is the same.
-5. **Eight players on a local network.** `recomp-net`'s LAN rooms stop at four.
-   *Options:* (a) change `recomp-net` in our own patch, which breaks the rule
-   that submodules stay unmodified; (b) write our own LAN room beside it; (c)
-   eight players only through the online lobby server, four on LAN.
-   *Recommendation:* (a), a small change to code that is already tested. Needs
-   the developer's agreement.
-6. **What the screen shows.** Two health bars fit today. Where do eight go, and
-   how do eight characters stay recognisable? *Recommendation:* try layouts as
-   pictures in MM2 first.
+4. **Sprites over the bars with two players too?** *Options:* (a) yes, so
+   co-op looks the same with any number of players; (b) only from three players
+   up, leaving two-player co-op as it is now. *Recommendation:* (a).
+5. **Telling eight characters apart.** There are only two characters, so up to
+   four or more players look alike, and so do their bars. *Options:* (a) the
+   P1-P8 labels above the characters, and the same number above each bar; (b)
+   also a colour for each player. *Recommendation:* (a) first, because weapons
+   already change a character's colours.
+
+### Answered
+
+- **Players on one computer:** up to eight, 2027-01-01.
+- **Eight players on a local network:** yes, by changing `recomp-net` in a patch
+  of our own, 2027-01-01.
+- **Where the bars go:** see "Health and weapon bars", 2027-01-01.
 
 ## Affected games
 
@@ -126,7 +186,13 @@ All six.
 ## Testing
 
 The design cites its evidence (plan findings, files and lines, counts). Each
-game's implementation plan defines its own tests.
+game's implementation plan defines its own tests. All of them include:
+
+- pictures with 2, 3, 4, 5 and 8 players, with and without weapons selected, and
+  during a boss fight;
+- an enemy and a moving platform passing in front of the bars;
+- the launcher with no, one and eight controllers: players 3 to 8 start
+  disconnected, and an old settings file keeps players 1 and 2.
 
 ## Outcome
 
