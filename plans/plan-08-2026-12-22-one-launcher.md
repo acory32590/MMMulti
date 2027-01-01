@@ -1,7 +1,7 @@
 # 2026-12-22 — One launcher for six games
 
-**Status:** Draft, goals 1-7 reworked 2027-01-01 from the developer's answers,
-waiting for review. Split from plan 5 (goals 3 and 6). The online fixes (goals
+**Status:** Goals 1-7 reworked 2027-01-01 from the developer's answers; both
+open questions answered the same day. Waiting for a go-ahead on chunk 1. Split from plan 5 (goals 3 and 6). The online fixes (goals
 8-12) were done first and are finished (PR #58, 2026-12-30).
 
 Each port has its own recomp-ui launcher: ROM picker, mods, controls and
@@ -19,8 +19,8 @@ The developer reworked goals 1, 3, 4, 5 and 6 and added 13 and 14 on
 | 1 | ROM folder and game dropdown | Chunk 2 |
 | 2 | Each game checks its own ROM | Done (plan 5b) |
 | 3 | Controls per player slot, set in the lobby | Chunk 3 |
-| 4 | Full-session logging for developers only | Open question 1 |
-| 5 | One window for launcher and game | Feasibility first, low priority |
+| 4 | Full-session logging for developers only | Chunk 1 |
+| 5 | One window for launcher and game | Dropped for now |
 | 6 | MM1's old widescreen tests | Dropped |
 | 7 | Return to the launcher from a running game | Chunk 5 |
 | 8-12 | Online lobbies | Done |
@@ -48,9 +48,12 @@ The developer reworked goals 1, 3, 4, 5 and 6 and added 13 and 14 on
 
    Mods, save states and saves are already separate for each game.
 4. **Full-session logging is for developers only.** No launcher switch and no
-   logging on by default for players. The short startup log stays.
-5. **One window** from the launcher into the game and back. Low priority; see
-   "One window: feasibility".
+   logging on by default for players. The short startup log stays. The "Replay
+   capture" mod still ships, but turned off; a tester can turn it on to report
+   a bug.
+5. **One window: dropped for now** (developer, 2027-01-01). The launcher and
+   the game keep their own windows. What was found out is kept under "One
+   window: what we know".
 6. **MM1's widescreen test items: dropped.** Widescreen is not supported.
 7. **Return to the launcher:** from a running game, the in-game menu goes back
    to the launcher without restarting the program, and any game can be
@@ -153,42 +156,31 @@ From reading the code; nothing below has been built.
 | 1 | One Mega Man 4 ROM choice already serves every game (`mods/shared-roms.txt`, PR #62). | The folder fills in that same list. |
 | 1 | The developer's own ROM folder holds both Mega Man 4 (USA), which works, and (USA) (Rev 1), which doesn't. | The file name alone can't decide. |
 | 3 | The launcher's controls screen edits one player row of the shared settings. Online play reads the row of the player's slot, or the one "Online controls" names. | Lobby controls need their own stored set, or they would change local co-op's. |
+| 4 | Replay capture is on by default, also in the v0.1 to v0.4 zips. It records the last hour of play; the developer's `build/play/diagnostics` has reached about 1 GB. | Change the default in `nesrecomp`. A mod choice that was already saved stays as it is, so existing copies keep recording until it is turned off there. |
 | 13 | The in-game menu has its own volume item, drawn by other code than the launcher's. | Two places to change. |
 | 14 | Online rooms already send "ready" for each player, but each launcher sets it by itself. The launcher can hold it back, as it does when a ROM is missing. | The button can use this. |
-| 14 | **LAN and Direct Join rooms have no "ready" at all:** a guest counts as ready on joining. That protocol is in `recomp-net`, a submodule MMMulti keeps unmodified. | Needs a message of our own. The largest unknown; chunk 4 starts with it. |
+| 14 | LAN and Direct Join rooms have no "ready" today: a guest counts as ready on joining. `recomp-net` has a newer kind of LAN room, not turned on in MMMulti, that does have it. recomp-ui already supports it (`lan_max_players`), with chat and mods. | Turn it on. It holds 2 to 4 players and can't swap two taken seats, which today's rooms can. Our own LAN fixes from PR #58 must be checked with it. |
 
-## One window: feasibility (goal 5)
+## One window: what we know (goal 5, dropped for now)
 
-**Possible, with one real unknown.** From the code:
+From the code, 2027-01-01, in case it comes back:
 
-- **Already there:** recomp-ui can run on a window the program owns
-  (`recomp_launcher_run_on_window`), and the program already goes from a game
-  back to the launcher after an online match.
-- **Needed in the engine:** the window must be created before the launcher and
-  outlive every game. Today the game creates its own, then destroys it and
-  shuts SDL down.
-- **Unknown: two graphics systems on one window.** The launcher draws with
-  OpenGL, and games draw with Direct3D 9 on the developer's computer. Whether
-  one window can switch between them, many times and on other computers, is
-  untested. If it can't, games would have to use OpenGL too, which means
-  testing speed, VSync and screen tearing again.
-- **Smaller questions:** the window size (the launcher and the game remember
-  different ones), fullscreen, and icon and title.
-
-**Cheaper alternative:** keep two windows, but open each where the last one
-was. Goal 7 doesn't need one window, so it goes first.
-
-**Study, if wanted after chunk 5:** a small test program switches one window
-between OpenGL and Direct3D 20 times and checks the picture each time. If that
-fails, compare Mega Man 4's speed and VSync under OpenGL. Then decide.
+- recomp-ui can run on a window the program owns
+  (`recomp_launcher_run_on_window`). The engine would have to create that
+  window first and keep it through every game.
+- **Unknown:** the launcher draws with OpenGL and games draw with Direct3D 9 on
+  the developer's computer. Whether one window can switch between them many
+  times is untested.
+- Goal 7 doesn't need it.
 
 ## Non-goals
 
 - Linking the games together (plans 5 and 5b).
 - Co-op behaviour (plans 6, 7 and 9); the launcher only shows each game's
   co-op options.
-- Online play for more than two players (plan 9). The Ready and Controls
-  buttons are made per player, so they can grow with it.
+- Online play for more than two players (plan 9, up to eight). The Ready and
+  Controls buttons are made per player, so they can grow with it.
+- One window for the launcher and the game (goal 5).
 - Widescreen, and different controls for each game.
 
 ## Design
@@ -221,8 +213,8 @@ fails, compare Mega Man 4's speed and VSync under OpenGL. Then decide.
 ### Ready (goal 14)
 
 - "Controls set" means the player opened the screen and pressed Done; changing
-  something isn't required. It lasts until they leave the room or change slot
-  (open question 2).
+  something isn't required. It is needed once per room, and again after changing
+  slots (developer, 2027-01-01).
 - Ready can be pressed again to take it back. It also clears after a match and
   when the host changes the game or the mods.
 - Messages, most important first:
@@ -240,34 +232,28 @@ fails, compare Mega Man 4's speed and VSync under OpenGL. Then decide.
 
 One pull request for each chunk, each tested by hand before the next.
 
-1. **Volume slider** (goal 13), in the launcher and the in-game menu. Small and
-   independent.
+1. **Volume slider** (goal 13), in the launcher and the in-game menu, and
+   **Replay capture off by default** (goal 4). Small and independent.
 2. **ROM folder and game dropdown** (goal 1).
 3. **Lobby controls** (goal 3), and "Online controls" removed from all six
    co-op mods. Saved choices for it are ignored.
-4. **Ready button** (goal 14). Starts with how a LAN or Direct Join guest tells
-   the host they are ready without changing `recomp-net`.
-5. **Return to the launcher** (goal 7), and the result of open question 1.
+4. **Ready button** (goal 14). Starts by turning on the newer LAN rooms and
+   checking that nothing today's rooms do is lost.
+5. **Return to the launcher** (goal 7).
 
-Goal 5 comes after these, if still wanted. The changes are in `nesrecomp`,
-`recomp-ui` and the six co-op mods, so they go in their patches.
+The changes are in `nesrecomp`, `recomp-ui` and the six co-op mods, so they go
+in their patches.
 
 ## Open questions
 
-1. **Replay recording in releases (goal 4).** Every game has a "Replay
-   capture" mod that is **on by default**, in the released zips too. It records
-   the last hour of play: inputs and save states. The developer's
-   `build/play/diagnostics` has reached about 1 GB. *Options:* (a) leave it out
-   of release zips and keep it in development builds; (b) ship it, off by
-   default; (c) keep it on. *Recommendation:* (b). It matches "developers only"
-   for normal play, but a tester can still be asked to turn it on for a bug.
-2. **How often must controls be confirmed (goal 14)?** *Options:* (a) once in
-   each room; (b) once ever, until the controls or slot change.
-   *Recommendation:* (a). It is one click and catches a controller that isn't
-   plugged in today.
+None.
 
 ### Answered
 
+- **Replay recording in releases:** shipped turned off; a tester can turn it on,
+  2027-01-01.
+- **How often controls must be confirmed:** once per room, and again after
+  changing slots, 2027-01-01.
 - **Returning to game select:** yes, 2026-12-27; goal 7.
 - **Pillow for MM1's item 11:** not needed; goal 6 is dropped, 2027-01-01.
 - **Shared or per-game controls:** shared by all six games; online controls
@@ -290,6 +276,7 @@ All six.
   launcher and in the in-game menu.
 - **Lobby controls:** host and guest, with a keyboard, with one controller and
   with two. The local controls are unchanged afterwards.
+- **Replay capture:** a fresh copy records nothing; turning it on records.
 - **Ready:** every message in the table, in LAN, Direct Join and online rooms;
   the host can't start early in any of them; a second match works.
 - Go from a game back to the launcher and into another game, and into the same

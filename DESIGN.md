@@ -40,15 +40,16 @@ upstream ports' releases. The player still selects their own ROM to play.
    (decided 2027-01-01).
 
 ### Milestones
-Set by the developer, 2026-12-30.
+Set by the developer, 2026-12-30; v1.0 raised from four to eight players
+2027-01-01.
 
 | Version | Milestone |
 |---------|-----------|
 | v0.1 | First test release: six games, two-player co-op. *Released 2026-12-30.* |
-| v1.0 | First release with four-player co-op (plan 9). |
+| v1.0 | First release with eight-player co-op (plan 9). |
 | v2.0 | First release with [Chaos Coop](#chaos-coop). |
 
-Work before four-player co-op, such as the launcher (plan 8), goes into v0.x
+Work before eight-player co-op, such as the launcher (plan 8), goes into v0.x
 releases.
 
 ### Features beyond the original games (opt-in via **Mods**)
@@ -59,9 +60,9 @@ A tick means it works in v0.1, apart from what the text says is still to come.
 | &#9745; | **Save states** | Save and load state at any point, and rewind. Remembering passwords (MM2–MM6) is an optional extra, not built. |
 | &#9745; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. In every game but MM3 (plan 9, open question 2). |
 | &#9745; | **Local co-op, two players** | Mega Man and Proto Man with independent health/weapons, in all six games; see [Co-op rules](#co-op-rules). |
-| &#9744; | **Local co-op, four players** | v1.0. Up to four players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P4" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Design: plan 9. |
+| &#9744; | **Co-op, eight players** | v1.0. Up to eight players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P8" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Design: plan 9. |
 | &#9745; | **Netplay, two players** | Online co-op over a local network or the internet. Little tested between real computers. |
-| &#9744; | **Netplay, four players** | Follows four-player local co-op. |
+| &#9744; | **Netplay, eight players** | v1.0. Lobbies for up to eight players. |
 | &#9744; | **Chaos Coop** | v2.0. Up to 50 players in one online lobby; see [Chaos Coop](#chaos-coop). |
 | &#9745; | **Cross-game mods** | MM4's charge shot in MM1–MM3 and slide in MM1–MM2. Weapons imported between games are still an idea. |
 
@@ -77,7 +78,7 @@ A tick means it works in v0.1, apart from what the text says is still to come.
   support it (decided 2026-12-27). Its code stays in place, so a build with
   `-DMMMULTI_WIDESCREEN=ON` can bring it back.
 - Split screen or a separate view per player in regular co-op. It always uses
-  one shared screen (decided 2026-12-28), with two players or four.
+  one shared screen (decided 2026-12-28), however many play.
   [Chaos Coop](#chaos-coop) is the exception: online only, with each player's
   screen following their own character (decided 2026-12-30). The upstream
   ports' other views had many glitches; their setting is removed, and their
@@ -274,14 +275,14 @@ The goal of v2.0. Decided so far (developer, 2026-12-30):
 - each player's screen follows their own character, not one shared screen;
 - a mode of its own: regular co-op keeps its rules.
 
-Everything else is to be decided, in a plan of its own after four-player
+Everything else is to be decided, in a plan of its own after eight-player
 co-op. What that plan has to solve first:
 
 - **One game world, many screens.** Regular co-op runs the original game once
   per frame, for one screen, and the players share its room, enemies and
   camera. Players far apart need enemies and rooms the game doesn't have
   loaded, and an NES game has few enemy slots.
-- **Players per lobby.** The online code allows 8 today
+- **Players per lobby.** The online library allows 8 today
   (`RNET_MAX_SLOTS` and `RNET_LOBBY_MAX_PLAYERS` in recomp-net), and every
   computer runs the same game from everyone's inputs. Whether that can work
   for 50 has to be tested, or replaced, before anything is built on it.
@@ -352,7 +353,7 @@ reference. The plans so far:
 7. `plans/plan-07-2026-12-22-coop-open-checks.md`: plan 4's open cells. *Done.*
 8. `plans/plan-08-2026-12-22-one-launcher.md`: one launcher for six games. Its
    online fixes are done; the launcher is next.
-9. `plans/plan-09-2026-12-22-four-player-coop.md`: the 4-player co-op design,
+9. `plans/plan-09-2026-12-22-eight-player-coop.md`: the 8-player co-op design,
    for v1.0.
 
 Chaos Coop (v2.0) gets its plan after these.
@@ -367,7 +368,7 @@ Original roadmap:
 5. **Launcher** — unified game select, controls, settings, hotkeys.
 6. **Quality of life** — save states (rewind and passwords optional),
    diagnostics/replay, flicker fix (required before co-op).
-7. **Enhancements** — local co-op (2 then 4 players), netplay (2 then 4
+7. **Enhancements** — local co-op and netplay (2 then 8
    players), cross-game mods.
 
 ---
