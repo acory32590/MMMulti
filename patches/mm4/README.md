@@ -37,6 +37,8 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 | **The host's co-op settings apply online again,** and stay locked during the session. | `register_mm4_net` in `mm4_net.c` | v0.3.0 (commit `f68a03d`) removed the line that registers them, while the code behind it stayed. MM2, MM5 and MM6 still register theirs. |
 | **A defeated player returns after the first boss door** when the other walks through it, as in MM2, if "Respawn at checkpoints" is on. It already worked where the corridor is a checkpoint; the Dr. Cossack and Dr. Wily stages have none there, and two robot master stages have it one screen too early. | `after_horizontal_scroll` in `mm4_coop.c` | The cartridge's room list marks the corridor and boss room (`$10`). A player defeated between the doors stays out at the second one. |
 | **A player can return under water.** In Dive Man's flooded boss corridor a defeated player never came back, and Select couldn't bring one back either. | `open_class`, used by `safe_arrival` in `mm4_coop.c` | The check for standing room accepted only open air (`$00`), not water (`$60`). |
+| **A player returning at a checkpoint above a ladder lands** (2026-12-31), as in Dust Man's and Skull Man's stages. Before, they hung there as a beam, and as they no longer counted as defeated, the boss door didn't bring them back either. | `safe_arrival` in `mm4_coop.c` | For one frame after a ladder the survivor is 5 pixels inside the floor. The partner was sent to that height, where the original's landing never ends. The return now waits for that frame to pass. MM5 lands the same way and has the same guard. |
+| **The weapon screen and the password screen after it are drawn whole** (2026-12-31). Before, pieces of the stage were drawn over both. | hooks `mm4.view.stage-end` (`$C7F6`) and `mm4.view.stage-start` (`$C65B`) in `mm4_view.c` | The co-op and "No flicker" picture kept going after the stage had ended. It now stops until the next stage starts. |
 | **Both players can walk on the ice in the first Dr. Cossack stage.** Before, a player standing still kept the other from getting going. | `addresses` in `mm4_coop.c` | The speed carried over ice (`$A3`–`$A8`) was shared; each player now has their own. Save states keep their size. |
 | **Player 2 walks at the normal speed after being hit.** Before, a hit left them at less than half speed until they slid, died or returned. | `private_step` in `mm4_coop.c` | The original's main loop (`$C788`) restores the walking speed every frame; the partner's step didn't. |
 | **A returned player is drawn where they stand.** Before, in a scrolled room, they were drawn up to about 120 pixels away and seemed to stand on nothing. | `start_arrival` in `mm4_coop.c` | The flag that places a body relative to the camera (`$528`, bit `$10`) was missing. |
@@ -59,6 +61,10 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
   returned player's placing and speed, and walking after a knockback; three
   of its four results fail on the previous build (player 1 was never slowed).
   The two picture fixes were checked by picture only.
+- **Checkpoints above a ladder (2026-12-31):** `tests/coop/options.py` (`--only
+  ladder`) climbs to the first checkpoint of Dust Man's and Skull Man's stages,
+  each player leading, with the partner out. All four cases fail on the previous
+  build. The weapon and password screens were checked by picture.
 - **Boss doors (2026-12-28):** `tests/coop/options.py` walks each player through
   both doors of the first Dr. Cossack stage with the partner out: option on,
   off, and defeated between the doors. On the previous build the two "on" cases

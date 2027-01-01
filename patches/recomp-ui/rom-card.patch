@@ -1,8 +1,132 @@
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index cde406a..c4bc076 100644
+index cde406a..e80599d 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
-@@ -18331,6 +18331,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -9397,6 +9397,47 @@ static void prompt_missing_mod_resources(LauncherModel* m,
+     }
+ }
+ 
++/* Switches a feature on. Some providers refuse one whose required file is not
++ * selected and verified yet; ask for that file and try again, so every mod
++ * list offers it, not only the page with a Files section. */
++static void enable_mod_feature_asking(LauncherModel* m,
++                                      const RecompLauncherCModFeature& feature,
++                                      bool in_lobby = false,
++                                      std::function<void()> on_enabled = nullptr) {
++    const auto* mods = m ? m->mods : nullptr;
++    if (!mods || !mods->feature_enable) return;
++    /* The page's own rule about when mods may change does not fit a lobby,
++     * where the host edits the room's plan. */
++    if (in_lobby ? mods->feature_enable(mods->ctx, feature.package_id, feature.id, 1)
++                 : launcher_mod_enable_feature(m, &feature, 1)) {
++        m->mod_status[0] = '\0';
++        if (on_enabled) on_enabled();
++        prompt_missing_mod_resources(m, feature.package_id, feature.id);
++        return;
++    }
++    mod_note_error(m);
++    if (!mods->feature_resource_count || !mods->feature_resource_get) return;
++    const int count = mods->feature_resource_count(mods->ctx, feature.package_id,
++                                                   feature.id);
++    for (int index = 0; index < count; ++index) {
++        RecompLauncherCModResource resource{};
++        if (!mods->feature_resource_get(mods->ctx, feature.package_id, feature.id,
++                                        index, &resource) ||
++            !resource.required || resource.verified ||
++            recomp_mod_resource_is_managed(&resource)) continue;
++        const std::string label = resource.label;
++        pick_mod_feature_resource(
++            m, feature.package_id, feature.id, resource,
++            [m, feature, in_lobby, on_enabled, label](const char* path, bool stored) {
++                if (stored) enable_mod_feature_asking(m, feature, in_lobby, on_enabled);
++                else if (!path)
++                    std::snprintf(m->mod_status, sizeof(m->mod_status),
++                                  "%s not selected. This mod needs it.", label.c_str());
++            });
++        return;
++    }
++}
++
+ /* One owner file (a source ROM, say) the lobby's mod plan needs from THIS
+  * peer before the match can start. */
+ struct LobbyMissingFile {
+@@ -12448,13 +12489,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+ 
+                 bool enabled = f.enabled != 0;
+                 if (ImGui::Checkbox("##en", &enabled)) {
+-                    if (mods->feature_enable(mods->ctx, f.package_id, f.id,
+-                                             enabled ? 1 : 0)) {
+-                        /* Publish immediately: peers must see the host's plan
+-                         * without waiting for an unrelated settings change. */
++                    /* Publish immediately: peers must see the host's plan
++                     * without waiting for an unrelated settings change. */
++                    if (enabled) {
++                        enabled = false; /* until its file is chosen */
++                        enable_mod_feature_asking(m, f, true, [np] {
++                            if (np->push_match_caps) np->push_match_caps(np->ctx);
++                        });
++                    } else if (mods->feature_enable(mods->ctx, f.package_id, f.id, 0)) {
+                         if (np->push_match_caps) np->push_match_caps(np->ctx);
+-                        if (enabled)
+-                            prompt_missing_mod_resources(m, f.package_id, f.id);
+                     } else {
+                         mod_note_error(m);
+                     }
+@@ -12475,6 +12518,39 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+                                        f.package_version);
+                 }
+ 
++                /* The file this mod reads (a source ROM): choose it here, so
++                 * nobody has to leave the lobby for the Mods page. */
++                const int files = mods->feature_resource_count && mods->feature_resource_get
++                    ? mods->feature_resource_count(mods->ctx, f.package_id, f.id) : 0;
++                for (int r = 0; r < files; ++r) {
++                    RecompLauncherCModResource resource{};
++                    if (!mods->feature_resource_get(mods->ctx, f.package_id, f.id,
++                                                    r, &resource) ||
++                        recomp_mod_resource_is_managed(&resource)) continue;
++                    ImGui::PushID(resource.id);
++                    ImGui::Indent(px(24));
++                    ImGui::AlignTextToFramePadding();
++                    ImGui::TextColored(col(resource.verified || !resource.required
++                                               ? th.text_muted : th.warn),
++                                       "%s: %s", resource.label,
++                                       resource.verified ? "selected"
++                                       : resource.path[0] ? resource.status
++                                                          : "not selected");
++                    if (resource.path[0] && ImGui::IsItemHovered())
++                        ImGui::SetTooltip("%s", resource.path);
++                    ImGui::SameLine();
++                    if (ImGui::SmallButton(resource.path[0] ? "Change file"
++                                                            : "Select file"))
++                        pick_mod_feature_resource(m, f.package_id, f.id, resource,
++                            [m, np](const char*, bool stored) {
++                                if (!stored) return;
++                                m->mod_status[0] = '\0';
++                                if (np->push_match_caps) np->push_match_caps(np->ctx);
++                            });
++                    ImGui::Unindent(px(24));
++                    ImGui::PopID();
++                }
++
+                 /* Options of an ENABLED feature are part of the plan, so they
+                  * belong here — a divergent option value is exactly the kind
+                  * of mismatch that only shows up as a mid-race desync. */
+@@ -14733,10 +14809,10 @@ struct ModFeatureListItem {
+ // One feature switch for the Mods page and the dashboard's Quick Mods card.
+ static void change_mod_feature(LauncherModel* m, const RecompLauncherCModFeature& feature,
+                                bool enabled) {
+-    if (!launcher_mod_enable_feature(m, &feature, enabled ? 1 : 0))
++    if (enabled)
++        enable_mod_feature_asking(m, feature);
++    else if (!launcher_mod_enable_feature(m, &feature, 0))
+         mod_note_error(m);
+-    else if (enabled)
+-        prompt_missing_mod_resources(m, feature.package_id, feature.id);
+     if (m->has_bios && m->bios_verify_for_rom_cb)
+         launcher_model_refresh_bios_status(m);
+ }
+@@ -18331,6 +18407,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
      g_boxart = launcher_texture_load(
          asset(m->boxart_path && m->boxart_path[0] ? m->boxart_path
                                                    : "assets/img/boxart.tga").c_str());
@@ -11,7 +135,7 @@ index cde406a..c4bc076 100644
      g_source_boxart_path.clear();
      if (m->fixed_controller && m->fixed_controller->image_path && m->fixed_controller->image_path[0])
          g_fixed_controller = launcher_texture_load(asset(m->fixed_controller->image_path).c_str());
-@@ -18567,6 +18569,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18567,6 +18645,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
              card_manager_ui::request_close(true);
          }
  
