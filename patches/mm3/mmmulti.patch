@@ -1075,7 +1075,7 @@ index 4eec5d7..bbef280 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
-index ebb3352..0961478 100644
+index ebb3352..0cd11c7 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-3-usa.coop/1.0.0/manifest.toml
 @@ -14,33 +14,15 @@ rom_crc32 = "603aaa57"
@@ -1113,7 +1113,7 @@ index ebb3352..0961478 100644
  id = "player-one"
  label = "Player one character"
  type = "choice"
-@@ -54,15 +36,30 @@ label = "Proto Man"
+@@ -54,28 +36,27 @@ label = "Proto Man"
  [[option]]
  feature = "coop"
  id = "wait-both"
@@ -1130,8 +1130,22 @@ index ebb3352..0961478 100644
  value = "on"
 -label = "Both players meet at the exit"
 +label = "Wait for both players"
-+[[option]]
-+feature = "coop"
+ [[option]]
+ feature = "coop"
+-id = "online-input"
+-label = "Online controls"
+-description = "Choose a local binding row before joining. The default follows your occupied room seat."
+-type = "choice"
+-default = "seat"
+-[[option.choice]]
+-value = "seat"
+-label = "My seat's bindings"
+-[[option.choice]]
+-value = "device1"
+-label = "Player 1 bindings"
+-[[option.choice]]
+-value = "device2"
+-label = "Player 2 bindings"
 +id = "checkpoint-respawn"
 +label = "Respawn at checkpoints"
 +description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
@@ -1144,9 +1158,6 @@ index ebb3352..0961478 100644
 +description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
 +type = "boolean"
 +default = true
- [[option]]
- feature = "coop"
- id = "online-input"
 diff --git a/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml
 index eb813c4..f266c31 100644
 --- a/mods/preloaded/packages/mega-man-3-usa.enhancement.weapons/1.0.0/manifest.toml

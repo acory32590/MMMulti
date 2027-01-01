@@ -100,7 +100,7 @@ index 4825e6e..f9e12f4 100644
  default_enabled = false
  
 diff --git a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
-index 08c3673..540c850 100644
+index 08c3673..f7aaa98 100644
 --- a/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-6-usa.coop/1.0.0/manifest.toml
 @@ -16,34 +16,15 @@ rom_crc32 = "988798a8"
@@ -139,12 +139,24 @@ index 08c3673..540c850 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -57,6 +38,22 @@ label = "Mega Man"
- value = "protoman"
- label = "Proto Man"
+@@ -59,25 +40,25 @@ label = "Proto Man"
  
-+[[option]]
-+feature = "coop"
+ [[option]]
+ feature = "coop"
+-id = "online-input"
+-label = "Online controls"
+-description = "Choose your local controls before joining a match. The default follows your occupied room seat."
+-type = "choice"
+-default = "seat"
+-[[option.choice]]
+-value = "seat"
+-label = "My seat's bindings"
+-[[option.choice]]
+-value = "device1"
+-label = "Player 1 bindings"
+-[[option.choice]]
+-value = "device2"
+-label = "Player 2 bindings"
 +id = "checkpoint-respawn"
 +label = "Respawn at checkpoints"
 +description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
@@ -158,11 +170,8 @@ index 08c3673..540c850 100644
 +description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
 +type = "boolean"
 +default = true
-+
+ 
  [[option]]
- feature = "coop"
- id = "online-input"
-@@ -78,6 +75,7 @@ label = "Player 2 bindings"
  feature = "coop"
  id = "wait-for-both"
  label = "Room transitions"

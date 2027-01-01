@@ -63,7 +63,10 @@ for the one before. Check: `tools/rom_folder_check.py`.
 - The lobby follows the selected ROM (`nes_host_lobby_rom_changed`).
 - Starting an online match saves the player's own mod choices, never the ones
   taken over from the host, so they are still there back in the lobby.
-- "Online controls" (`online-input`) is personal: not part of the shared mods.
+- **Lobby controls** (2027-01-01): each room slot has its own controls
+  (`CycOnlineControls`), set with the Controls button in the lobby and kept in
+  `config.ini` as `OnlineN...`. Until changed, a slot uses the local player with
+  the same number. They replace the co-op mods' "Online controls" option.
 - One person plays on each computer, so their controller always moves their
   character, whichever player it is set up as (`cyc_input_eval_online`).
 - No VSync in online matches. With it, a player whose game ran slightly ahead of

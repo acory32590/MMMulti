@@ -9,9 +9,9 @@ the room, and play a second match. Checks:
 - both join and play both matches, under the selected game's name;
 - each player's own mod choices and mod ROMs are saved, and are the same in
   the second match; the guest's file never takes the host's;
-- "Online controls" may differ between the two;
-- the guest's only controller moves the guest's character with the default
-  controls (player 1 on the keyboard).
+- the guest sets online controls in the room, with Start on another button. They
+  are used in the match and saved, and nobody's local controls change;
+- the guest's only controller moves the guest's character.
 
 Everything runs on 127.0.0.1. DIR holds ROM-derived output and must stay out of
 git; put it on C:. Passing games' folders are deleted. Exits 1 on a failure.
@@ -35,6 +35,7 @@ DIGEST_TICK = 400    # both players' states are compared after this frame
 # Controllers plugged into this PC, so that the virtual one is the only one.
 REAL_PADS = ('XINPUT_ENABLED', 'DIRECTINPUT_ENABLED', 'JOYSTICK_HIDAPI', 'JOYSTICK_RAWINPUT', 'JOYSTICK_WGI')
 TIMEOUT = 60
+PAD_Y = 4             # the launcher's number for a controller's Y button
 
 
 def packages(folder):
@@ -83,7 +84,8 @@ def setup(exe, out, game, role, last_game):
         coop = next(p for p in packages(here / 'mods' / g) if p[1] == 'coop')
         (here / 'mods' / g / 'state.toml').write_text(
             f'format_version = 1\n\n[[package]]\nid = "{coop[0]}"\nversion = "1.0.0"\n\n[[feature]]\n'
-            f'package_id = "{coop[0]}"\nid = "coop"\nenabled = true\n', encoding='utf-8')
+            f'package_id = "{coop[0]}"\nid = "coop"\nenabled = true\n\n[feature.values]\n'
+            'online-input = "device1"\n', encoding='utf-8')      # v0.4 had this option; it must be ignored
     (here / 'rom.cfg').write_text(str(ROMS / GAMES[last_game][1]) + '\n')
     return here
 
@@ -117,13 +119,14 @@ def check(exe, out, game, port):
     if charge is not None:
         charge_rom = [f'mod-select:{charge}', 'mod-enable:1']    # its ROM comes from the folder
     match = ['netplay:wait-players=2', 'netplay:wait-rtt=0']
-    host_script = [*choose, f'mod-option:{wait_both}:{wait_on}', 'mod-option:online-input:device1', *charge_rom, 'wait:5',
+    host_script = [*choose, f'mod-option:{wait_both}:{wait_on}', *charge_rom, 'wait:5',
                    f'netplay:host={room}', *match, 'netplay:play', 'netplay:wait-start', 'wait:150',
                    *match, 'netplay:play', 'netplay:wait-start', 'wait:90', 'quit']
     guest_script = [*choose, 'mod-option:checkpoint-respawn:false', *charge_rom, 'wait:120',
-                    f'netplay:join={room},0.0.0.0:{port + 1}',
+                    f'netplay:join={room},0.0.0.0:{port + 1}', 'netplay:wait-players=2',
+                    'netplay:controls', f'netplay:controls-pad=6,{PAD_Y}', 'netplay:controls-done',
                     'netplay:wait-start', 'netplay:wait-start', 'wait:30', 'quit']
-    procs = [start(host, host_script, None), start(guest, guest_script, '0 -\n60 start\n66 -\n120 start\n126 -\n180 dpright\n')]
+    procs = [start(host, host_script, None), start(guest, guest_script, '0 -\n60 y\n66 -\n120 y\n126 -\n180 y\n')]
     problems, hands_off = [], False
     deadline = time.monotonic() + TIMEOUT
     while any(p.poll() is None for p in procs) and time.monotonic() < deadline:
@@ -147,18 +150,28 @@ def check(exe, out, game, port):
         problems.append(f'host and guest were in different states: {states}')
     if states[1][0] == states[1][1]:
         problems.append("the guest's controller did nothing")
-    for role, here, mine in (('host', host, {wait_both: wait_on, 'online-input': 'device1'}),
+    for role, here, mine in (('host', host, {wait_both: wait_on}),
                              ('guest', guest, {'checkpoint-respawn': 'false'})):
         saved = (here / 'mods' / game / 'state.toml').read_text(encoding='utf-8')
         part = saved.split(f'package_id = "{features[coop][0]}"', 1)[1].split('[[', 1)[0]
         values = dict(re.findall(r'^([\w-]+) = "(.*)"', part.split('[feature.values]')[-1], re.M))
-        if {k: v for k, v in values.items() if k != 'id'} != mine:
+        if {k: v for k, v in values.items() if k not in ('id', 'online-input')} != mine:
             problems.append(f"{role}'s saved co-op choices are {values}, not {mine}")
         if charge is not None and (features[charge][2] not in saved or not re.search(
                 rf'package_id = "{re.escape(features[charge][0])}"\nid = "{features[charge][1]}"\nenabled = true', saved)):
             problems.append(f"{role}'s charge or its ROM was not saved")
         if Path((here / 'rom.cfg').read_text().strip()) != rom:
             problems.append(f"{role}'s game was not saved")
+        config = (here / 'config.ini').read_text(encoding='utf-8')
+        sections = {name: dict(re.findall(r'^(\w+) = (.*)$', body, re.M))
+                    for name, body in re.findall(r'^\[(.+?)\]\n((?:[^\[].*\n)*)', config, re.M)}
+        online = {k for k in config.split() if re.fullmatch(r'Online\dSource', k)}
+        if online != ({'Online2Source'} if role == 'guest' else set()):
+            problems.append(f"{role}'s saved online controls: {online}")
+        if role == 'guest' and sections.get('Gamepad.Online2', {}).get('start') != 'y':
+            problems.append("the guest's online Start button was not saved")
+        if sections['Gamepad.Player2'].get('start') != 'start':
+            problems.append(f"{role}'s local controls changed")
         log = (here / 'log.txt').read_text(errors='replace')
         for refused in re.findall(r'(?:Launcher script: |\[dbg\] netplay command ref|\[dbg\] unknown).*', log):
             problems.append(f'{role}: {refused}')

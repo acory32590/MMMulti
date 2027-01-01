@@ -752,7 +752,7 @@ index 5c8016d..b61b31a 100644
  
  [[plugin]]
 diff --git a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
-index f3a6564..69d8892 100644
+index f3a6564..b7af423 100644
 --- a/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-usa.coop/1.0.0/manifest.toml
 @@ -16,34 +16,15 @@ rom_crc32 = "6ee4bb0a"
@@ -791,7 +791,7 @@ index f3a6564..69d8892 100644
  [[option]]
  feature = "coop"
  id = "player-one"
-@@ -61,15 +42,32 @@ label = "Proto Man"
+@@ -61,28 +42,28 @@ label = "Proto Man"
  feature = "coop"
  id = "wait-both"
  label = "Room transitions"
@@ -806,8 +806,22 @@ index f3a6564..69d8892 100644
  value = "on"
  label = "Wait for both players"
  
-+[[option]]
-+feature = "coop"
+ [[option]]
+ feature = "coop"
+-id = "online-input"
+-label = "Online controls"
+-description = "Choose your local controls before joining a match. The default follows your occupied room seat."
+-type = "choice"
+-default = "seat"
+-[[option.choice]]
+-value = "seat"
+-label = "My seat's bindings"
+-[[option.choice]]
+-value = "device1"
+-label = "Player 1 bindings"
+-[[option.choice]]
+-value = "device2"
+-label = "Player 2 bindings"
 +id = "checkpoint-respawn"
 +label = "Respawn at checkpoints"
 +description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
@@ -821,10 +835,6 @@ index f3a6564..69d8892 100644
 +description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
 +type = "boolean"
 +default = true
-+
- [[option]]
- feature = "coop"
- id = "online-input"
 diff --git a/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml
 index 20a9ebc..313e40c 100644
 --- a/mods/preloaded/packages/mega-man-usa.enhancement.no-flicker/1.0.0/manifest.toml
