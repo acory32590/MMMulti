@@ -9,6 +9,7 @@ the room, and play a second match. Checks:
 - both join and play both matches, under the selected game's name;
 - each player's own mod choices and mod ROMs are saved, and are the same in
   the second match; the guest's file never takes the host's;
+- Play waits for the host's controls and the guest's Ready, in both matches;
 - the guest sets online controls in the room, with Start on another button. They
   are used in the match and saved, and nobody's local controls change;
 - the guest's only controller moves the guest's character.
@@ -119,13 +120,19 @@ def check(exe, out, game, port):
     if charge is not None:
         charge_rom = [f'mod-select:{charge}', 'mod-enable:1']    # its ROM comes from the folder
     match = ['netplay:wait-players=2', 'netplay:wait-rtt=0']
+    # 'hint=' waits for the red text beside Play or Ready; 'hint=' alone: Play can be pressed.
     host_script = [*choose, f'mod-option:{wait_both}:{wait_on}', *charge_rom, 'wait:5',
-                   f'netplay:host={room}', *match, 'netplay:play', 'netplay:wait-start', 'wait:150',
-                   *match, 'netplay:play', 'netplay:wait-start', 'wait:90', 'quit']
+                   f'netplay:host={room}', 'netplay:hint=Waiting_for_another', *match,
+                   'netplay:hint=Configure_controls_before_starting', 'netplay:controls', 'netplay:controls-done',
+                   'netplay:hint=Waiting_for_Player', 'netplay:hint=', 'netplay:play', 'netplay:wait-start', 'wait:30',
+                   *match, 'netplay:hint=Waiting_for_Player', 'netplay:hint=', 'netplay:play',
+                   'netplay:wait-start', 'wait:90', 'quit']
     guest_script = [*choose, 'mod-option:checkpoint-respawn:false', *charge_rom, 'wait:120',
                     f'netplay:join={room},0.0.0.0:{port + 1}', 'netplay:wait-players=2',
-                    'netplay:controls', f'netplay:controls-pad=6,{PAD_Y}', 'netplay:controls-done',
-                    'netplay:wait-start', 'netplay:wait-start', 'wait:30', 'quit']
+                    'netplay:hint=Configure_controls_before_readying',
+                    'netplay:controls', f'netplay:controls-pad=6,{PAD_Y}', 'netplay:controls-done', 'wait:60',
+                    'netplay:ready', 'netplay:wait-start', 'netplay:wait-players=2', 'wait:180',
+                    'netplay:ready', 'netplay:wait-start', 'wait:30', 'quit']
     procs = [start(host, host_script, None), start(guest, guest_script, '0 -\n60 y\n66 -\n120 y\n126 -\n180 y\n')]
     problems, hands_off = [], False
     deadline = time.monotonic() + TIMEOUT

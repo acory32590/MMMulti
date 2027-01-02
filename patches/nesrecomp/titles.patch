@@ -1686,7 +1686,7 @@ index ff6986f..5200d55 100644
 +    return s_count;
 +}
 diff --git a/runner/src/netplay/nes_host_lobby.c b/runner/src/netplay/nes_host_lobby.c
-index c1d7c13..4cef39d 100644
+index c1d7c13..b35294a 100644
 --- a/runner/src/netplay/nes_host_lobby.c
 +++ b/runner/src/netplay/nes_host_lobby.c
 @@ -50,6 +50,7 @@ void nes_runner_register_session_keys(void);   /* main_runner.c */
@@ -1697,7 +1697,19 @@ index c1d7c13..4cef39d 100644
  
  /* ---- match caps: the session configuration image ------------------------
   * ext holds a NUL-terminated full SHA-256 reference (50 characters). The
-@@ -251,12 +252,30 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
+@@ -234,6 +235,11 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
+                          ? NESRECOMP_INPUT_SEATS : NESRECOMP_GAME_PLAYERS);
+     h.slot_policy = nes_netplay_bundled_inputs() ? RECOMP_NETPLAY_SLOTS_HOST_FIRST : RECOMP_NETPLAY_SLOTS_SEAT;
+     h.input_player = 0;
++    /* recomp-net's LAN rooms with a ready state per player, for the lobby's
++     * Ready button; MMMulti's spare seat keeps the seat trades. */
++    h.lan_max_players = h.max_players > 3 ? 3 : h.max_players;
++    h.lan_seat_swaps = 1;
++    h.ready_button = 1;
+     h.exe_dir_path = exe_dir_path;
+     h.name_store = name_store;
+     h.name_load = name_load;
+@@ -251,12 +257,30 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
      if (recomp_netplay_host_init(&h) != 0)
          return NULL;
      s_inited = 1;
