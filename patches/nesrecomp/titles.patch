@@ -1,3 +1,19 @@
+diff --git a/docs/NETPLAY.md b/docs/NETPLAY.md
+index bf569ab..01914c2 100644
+--- a/docs/NETPLAY.md
++++ b/docs/NETPLAY.md
+@@ -209,8 +209,9 @@ twice. Turbo is refused online.
+   `nes_netplay_seat_point_leave()` from its restore. Online play then needs
+   that feature in the committed plan, every peer plays `players` seats (one
+   player per instance), the occupied-seat capability exchange is required,
+-  and the local binding row follows the feature's `online-input` choice
+-  (`seat`, or `device1`..`device4`). The Mega Man titles use it.
++  and the controls are those of the peer's room seat: the online controls set
++  in the room (`CycOnlineControls`), else the local player with that number.
++  The Mega Man titles use it.
+ - **SRAM**: host-authoritative, transferred before any guest code runs
+   (`nes_netplay_boot_barrier`; RNET_STATE_OP_SRAM); guests persist only to
+   `saves/netplay/`.
 diff --git a/runner/cyc/cyc.cmake b/runner/cyc/cyc.cmake
 index a63eb2c..44878de 100644
 --- a/runner/cyc/cyc.cmake
@@ -146,7 +162,7 @@ index c5dcb56..fabcea2 100644
      cyc_diagnostics_exit(result);
      return result;
 diff --git a/runner/cyc/cyc_input.c b/runner/cyc/cyc_input.c
-index 1519bfc..10a5b90 100644
+index 1519bfc..a5fa210 100644
 --- a/runner/cyc/cyc_input.c
 +++ b/runner/cyc/cyc_input.c
 @@ -248,7 +248,25 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
@@ -205,7 +221,7 @@ index 1519bfc..10a5b90 100644
          for (int i = 0; i < CYC_GAME_BUTTONS; i++) {
              const CycBinding *pb = &b->game_button[p][i];
              bool on = b->source[p] == 1 && key_down(f, pb->key) && !key_taken[pb->key];
-@@ -330,7 +354,13 @@ void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState
+@@ -330,7 +354,25 @@ void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState
                  on = pad_down(&devices[pad], pb->pad, threshold, &m) && !(m & pad_taken[pad]) &&
                      !(CYC_PAD_IS_AXIS(pb->pad) && axis_taken[pad] == pb->pad);
              }
@@ -218,20 +234,58 @@ index 1519bfc..10a5b90 100644
 +void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out) { eval(b, f, -1, out); }
 +void cyc_input_eval_online(const CycBindings *b, const CycInputFrame *f, int row, CycInputState *out)
 +{
++    if (row >= 0 && row < CYC_INPUT_PLAYERS && b->online[row].set) {
++        const CycOnlineControls *o = &b->online[row];
++        CycBindings mine = *b;
++        for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) mine.source[p] = 0;
++        mine.source[row] = o->source;
++        mine.deadzone[row] = o->deadzone;
++        memcpy(mine.device[row], o->device, sizeof(mine.device[row]));
++        memcpy(mine.button[row], o->button, sizeof(mine.button[row]));
++        memcpy(mine.game_button[row], o->game_button, sizeof(mine.game_button[row]));
++        eval(&mine, f, row, out);
++        return;
++    }
 +    eval(b, f, row, out);
 +}
 diff --git a/runner/cyc/cyc_input.h b/runner/cyc/cyc_input.h
-index bf44ed0..ef5acd8 100644
+index bf44ed0..2a4efa6 100644
 --- a/runner/cyc/cyc_input.h
 +++ b/runner/cyc/cyc_input.h
-@@ -135,6 +135,12 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
+@@ -83,6 +83,15 @@ typedef struct {
+     int pad;   /* portable encoding, 0 = unbound */
+ } CycBinding;
+ 
++/* MMMulti: a room slot's own controls for online matches. Not set: the slot
++ * uses the local player with the same number. */
++typedef struct {
++    int  set, source, deadzone;
++    char device[40];
++    CycBinding button[CYC_INPUT_BUTTONS];
++    CycBinding game_button[CYC_GAME_BUTTONS];
++} CycOnlineControls;
++
+ typedef struct {
+     int  source[CYC_INPUT_PLAYERS];            /* 0 none, 1 keyboard, 2 gamepad */
+     char device[CYC_INPUT_PLAYERS][40];        /* preferred controller GUID ("" = any free one) */
+@@ -91,6 +100,7 @@ typedef struct {
+     CycBinding shortcut[CYC_SC_COUNT];
+     CycBinding game_button[CYC_INPUT_PLAYERS][CYC_GAME_BUTTONS];
+     unsigned shortcut_off;                     /* bitmask to deactivate CycShortcuts the system cannot use */
++    CycOnlineControls online[CYC_INPUT_PLAYERS];
+ } CycBindings;
+ 
+ void cyc_bindings_default(CycBindings *b);
+@@ -135,6 +145,14 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
  
  void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out);
  
 +/* Online: one person plays here, as player `row`, and nobody else needs a
 + * controller. That row keeps the pad cyc_input_assign gives it; without one it
 + * takes any connected pad, also one another row would use offline. A row set to
-+ * None uses the first row that isn't. The other rows are as in cyc_input_eval. */
++ * None uses the first row that isn't. The other rows are as in cyc_input_eval.
++ * With the row's online controls set, those are used instead, and no local row
++ * keeps a controller from them. */
 +void cyc_input_eval_online(const CycBindings *b, const CycInputFrame *f, int row, CycInputState *out);
 +
  #ifdef __cplusplus
@@ -486,6 +540,111 @@ index fd0bef3..dcce02b 100644
  bool cyc_session_prepare_options(void)
  {
      if (s_options_prepared) return true;
+diff --git a/runner/cyc/cyc_settings.c b/runner/cyc/cyc_settings.c
+index b18ddc3..8df4ad2 100644
+--- a/runner/cyc/cyc_settings.c
++++ b/runner/cyc/cyc_settings.c
+@@ -138,6 +138,7 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+     char line[1024];
+     Section sec = SEC_NONE;
+     int player = -1;           /* in [Keyboard.PlayerN] / [Gamepad.PlayerN]; -1: shortcuts */
++    bool online = false;       /* in [Keyboard.OnlineN] / [Gamepad.OnlineN] */
+     int lineno = 0;
+     while (fgets(line, sizeof(line), f)) {
+         ++lineno;
+@@ -149,6 +150,7 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+             const char *name = t + 1;
+             sec = SEC_NONE;
+             player = -1;
++            online = false;
+             if (eq_ci(name, "Display")) sec = SEC_DISPLAY;
+             else if (eq_ci(name, "Zapper")) sec = SEC_ZAPPER;
+             else if (eq_ci(name, "Audio")) sec = SEC_AUDIO;
+@@ -164,6 +166,8 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+                 if (eq_ci(which, "Shortcuts")) player = -1;
+                 else if (!strncmp(which, "Player", 6) && which[6] >= '1' && which[6] < '1' + CYC_INPUT_PLAYERS &&
+                          !which[7]) player = which[6] - '1';
++                else if (!strncmp(which, "Online", 6) && which[6] >= '1' && which[6] < '1' + CYC_INPUT_PLAYERS &&
++                         !which[7]) { player = which[6] - '1'; online = true; }
+                 else sec = SEC_NONE;
+             }
+             continue;
+@@ -222,6 +226,13 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+                 else if (eq_ci(what, "Deadzone")) bad = !parse_int(val, &v) || (s->bind.deadzone[p] = clampi(v, 0, 100), 0);
+                 else if (eq_ci(what, "Device")) snprintf(s->bind.device[p], sizeof(s->bind.device[p]), "%s", val);
+             }
++            if (!strncmp(key, "Online", 6) && key[6] >= '1' && key[6] < '1' + CYC_INPUT_PLAYERS) {
++                CycOnlineControls *o = &s->bind.online[key[6] - '1'];
++                const char *what = key + 7;
++                if (eq_ci(what, "Source")) bad = !parse_int(val, &v) || (o->source = clampi(v, 0, 2), o->set = 1, 0);
++                else if (eq_ci(what, "Deadzone")) bad = !parse_int(val, &v) || (o->deadzone = clampi(v, 0, 100), 0);
++                else if (eq_ci(what, "Device")) snprintf(o->device, sizeof(o->device), "%s", val);
++            }
+             break;
+         case SEC_GAME:
+             if (eq_ci(key, "ViewMode")) bad = !parse_int(val, &v) || (s->view_mode = clampi(v, 0, 2), 0);
+@@ -254,7 +265,12 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+         case SEC_KEYS:
+         case SEC_PADS: {
+             CycBinding *target = NULL;
+-            if (player >= 0) {
++            if (online) {
++                for (int i = 0; i < CYC_INPUT_BUTTONS; ++i)
++                    if (eq_ci(key, cyc_button_key(i))) target = &s->bind.online[player].button[i];
++                for (int i = 0; i < CYC_GAME_BUTTONS; ++i)
++                    if (eq_ci(key, cyc_game_button_key(i))) target = &s->bind.online[player].game_button[i];
++            } else if (player >= 0) {
+                 for (int i = 0; i < CYC_INPUT_BUTTONS; ++i)
+                     if (eq_ci(key, cyc_button_key(i))) target = &s->bind.button[player][i];
+                 for (int i = 0; i < CYC_GAME_BUTTONS; ++i)
+@@ -299,6 +315,10 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+     for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
+         fprintf(f, "Player%dSource = %d\nPlayer%dDevice = %s\nPlayer%dDeadzone = %d\n", p + 1, s->bind.source[p], p + 1,
+                 s->bind.device[p], p + 1, s->bind.deadzone[p]);
++    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
++        if (s->bind.online[p].set)
++            fprintf(f, "Online%dSource = %d\nOnline%dDevice = %s\nOnline%dDeadzone = %d\n", p + 1,
++                    s->bind.online[p].source, p + 1, s->bind.online[p].device, p + 1, s->bind.online[p].deadzone);
+     fprintf(f, "[Launcher]\nSkipLauncher = %d\n", s->skip_launcher);
+     fprintf(f, "[Rewind]\nEnabled = %d\nDepth = %d\nInterval = %d\n", s->rewind_enabled, s->rewind_depth, s->rewind_interval);
+     fprintf(f,"[Netplay]\nPlayerName = %s\n",s->netplay_player_name);
+@@ -333,6 +353,22 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+             fprintf(f, "%s = %s\n", cyc_game_button_key(i), text);
+         }
+     }
++    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) {
++        const CycOnlineControls *o = &s->bind.online[p];
++        if (!o->set) continue;
++        fprintf(f, "[Keyboard.Online%d]\n", p + 1);
++        for (int i = 0; i < CYC_INPUT_BUTTONS + CYC_GAME_BUTTONS; ++i) {
++            bool game_key = i >= CYC_INPUT_BUTTONS;
++            cyc_key_text(game_key ? o->game_button[i - CYC_INPUT_BUTTONS].key : o->button[i].key, text, sizeof(text));
++            fprintf(f, "%s = %s\n", game_key ? cyc_game_button_key(i - CYC_INPUT_BUTTONS) : cyc_button_key(i), text);
++        }
++        fprintf(f, "[Gamepad.Online%d]\n", p + 1);
++        for (int i = 0; i < CYC_INPUT_BUTTONS + CYC_GAME_BUTTONS; ++i) {
++            bool game_key = i >= CYC_INPUT_BUTTONS;
++            cyc_pad_text(game_key ? o->game_button[i - CYC_INPUT_BUTTONS].pad : o->button[i].pad, text, sizeof(text));
++            fprintf(f, "%s = %s\n", game_key ? cyc_game_button_key(i - CYC_INPUT_BUTTONS) : cyc_button_key(i), text);
++        }
++    }
+     fprintf(f, "[Keyboard.Shortcuts]\n");
+     for (int i = 0; i < CYC_SC_COUNT; ++i) {
+         cyc_key_text(s->bind.shortcut[i].key, text, sizeof(text));
+diff --git a/runner/cyc/cyc_settings.h b/runner/cyc/cyc_settings.h
+index 79e882a..812b551 100644
+--- a/runner/cyc/cyc_settings.h
++++ b/runner/cyc/cyc_settings.h
+@@ -17,6 +17,9 @@
+  *              Bios = the FDS BIOS file the player chose (the launcher's
+  *              Select BIOS...), empty to look for one (cyc_fds_bios.h)
+  *   [Keyboard.PlayerN] / [Gamepad.PlayerN]   a = Z ... (cyc_input.h names)
++ *   [Input] OnlineNSource / OnlineNDevice / OnlineNDeadzone and
++ *   [Keyboard.OnlineN] / [Gamepad.OnlineN]   room slot N's own controls, only
++ *              written once the player changed them (CycOnlineControls)
+  *   [Keyboard.Shortcuts] / [Gamepad.Shortcuts]  disk = D, menu = Escape ...
+  *   [Game]     ViewMode (a game's view modes, cyc_host_extras.h), then the
+  *              game's own keys (CycSettingsGame)
 diff --git a/runner/cyc/cyc_state.c b/runner/cyc/cyc_state.c
 index 0385fc5..74621f0 100644
 --- a/runner/cyc/cyc_state.c
@@ -974,7 +1133,7 @@ index 0000000..59a7a6a
 +}
 +#endif
 diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
-index d27a692..0224789 100644
+index d27a692..52f8900 100644
 --- a/runner/cyc/cyc_ui_launcher.c
 +++ b/runner/cyc/cyc_ui_launcher.c
 @@ -9,6 +9,7 @@
@@ -1027,7 +1186,49 @@ index d27a692..0224789 100644
  #ifndef CYC_GAME_PLAYERS
  #define CYC_GAME_PLAYERS CYC_INPUT_PLAYERS
  #endif
-@@ -324,7 +360,11 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+@@ -114,6 +150,20 @@ static void to_launcher(const CycSettings *s, RecompLauncherCSettings *io, const
+             io->player_key_bind[p][b] = s->bind.button[p][SPEC_TO_CYC[b]].key;
+             io->player_pad_bind[p][b] = s->bind.button[p][SPEC_TO_CYC[b]].pad;
+         }
++        const CycOnlineControls *o = &s->bind.online[p];
++        RecompLauncherCOnlineControls *to = &io->online_controls[p];
++        to->set = o->set;
++        to->src = o->source;
++        to->deadzone = o->deadzone;
++        snprintf(to->guid, sizeof(to->guid), "%s", o->device);
++        for (int b = 0; b < 8; ++b) {
++            to->key_bind[b] = o->button[SPEC_TO_CYC[b]].key;
++            to->pad_bind[b] = o->button[SPEC_TO_CYC[b]].pad;
++        }
++        for (int b = 0; b < CYC_GAME_BUTTONS; ++b) {
++            to->extra_key[b] = o->game_button[b].key;
++            to->extra_pad[b] = o->game_button[b].pad;
++        }
+     }
+     for (int i = 0; i < count; ++i) {
+         io->assist_key_bind[i] = s->bind.shortcut[shortcuts[i]].key;
+@@ -162,6 +212,20 @@ static void from_launcher(const RecompLauncherCSettings *io, CycSettings *s, con
+             s->bind.button[p][SPEC_TO_CYC[b]].key = io->player_key_bind[p][b];
+             s->bind.button[p][SPEC_TO_CYC[b]].pad = io->player_pad_bind[p][b];
+         }
++        const RecompLauncherCOnlineControls *o = &io->online_controls[p];
++        CycOnlineControls *to = &s->bind.online[p];
++        to->set = o->set;
++        to->source = o->src < 0 ? 0 : o->src > 2 ? 2 : o->src;
++        to->deadzone = o->deadzone < 0 ? 0 : o->deadzone > 100 ? 100 : o->deadzone;
++        snprintf(to->device, sizeof(to->device), "%s", o->guid);
++        for (int b = 0; b < 8; ++b) {
++            to->button[SPEC_TO_CYC[b]].key = o->key_bind[b];
++            to->button[SPEC_TO_CYC[b]].pad = o->pad_bind[b];
++        }
++        for (int b = 0; b < CYC_GAME_BUTTONS; ++b) {
++            to->game_button[b].key = o->extra_key[b];
++            to->game_button[b].pad = o->extra_pad[b];
++        }
+     }
+     for (int i = 0; i < count; ++i) {
+         s->bind.shortcut[shortcuts[i]].key = io->assist_key_bind[i];
+@@ -324,7 +388,14 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
      /* The Mods screen (a game built with mods; recomp-ui's RECOMP_UI_ENABLE_MODS). */
      gi.mods = (const RecompLauncherCModProvider *)cyc_diagnostics_provider(mods);
  #if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
@@ -1037,6 +1238,9 @@ index d27a692..0224789 100644
 +#ifdef NESRECOMP_CYC_TITLES
 +    gi.rom_card_cb = cyc_title_card;
 +    gi.game_library = &s_library;
++    gi.online_controls = 1;
++    gi.online_extra_first = count;
++    gi.online_extra_count = CYC_GAME_BUTTONS;
  #endif
      gi.default_settings = &defaults;
      gi.assist_binding_labels = shortcut_labels;
@@ -1075,10 +1279,27 @@ index b871df8..9a1e4b9 100644
          ppu.addr_latch = !ppu.addr_latch;
          break;
 diff --git a/runner/cyc/input_test.c b/runner/cyc/input_test.c
-index f3fb0c5..60704e1 100644
+index f3fb0c5..bde49e3 100644
 --- a/runner/cyc/input_test.c
 +++ b/runner/cyc/input_test.c
-@@ -514,6 +514,49 @@ static void game_actions(const char *dir)
+@@ -372,9 +372,16 @@ static void persistence(const char *dir)
+         s.bind.shortcut[i].key = SDL_SCANCODE_F1 + i;
+         s.bind.shortcut[i].pad = i == 2 ? 0 : CYC_PAD_BUTTON(SDL_CONTROLLER_BUTTON_Y + i);
+     }
++    CycOnlineControls *on = &s.bind.online[1];
++    on->set = 1; on->source = 1; on->deadzone = 44;
++    snprintf(on->device, sizeof on->device, "pad-x");
++    for (int i = 0; i < CYC_INPUT_BUTTONS; ++i) on->button[i] = s.bind.button[0][i];
++    on->game_button[0].key = SDL_SCANCODE_Q;
++    on->game_button[1].pad = CYC_PAD_AXIS(4, 1);
+     CHECK(cyc_settings_save(&s, path, NULL));
+     cyc_settings_default(&back);
+     CHECK(cyc_settings_load(&back, path, stderr, NULL));
++    CHECK(!back.bind.online[0].set && !memcmp(&back.bind.online[1], on, sizeof *on));
+     CHECK(back.window_scale == 5 && back.fullscreen == 2 && back.integer_scale == 0 && back.linear_filter == 1);
+     CHECK(back.audio_enabled == 0 && back.volume == 35 && back.skip_launcher == 1);
+     CHECK(back.audio_synthesis == 1);
+@@ -514,6 +521,63 @@ static void game_actions(const char *dir)
      CHECK(!strcmp(back.input_profile, profile.id)); remove(path);
  }
  
@@ -1114,6 +1335,20 @@ index f3fb0c5..60704e1 100644
 +    b.source[1] = 1;
 +    cyc_input_eval_online(&b, &f, 1, &st);
 +    if (CYC_INPUT_PLAYERS == 2) CHECK(st.player_pad[1] == 1 && st.buttons[1] == 0x80);   /* else row 3 has it */
++    /* the slot's own online controls win, take any controller, and leave the local rows alone */
++    cyc_bindings_default(&b);
++    b.source[0] = 2; snprintf(b.device[0], sizeof b.device[0], "pad-b");
++    b.online[1].set = 1; b.online[1].source = 2; b.online[1].deadzone = 30;
++    snprintf(b.online[1].device, sizeof b.online[1].device, "pad-b");
++    b.online[1].button[2].pad = CYC_PAD_BUTTON(SDL_CONTROLLER_BUTTON_A);
++    b.online[1].game_button[1].pad = CYC_PAD_BUTTON(SDL_CONTROLLER_BUTTON_A);
++    cyc_input_eval_online(&b, &f, 1, &st);
++    CHECK(st.player_pad[1] == 1 && st.buttons[1] == 0x20 && st.game_buttons[1] == 2 && st.buttons[0] == 0);
++    cyc_input_eval_online(&b, &f, 0, &st);
++    CHECK(st.buttons[0] == 0x80);                   /* slot 1 has none: local controls */
++    cyc_input_eval(&b, &f, &st);
++    CHECK(st.buttons[0] == 0x80);                   /* offline: never used */
++    cyc_bindings_default(&b);
 +    /* nothing connected, or every row off */
 +    f = frame(0);
 +    cyc_input_eval_online(&b, &f, 1, &st);
@@ -1128,7 +1363,7 @@ index f3fb0c5..60704e1 100644
  static void fullscreen_chord(void)
  {
      CycBindings b; cyc_bindings_default(&b);
-@@ -561,6 +604,7 @@ int main(int argc, char **argv)
+@@ -561,6 +625,7 @@ int main(int argc, char **argv)
      text_forms();
      defaults();
      evaluation();
@@ -1231,7 +1466,7 @@ index 187fee8..04b0dba 100644
 +    return s_count;
 +}
 diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
-index b0ba382..8344d42 100644
+index b0ba382..eb82020 100644
 --- a/runner/src/mod_runtime.cpp
 +++ b/runner/src/mod_runtime.cpp
 @@ -1554,6 +1554,73 @@ bool read_file(const fs::path& path, std::vector<uint8_t>& out,
@@ -1308,30 +1543,7 @@ index b0ba382..8344d42 100644
  uint32_t rol32(uint32_t value, unsigned bits) {
      return (value << bits) | (value >> (32 - bits));
  }
-@@ -2371,8 +2438,12 @@ std::vector<const Package*> catalog_packages(Runtime& runtime) {
-     return result;
- }
- 
-+/* A choice about this player's own controls, not about the game: it never
-+ * leaves this computer (nes_netplay_seat.c reads it here). */
-+bool option_personal(const Option& option) { return option.id == "online-input"; }
-+
- /* The set an online session runs: one line per enabled feature, options
-- * sorted by id, "(none)\n" if empty. Every enabled feature counts (peers run
-+ * sorted by id, "(none)\n" if empty. Personal options are not part of it. Every enabled feature counts (peers run
-  * the same build, so the engine's and the title's own packages are the same
-  * bytes on both) except a local-only one, which online sessions leave out. */
- std::string effective_set_text(Runtime& runtime) {
-@@ -2384,7 +2455,7 @@ std::string effective_set_text(Runtime& runtime) {
-             text += package->id + "@" + package->version + "/" + feature.id;
-             std::map<std::string, std::string> options;
-             for (const Option& option : package->options)
--                if (option.feature_id == feature.id)
-+                if (option.feature_id == feature.id && !option_personal(option))
-                     options[option.id] = option_value(runtime, *package, feature, option);
-             for (const auto& [id, value] : options) text += " " + id + "=" + value;
-             text += "\n";
-@@ -3119,6 +3190,9 @@ int provider_feature_resource_set_path(
+@@ -3119,6 +3186,9 @@ int provider_feature_resource_set_path(
          state().error = resource->label + ": " + verdict.status;
          return 0;
      }
@@ -1341,7 +1553,7 @@ index b0ba382..8344d42 100644
      state().error.clear();
      return 1;
  }
-@@ -3242,6 +3316,9 @@ bool mod_runtime_initialize(const fs::path& root,
+@@ -3242,6 +3312,9 @@ bool mod_runtime_initialize(const fs::path& root,
       * without its newly declared owner ROM. Preserve the path, but fail closed
       * to a disabled selection until the user verifies and enables it again. */
      migrate_feature_selections(runtime);
@@ -1351,7 +1563,7 @@ index b0ba382..8344d42 100644
      disable_invalid_persisted_features(runtime);
      runtime.validation = validate(runtime);
      runtime.initialized = true;
-@@ -3249,9 +3326,30 @@ bool mod_runtime_initialize(const fs::path& root,
+@@ -3249,9 +3322,30 @@ bool mod_runtime_initialize(const fs::path& root,
      return true;
  }
  
@@ -1382,7 +1594,7 @@ index b0ba382..8344d42 100644
      /* An offline PLAY runs the player's own selection, never a host's set
       * adopted for a session that did not start. */
      if (persist) end_temporary(runtime);
-@@ -3359,7 +3457,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
+@@ -3359,7 +3453,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
          set_error(error, runtime.error);
          return false;
      }
@@ -1391,7 +1603,7 @@ index b0ba382..8344d42 100644
      if (persist && !save_state(runtime, &runtime.error)) {
          runtime.committed_external_rom_paths.clear();
          runtime.committed_hd = {};
-@@ -3680,9 +3778,27 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
+@@ -3680,9 +3774,27 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
          rom_path ? fs::path(rom_path) : fs::path(), &error) ? 1 : 0;
  }
  
@@ -1421,7 +1633,7 @@ index b0ba382..8344d42 100644
  extern "C" int nes_mod_runtime_commit_netplay_c(const char* rom_path) {
      std::string error;
      return NESRecomp::mod_runtime_commit_plan(
-@@ -4062,3 +4178,30 @@ nes_mod_runtime_launcher_provider_c(void) {
+@@ -4062,3 +4174,30 @@ nes_mod_runtime_launcher_provider_c(void) {
      return nullptr;
  #endif
  }
@@ -1530,6 +1742,61 @@ index baddae1..42f3ef3 100644
  void nes_host_lobby_shutdown(void);
  /* A launch -> the runner's session config (session image from the caps). */
  int  nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
+diff --git a/runner/src/netplay/nes_netplay_seat.c b/runner/src/netplay/nes_netplay_seat.c
+index 67c91fc..21a9cc2 100644
+--- a/runner/src/netplay/nes_netplay_seat.c
++++ b/runner/src/netplay/nes_netplay_seat.c
+@@ -8,22 +8,9 @@
+ #include "mod_runtime.h"
+ #endif
+ 
+-static int binding_row(const char *package, const char *feature)
+-{
+-    char input[16] = "seat";
+-#if NESRECOMP_ENABLE_MODS
+-    if (!nes_mod_option_value(package, feature, "online-input", input, sizeof input))
+-        snprintf(input, sizeof input, "seat");
+-#else
+-    (void)package; (void)feature;
+-#endif
+-    if (!strncmp(input, "device", 6) && input[6] >= '1' && input[6] <= '4' && !input[7])
+-        return input[6] - '1';
+-    return nes_netplay_local_slot();
+-}
+-
+ int nes_netplay_seat_point_enter(const char *package, const char *feature, int players)
+ {
++    (void)package; (void)feature;
+ #if NESRECOMP_ENABLE_MODS
+     if (!nes_mod_feature_selected(package, feature)) {
+         fprintf(stderr, "[netplay] turn on %s / %s in Mods before opening or joining a room\n", package, feature);
+@@ -31,7 +18,7 @@ int nes_netplay_seat_point_enter(const char *package, const char *feature, int p
+     }
+ #endif
+     if (!getenv("NES_NET_INPUT_PLAYER"))
+-        nes_netplay_set_input_player(binding_row(package, feature));
++        nes_netplay_set_input_player(nes_netplay_local_slot());
+     nes_netplay_require_capabilities(1);
+     nes_netplay_require_player_count(players);
+     return 1;
+diff --git a/runner/src/netplay/nes_netplay_seat.h b/runner/src/netplay/nes_netplay_seat.h
+index ae56940..8d79682 100644
+--- a/runner/src/netplay/nes_netplay_seat.h
++++ b/runner/src/netplay/nes_netplay_seat.h
+@@ -6,10 +6,9 @@
+  *
+  *   enter: every peer plays `players` seats (one player per instance online),
+  *          the occupied-seat capability exchange is required, and this
+- *          peer's local binding row follows the feature's "online-input"
+- *          choice: "seat" (default: the binding row of this peer's room
+- *          seat) or "device1".."device4" (that binding row). The environment
+- *          variable NES_NET_INPUT_PLAYER, when set, still decides.
++ *          peer uses the controls of its room seat's number (the seat's own
++ *          online controls, or the local player's: cyc_input.h). The
++ *          environment variable NES_NET_INPUT_PLAYER, when set, decides.
+  *   leave: the offline defaults come back (no required capabilities or
+  *          player count, the configured binding row).
+  *
 diff --git a/runner/src/rollback/nes_session_config.c b/runner/src/rollback/nes_session_config.c
 index e05a6ac..de81b0f 100644
 --- a/runner/src/rollback/nes_session_config.c

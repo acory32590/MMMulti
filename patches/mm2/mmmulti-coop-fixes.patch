@@ -211,7 +211,7 @@ index 8f1dc61..0000000
 -type = "boolean"
 -default = false
 diff --git a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
-index dda44f4..65e8818 100644
+index dda44f4..9fbb958 100644
 --- a/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-2-usa.coop/1.0.0/manifest.toml
 @@ -17,6 +17,7 @@ id = "coop"
@@ -265,7 +265,31 @@ index dda44f4..65e8818 100644
  
  [[option]]
  feature = "coop"
-@@ -88,3 +84,11 @@ label = "Separate E-tanks"
+@@ -64,23 +60,6 @@ label = "Mega Man"
+ [[option.choice]]
+ value = "protoman"
+ label = "Proto Man"
+-[[option]]
+-feature = "coop"
+-id = "online-input"
+-label = "Online controls"
+-type = "choice"
+-default = "seat"
+-description = "Choose the local binding row in Controls. The default follows your room seat; configure controller or keyboard bindings in Controls."
+-[[option.choice]]
+-value = "seat"
+-label = "My seat's bindings"
+-[[option.choice]]
+-value = "device1"
+-label = "Player 1 bindings"
+-[[option.choice]]
+-value = "device2"
+-label = "Player 2 bindings"
+-
+ [[option]]
+ feature = "coop"
+ id = "separate-etanks"
+@@ -88,3 +67,11 @@ label = "Separate E-tanks"
  description = "Each player collects and uses their own E-tanks, up to four each. Turn off to share one stock of four tanks."
  type = "boolean"
  default = true

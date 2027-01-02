@@ -20,7 +20,7 @@ The developer reworked goals 1, 3, 4, 5 and 6 and added 13 and 14 on
 |---|---|---|
 | 1 | ROM folder and game dropdown | Chunk 2, built 2027-01-01 |
 | 2 | Each game checks its own ROM | Done (plan 5b) |
-| 3 | Controls per player slot, set in the lobby | Chunk 3 |
+| 3 | Controls per player slot, set in the lobby | Chunk 3, built 2027-01-01 |
 | 4 | Full-session logging for developers only | Chunk 1, built 2027-01-01 |
 | 5 | One window for launcher and game | Dropped for now |
 | 6 | MM1's old widescreen tests | Dropped |
@@ -245,6 +245,9 @@ One pull request for each chunk, each on top of the one before.
    from where it is, so nobody's charge mod is turned off by updating.
 3. **Lobby controls** (goal 3), and "Online controls" removed from all six
    co-op mods. Saved choices for it are ignored.
+   *Built 2027-01-01.* The quick weapon buttons are part of a slot's set too.
+   Moving to another slot while the page is open saves it and returns to the
+   lobby.
 4. **Ready button** (goal 14). Starts by turning on the newer LAN rooms and
    checking that nothing today's rooms do is lost.
 5. **Return to the launcher** (goal 7).

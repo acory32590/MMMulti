@@ -31,6 +31,11 @@ not sent upstream. Apply them in this order:
   its games and a ROM folder instead of a file button. Mods then show whether
   their file was found instead of asking for it. Script commands
   `library-folder:`, `library-game:` and `library-print`.
+- **Lobby controls** (2027-01-01): with `online_controls` set, every lobby row
+  has a Controls button; your own opens the controller page for that slot's
+  online set (`launcher_model_open_online_controls`). Script commands
+  `netplay:controls`, `controls-pad=`, `controls-source=`, `controls-done` and
+  `move=`.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
 

@@ -86,7 +86,7 @@ index 88096dd..381e6ca 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-index eddd6d1..5917e31 100644
+index eddd6d1..3f674a9 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 @@ -16,39 +16,20 @@ rom_crc32 = "3edcf7e8"
@@ -132,12 +132,24 @@ index eddd6d1..5917e31 100644
  type = "choice"
  default = "off"
  [[option.choice]]
-@@ -71,6 +52,22 @@ label = "Mega Man"
- value = "protoman"
- label = "Proto Man"
+@@ -73,17 +54,16 @@ label = "Proto Man"
  
-+[[option]]
-+feature = "coop"
+ [[option]]
+ feature = "coop"
+-id = "online-input"
+-label = "Online controls"
+-description = "Choose a local binding row before joining a match. The default follows your occupied room seat."
+-type = "choice"
+-default = "seat"
+-[[option.choice]]
+-value = "seat"
+-label = "My seat's bindings"
+-[[option.choice]]
+-value = "device1"
+-label = "Player 1 bindings"
+-[[option.choice]]
+-value = "device2"
+-label = "Player 2 bindings"
 +id = "checkpoint-respawn"
 +label = "Respawn at checkpoints"
 +description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
@@ -151,10 +163,6 @@ index eddd6d1..5917e31 100644
 +description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
 +type = "boolean"
 +default = true
-+
- [[option]]
- feature = "coop"
- id = "online-input"
 diff --git a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
 index 3a46395..503b067 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
