@@ -39,7 +39,7 @@ class MM1:
     """A ladder up from screen 3 of Cut Man's stage."""
     log, poke, first = '--coop-report', '--coop-test-poke', 1
     wait, flags = ['--coop-wait-both', 'on'], []
-    mid = 12
+    mid, tries = 12, 3
     go, end, go_key, new, walk, wide = 1500, 2000, 'UP', 4, (942, 180), 160
     guard = {0x55: 255}
     dead = {0x6A: 0, 0x600: 244}
@@ -73,7 +73,7 @@ class MM6:
     """The ladder up from screen 3 of stage 2, and the wide first room of that stage."""
     log, poke, first = '--mm6-controls-log', '--mm6-coop-poke', 0
     wait, flags = ['--coop-wait', 'both'], []
-    mid = 30        # the room change runs by then
+    mid, tries = 30, 3        # the room change runs by then
     go, end, go_key, new, walk, wide = 3060, 3560, 'UP', 4, (230, 180), 208
     guard = {0xA2: 60}
     dead = {0x3E5: 255}
@@ -107,7 +107,7 @@ class MM4:
     """The ladder up from screen 7 of stage 0, and the long room that stage starts with."""
     log, poke, first = '--mm4-controls-log', '--mm4-coop-poke', 0
     wait = ['--coop-wait', 'both']
-    mid = 30
+    mid, tries = 30, 3
     go, end, go_key, new, walk, wide = 2500, 3000, 'UP', 8, (56, 180), 208
     walk_key = 'RIGHT'
     guard = {0x3C: 60, 0xB0: 0x9C}
@@ -142,7 +142,42 @@ class MM4:
                     hp=[p[2] for p in c['players']], leader=c['anchor'], failures=c['failed'], waiting=c['wait'][1], gone=c['withdrawn'], lives=c['lives'], ready=c['ready'])
 
 
-PLAN = {'mm1': MM1, 'mm4': MM4, 'mm6': MM6}
+class MM5:
+    """The first drop of Napalm Man's stage, on screen 3, and the long room before it."""
+    log, poke, first = '--mm5-log', '--coop-test-poke', 0
+    wait, flags = ['--coop-wait-both', 'on'], []
+    mid, tries = 30, 1        # a second try would catch the leader in the scroll
+    go, end, go_key, new, walk, wide = 2400, 2900, 'DOWN', 4, (232, 164), 208
+    walk_key = 'RIGHT'
+    guard = {0x5B8: 60, 0xB0: 0x9C}
+    dead = {0x378: 240, 0x390: 0, 0x30: 1, 0x3F0: 0xFC, 0xB0: 0x80}
+
+    @staticmethod
+    def lines(walking):
+        room = {0x29: 0x20, 0x2A: 3, 0x2B: 3, 0x28: 1, 0xFC: 0, 0xF9: 3}
+        return ['300 START', '302 -', '600 START', '602 -', '900 START', '902 -', '1500 RIGHT', '1550 -', '1570 A', '1590 -', '1620 B', '1622 -',
+                '2350 HOLD 0308-0317 00', *([] if walking else [f'2390 POKE {a:04X} {v:02X}' for a, v in room.items()])]
+
+    @staticmethod
+    def stand(x, y=180):
+        return {0x348: x >> 8, 0x330: x & 255, 0x378: y, 0x390: 0, 0x30: 0, 0x318: 0, 0x360: 0, 0x3D8: 0, 0x3F0: 0, 0x37: 0}
+
+    @classmethod
+    def idle(cls, i):
+        return cls.stand(3 * 256 + 48 + 16 * i)
+
+    @classmethod
+    def at_exit(cls):
+        return {**cls.stand(3 * 256 + 208, 232), 0x30: 1}
+
+    @staticmethod
+    def see(row):
+        c = row['coop']
+        return dict(x=[g * 256 + p[0] for g, p in zip(c['pages'], c['players'])], alive=[not d and not c['withdrawn'] >> i & 1 for i, d in enumerate(c['dead'])],
+                    hp=[p[2] for p in c['players']], leader=c['anchor'], failures=c['failed'], waiting=c['waiting'], gone=c['withdrawn'], lives=c['lives'], ready=c['ready'])
+
+
+PLAN = {'mm1': MM1, 'mm4': MM4, 'mm5': MM5, 'mm6': MM6}
 
 
 def play(a, game, case):
@@ -163,8 +198,8 @@ def play(a, game, case):
         flags.extend(['--player-left', f'{frame}:{seat + 1}'])
 
     def step_in(seat, frame):       # into the exit, and through it
-        for i in range(3):
-            poke(frame - 10 + i * 5, seat, g.at_exit())
+        for i in range(g.tries):
+            poke(frame - 5 * (g.tries - 1 - i), seat, g.at_exit())
         press(seat, frame, frame + 30, g.go_key)
 
     T, leaver, lead, due = g.go, None, 0, None
@@ -204,7 +239,7 @@ def play(a, game, case):
             leave(0, T + 100)
         for s in range(4):
             last = T + 60 * order.index(s) if s in order else T + 400
-            for f in range(T - 10, min(last, T + 300) - 11, 25):
+            for f in range(T - 10, max(T - 9, min(last, T + 300) - 11), 25):
                 poke(f, s, g.idle(s) if f == T - 10 else g.guard)
             if s in order:
                 step_in(s, last)

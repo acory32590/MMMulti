@@ -1,7 +1,8 @@
 # 2026-12-22 — Eight-player co-op design
 
 **Status:** Reviewed against the v0.5 code and all questions answered by the
-developer, 2027-01-01; ready to start. Written 2026-12-22 for four players;
+developer, 2027-01-01; built in nine chunks by 2027-01-02. Playtesting
+by hand is next. Written 2026-12-22 for four players;
 raised to **eight** for v1.0 on 2027-01-01. Split from plan 5 (goals 4 and 5).
 The plans it waited for (5b, 6, 6b, 7 and 8) are done.
 
@@ -305,6 +306,8 @@ playtesting whether to keep it.
 | 22 | Arriving at a rematch boss with seven or eight | Players 7 and 8 share a spot with others, away from the boss | The boss lands on the right; the rest of the floor has room for six |
 | 23 | A very bad connection | The game pauses, two seconds at most, until a late correction is done | Before, the correction was dropped and the players' games drifted apart |
 | 24 | How players go through a door in Mega Man 4 | In a line, 16 pixels apart, where there is floor; otherwise on one spot | With two players the partner already walks 16 pixels behind there |
+| 25 | A rematch boss's entrance in Mega Man 5 | Only the leader is seen until the boss's bar is full; then the others appear | Left as it was with two players. Nobody can act before that |
+| 26 | Online play over slow connections | Guests see each other a little later than they see the host, and the automatic input delay goes up with the distance | Guests are connected through the host, which keeps the match going when somebody leaves |
 
 ## Affected games
 
@@ -431,3 +434,22 @@ with separate E-tanks.
   each replayed about 2,700 frames. With four, one left and the others played on.
 - The full Mega Man 4 checks give the same results as before for one and two
   players.
+
+**Chunk 9, Mega Man 5** (2027-01-02): two to eight players, offline and online.
+
+- A frame takes 1.2 ms with two players and 1.7 ms with eight, and the original's
+  processor keeps up.
+- The ten cases that need three or more players, the teleporters with two and
+  eight, boss endings, room changes and replayed frames all pass, and so do
+  separate E-tanks and M-tanks with four players.
+- Online, eight copies stayed in the same state at 60 frames a second, and while
+  each replayed about 2,600 frames. With four, one left and the others played on.
+- The full Mega Man 5 checks give the same results as before for one and two
+  players, apart from two intended changes: both players steer the title and
+  menus, and each has their own tanks.
+- `tools/online_pace_check.py` didn't know the Ready button yet (plan 8). It does
+  now, and passes in all six games.
+
+With this chunk all six games play with two to eight players. What only people
+can check is open: eight real computers, internet lobbies, and whole stages
+played by many.

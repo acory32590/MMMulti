@@ -53,16 +53,16 @@ Work before eight-player co-op, such as the launcher (plan 8), goes into v0.x
 releases.
 
 ### Features beyond the original games (opt-in via **Mods**)
-A tick means it works in v0.1, apart from what the text says is still to come.
+A tick means it is built, apart from what the text says is still to come.
 
 | Done | Feature | What it adds |
 |:-------:|---------|--------------|
 | &#9745; | **Save states** | Save and load state at any point, and rewind. Remembering passwords (MM2–MM6) is an optional extra, not built. |
 | &#9745; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. On the Mods page, or in the in-game menu in MM3. |
 | &#9745; | **Local co-op, two players** | Mega Man and Proto Man with independent health/weapons, in all six games; see [Co-op rules](#co-op-rules). |
-| &#9744; | **Co-op, eight players** | v1.0. Up to eight players with independent health/weapons. Every player chooses Mega Man or Proto Man. With three or more players, each shows a "P1"–"P8" label with a small down arrow above their head, in NES Mega Man pixel-art style, behind the game's own sprites. Turns the sprite-flicker fix on. Design: plan 9. |
+| &#9745; | **Co-op, eight players** | Built for v1.0, to be tested by hand with many players. Up to eight players with independent health/weapons. Every player chooses Mega Man or Proto Man. With three or more players, each shows a "P1"–"P8" label with a small down arrow above their head, in NES Mega Man pixel-art style, behind the game's own sprites. Turns the sprite-flicker fix on. Design: plan 9. |
 | &#9745; | **Netplay, two players** | Online co-op over a local network or the internet. Little tested between real computers. |
-| &#9744; | **Netplay, eight players** | v1.0. Lobbies for up to eight players. |
+| &#9745; | **Netplay, eight players** | Built for v1.0. Lobbies for up to eight players; not yet tried on eight real computers. |
 | &#9744; | **Chaos Coop** | v2.0. Up to 50 players in one online lobby; see [Chaos Coop](#chaos-coop). |
 | &#9745; | **Cross-game mods** | MM4's charge shot in MM1–MM3 and slide in MM1–MM2. Weapons imported between games are still an idea. |
 

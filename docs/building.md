@@ -128,7 +128,7 @@ a row in one process, the fifth checks that co-op always uses the shared
 screen, even if an earlier build saved another view, the sixth beats bosses
 with one player out and checks that both can play the next stage, the seventh
 checks room changes in co-op, the eighth checks that the teleporters to the
-boss rematches need both players in every game, the ninth checks that
+boss rematches need every player in every game, the ninth checks that
 enemies appear on the shared screen (Mega Man 4 and 5) and that a boss's health
 bar is seen filling up (4 to 6), the tenth plays two local
 online matches in a row between two hidden copies of the program, and the next

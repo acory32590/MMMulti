@@ -19,7 +19,7 @@ it when a plan's status changes or a new item appears.
 | 6b | [Proto Man's own Rush suits, MM6](plan-06b-2026-12-28-proto-man-rush-suits.md) | Done and tested by hand 2026-12-28 |
 | 7 | [Open co-op checks](plan-07-2026-12-22-coop-open-checks.md) | Done 2026-12-29: open cells and leftover checks settled, bugs found on the way fixed; "experimental" labels removed. Rematch teleporters need both players in every game |
 | 8 | [One launcher for six games](plan-08-2026-12-22-one-launcher.md) | Done 2027-01-01, released in v0.5: ROM folder and game list, lobby controls, Ready button, volume slider, return to the launcher, and the online fixes. Internet lobbies with the new buttons still need a test by hand |
-| 9 | [Eight-player co-op design](plan-09-2026-12-22-eight-player-coop.md) | In progress, one PR per chunk: engine, launcher, MM2, MM3, MM1, MM6 and MM4 are built; MM5 follows. For **v1.0** |
+| 9 | [Eight-player co-op design](plan-09-2026-12-22-eight-player-coop.md) | Built 2027-01-02, one PR per chunk, in all six games; to be tested by hand with many players. Its "Choices to revisit" wait for the developer. For **v1.0** |
 
 Plans 5–9 were one plan until 2026-12-22 (plan 5, "Integration design"),
 split so each can be done on its own.

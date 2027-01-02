@@ -49,10 +49,11 @@ def check(exe, out, game, paused, ms, net, port):
     name = f'{game}-{paused}'
     # setup() makes DIR/<name>/<role>, last used with this game
     rom, room = ROMS / GAMES[game][1], f'127.0.0.1:{port}'
-    ready = ['netplay:wait-players=2', 'netplay:wait-rtt=0', 'netplay:play', 'netplay:wait-start', 'wait:30', 'quit']
+    controls = ['netplay:controls', 'netplay:controls-done', 'wait:10']
+    ready = ['netplay:wait-players=2', *controls, 'netplay:wait-rtt=0', 'netplay:hint=', 'netplay:play', 'netplay:wait-start', 'wait:30', 'quit']
     scripts = {'host': ['wait:20', f'rom:{rom}', 'wait:20', f'netplay:host={room}', *ready],
                'guest': ['wait:20', f'rom:{rom}', 'wait:150', f'netplay:join={room},0.0.0.0:{port + 1}',
-                         'netplay:wait-start', 'wait:30', 'quit']}
+                         *controls, 'netplay:ready', 'netplay:wait-start', 'wait:30', 'quit']}
     here = {r: setup(exe, out, name, r, game) for r in scripts}
     procs = {}
     for role, script in scripts.items():

@@ -10,8 +10,8 @@ and you have the original games.
 [Getting started](#getting-started) · [Goals](#goals) ·
 [Design](DESIGN.md) · [Plans](plans/PLANS.md)
 
-> **Early test version.** Two-player co-op works in all six games, but expect
-> bugs. Online play has had little testing between real computers so far.
+> **Early test version.** Co-op works in all six games, but expect bugs, above
+> all with more than two players, which is new. Online play has had little testing between real computers so far.
 
 You need your own ROM of each game you want to play. **No ROMs are included.**
 
@@ -19,8 +19,9 @@ You need your own ROM of each game you want to play. **No ROMs are included.**
 
 - **Six games, one program:** *Mega Man* 1 to 6. Pick one from the list; your
   ROMs stay in one folder.
-- **Two-player co-op:** Mega Man and Proto Man on one shared screen, each with
-  their own health and weapons.
+- **Co-op for two to eight players** on one shared screen. Everyone picks Mega Man
+  or Proto Man and has their own health and weapons. (Releases up to v0.5: two
+  players.)
 - **Online play:** co-op over your local network or the internet, set up in
   the launcher.
 - **Proto Man:** play as him alone too, and press Select to swap with Mega Man.
