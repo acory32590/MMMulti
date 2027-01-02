@@ -1,8 +1,23 @@
 diff --git a/runner/cyc/cyc.cmake b/runner/cyc/cyc.cmake
-index a63eb2c..086aa7f 100644
+index a63eb2c..44878de 100644
 --- a/runner/cyc/cyc.cmake
 +++ b/runner/cyc/cyc.cmake
-@@ -336,7 +336,7 @@ function(nesrecomp_cyc_stage_replay_package target game_id rom_crc32)
+@@ -328,7 +328,14 @@ endfunction()
+ # build-system generation time instead of being kept in every game; the trusted
+ # plugin it names ("nesrecomp.replay-capture") is in the shared cyc_replay.c.
+ # Called by nesrecomp_add_cycle_game for every title with the mod runtime.
++# A program that sets NESRECOMP_CYC_REPLAY_DEFAULT to false ships it turned off.
+ function(nesrecomp_cyc_stage_replay_package target game_id rom_crc32)
++    set(replay_default true)
++    set(replay_report "quit the game")
++    if(DEFINED NESRECOMP_CYC_REPLAY_DEFAULT AND NOT NESRECOMP_CYC_REPLAY_DEFAULT)
++        set(replay_default false)
++        set(replay_report "turn this on, play until it happens again, quit the game")
++    endif()
+     # One [[target]] per image the build carries (multi-image builds list several).
+     set(targets "")
+     foreach(crc IN LISTS rom_crc32)
+@@ -336,7 +343,7 @@ function(nesrecomp_cyc_stage_replay_package target game_id rom_crc32)
          string(APPEND targets "[[target]]\ngame_id = \"${game_id}\"\nrom_crc32 = \"${crc}\"\n\n")
      endforeach()
      file(GENERATE
@@ -11,7 +26,19 @@ index a63eb2c..086aa7f 100644
          CONTENT "format_version = 1
  id = \"nesrecomp.developer.replay\"
  version = \"1.0.0\"
-@@ -373,7 +373,7 @@ function(nesrecomp_cyc_stage_interpolation_package target game_id rom_crc32)
+@@ -350,9 +357,9 @@ save_compatibility = \"stock\"
+ ${targets}[[feature]]
+ id = \"replay-capture\"
+ name = \"Replay capture\"
+-description = \"Records the last hour of play (inputs and checkpoints, no ROM) in the diagnostics folder beside the program. To report a bug, quit the game, then zip the newest <game>-replay-* files there together with the session .log. Turn off to stop recording; it takes effect at once.\"
++description = \"Records the last hour of play (inputs and checkpoints, no ROM) in the diagnostics folder beside the program. To report a bug, ${replay_report}, then zip the newest <game>-replay-* files there together with the session .log. Turn off to stop recording; it takes effect at once.\"
+ group = \"Developer\"
+-default_enabled = true
++default_enabled = ${replay_default}
+ 
+ [[plugin]]
+ feature = \"replay-capture\"
+@@ -373,7 +380,7 @@ function(nesrecomp_cyc_stage_interpolation_package target game_id rom_crc32)
      file(READ "${NESRECOMP_CYC_DIR}/interpolation_manifest.toml.in" manifest)
      string(REPLACE "@TARGETS@" "${targets}" manifest "${manifest}")
      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NESRECOMP_CYC_DIR}/interpolation_manifest.toml.in")
@@ -20,7 +47,7 @@ index a63eb2c..086aa7f 100644
  endfunction()
  
  function(nesrecomp_cyc_stage_widescreen_package target game_id rom_crc32 options_file)
-@@ -389,7 +389,7 @@ function(nesrecomp_cyc_stage_widescreen_package target game_id rom_crc32 options
+@@ -389,7 +396,7 @@ function(nesrecomp_cyc_stage_widescreen_package target game_id rom_crc32 options
          set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${options_file}")
      endif()
      file(GENERATE
@@ -29,7 +56,7 @@ index a63eb2c..086aa7f 100644
          CONTENT "format_version = 1
  id = \"nesrecomp.widescreen\"
  version = \"1.0.0\"
-@@ -444,7 +444,7 @@ function(nesrecomp_cyc_stage_chat_package target game_id rom_crc32)
+@@ -444,7 +451,7 @@ function(nesrecomp_cyc_stage_chat_package target game_id rom_crc32)
          string(APPEND targets "[[target]]\ngame_id = \"${game_id}\"\nrom_crc32 = \"${crc}\"\n\n")
      endforeach()
      file(GENERATE

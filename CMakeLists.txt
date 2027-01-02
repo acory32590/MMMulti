@@ -30,6 +30,8 @@ else()
     set(NESRECOMP_DEBUG_TCP ON CACHE STRING "TCP debug server")
     set(NESRECOMP_DEBUG_RINGS ON CACHE STRING "Event rings")
 endif()
+# Players turn on "Replay capture" in Mods only to record a bug.
+set(NESRECOMP_CYC_REPLAY_DEFAULT false)
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 
 include(games/games.cmake)
