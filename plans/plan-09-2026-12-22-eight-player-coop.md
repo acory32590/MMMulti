@@ -300,6 +300,7 @@ playtesting whether to keep it.
 | 17 | Your own E-tanks when a stage ends | You keep them. After a password or a new game everybody gets the number the game shows | A password can only hold one number |
 | 18 | Two groups waiting at two different exits ("Wait for everyone") | The first group waits out of sight; anyone at another exit is only held there | So somebody can always still walk to the exit the others wait at |
 | 19 | Everybody standing on one spot after a door or a ladder | Left as it is with two players: all arrive where the leader does | Spreading them out could push somebody into a pit or a wall |
+| 20 | Mega Man 1's start with three or more | Side by side on the nearest floor, which can be lower than the leader's (Cut Man's stage starts on a pile of blocks) | The pile has room for two |
 
 ## Affected games
 
@@ -381,3 +382,21 @@ with separate E-tanks.
 - Eight copies of the program played one match on the developer's computer with a
   simulated connection, in the same state at 60 frames a second. With four, one left
   and the others played on.
+
+**Chunk 6, Mega Man 1** (2027-01-02): two to eight players, offline and online.
+
+- A frame takes 1.1 ms with two players and 1.5 ms with eight.
+- New check for the rules that need three players or more, for this game and the
+  ones after it: `tools/many_players_check.py`. It found one bug before it reached
+  anyone: with "Wait for everyone", if the player everybody waited for left the
+  match, the others stayed held at the exit.
+- The full Mega Man 1 checks give the same results as before for one and two
+  players. Two of its tests checked rules that plan 9 changed (the "Player one
+  character" option, and blinking sprites in co-op) and now check the new ones.
+- Online, eight copies stayed in the same state at 60 frames a second on the
+  developer's computer, and with four, one left and the others played on.
+- **Net test item 5 is settled, without a change.** MMMulti compares the mods of
+  both sides first, so the join is refused before any setting changes and there
+  is nothing to put back. The old test expects a later step.
+- **Net test item 10 is settled:** `tools/online_players_check.py` plays online
+  co-op with a delayed connection in every game (`--net`).

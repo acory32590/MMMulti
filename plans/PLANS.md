@@ -49,7 +49,7 @@ Approach step 2): a test counts when it checks what co-op does.
 
 | Game | Plan 4 | Now | Why |
 |------|--------|-----|-----|
-| MM1 | Partial | **Partial** | The most co-op tests. Three of them expect an older build and wait for a quick check by hand (items 1-3 below); two more are for online play. |
+| MM1 | Partial | **Partial** | The most co-op tests. Three of them expect an older build and wait for a quick check by hand (items 1-3 below). |
 | MM2 | Partial | **Solid** | Most human playtesting. Room changes, boss clears and health bars are tested; respawn was tested by hand. |
 | MM3 | Thin | **Solid** | Tests for respawn, boss doors, held charges, the shared screen, Rush and the picture. Playtested. |
 | MM4 | Thin | **Partial** | Tests for respawn, boss doors, held charges, room changes, teleporters and enemies on the shared screen. Playtested. Missing enemies and the hidden boss bar found on v0.2 are fixed, to be retested. Open: a partner at the left edge can stop the other just before a right-hand exit. |
@@ -116,12 +116,12 @@ section "MM1 tests to confirm".
 | 2 | `coop/shared_camera` | Same | Quick check by hand |
 | 3 | `coop/wily_scroll` | Same | Quick check by hand |
 | 4 | `coop/controls` | Done in plan 7: the test no longer compares the code trace, and passes | Done |
-| 5 | `coop/net_admission` | After a refused online join: ROM re-check and offline timing | Plan 9 (netplay) |
+| 5 | `coop/net_admission` | Settled in plan 9: the join is refused before any setting changes | Done |
 | 6 | `protoman/validate` | Proto Man area differs in widescreen Fit | Dropped: no widescreen |
 | 7 | `widescreen/validate` | Widescreen not on by default | Dropped: no widescreen |
 | 8 | `widescreen/validate_window` | Save state refused across mod settings (`mm1.weapons`) | Dropped: no widescreen |
 | 9 | `protoman/continuation` | Needs a special test build; not run | Only if needed |
-| 10 | `coop/net_seat` | Online co-op over LAN with lag; not run | Plan 9 (netplay) |
+| 10 | `coop/net_seat` | Settled in plan 9: `tools/online_players_check.py --net` covers it | Done |
 | 11 | `widescreen/validate_rendering` | Needs Pillow (not installed); not run | Dropped: no widescreen |
 
 ### MM5 seed coverage beyond the checks (plan 2b)
