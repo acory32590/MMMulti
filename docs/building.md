@@ -113,6 +113,9 @@ python tools/shared_spawn_check.py --exe build/mmmulti/MMMulti.exe --out build/s
 python tools/online_lobby_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-lobby --jobs 6
 python tools/return_to_launcher_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/return
 python tools/online_pace_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-pace --net cross-country
+python tools/players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/players
+python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-players --games mm2
+python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-leave --games mm2 --players 4 --leave 3
 ```
 
 The first runs a game's own automated checks, the second compares two runs
@@ -125,8 +128,10 @@ checks room changes in co-op, the eighth checks that the teleporters to the
 boss rematches need both players in every game, the ninth checks that
 enemies appear on the shared screen (Mega Man 4 and 5) and that a boss's health
 bar is seen filling up (4 to 6), the tenth plays two local
-online matches in a row between two hidden copies of the program, and the last
-checks that both online players keep seeing 60 pictures a second. The last six
+online matches in a row between two hidden copies of the program, and the next
+checks that both online players keep seeing 60 pictures a second. The last three
+play with up to eight players, on one computer and in a real match, and with
+somebody leaving the match. All but the first four
 take a minute or less each and delete the files of every case that passes.
 Ten of MM1's 63 checks don't pass or don't run; `plans/PLANS.md` lists
 them ("MM1 test failures from plan 2").

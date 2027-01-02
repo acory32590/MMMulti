@@ -17,6 +17,58 @@ index ab578a7..b0a0f4a 100644
  typedef struct RNetLanRoomMember {
      rnet_u32 id; /* 0 means empty; names are never identities */
      char name[RNET_LAN_LOBBY_PLAYER_MAX];
+diff --git a/include/recomp_net/rb_driver.h b/include/recomp_net/rb_driver.h
+index 2720f31..316f5aa 100644
+--- a/include/recomp_net/rb_driver.h
++++ b/include/recomp_net/rb_driver.h
+@@ -351,6 +351,10 @@ typedef enum RNetRbQuiesce
+ 
+ #define RNET_RB_QUIESCE_TIMEOUT_MS 10000u
+ 
++/* MMMulti: rnet_session_take_seat_left reported this seat. Nothing waits for it
++ * any more; its rows come from the session. Call between ticks. */
++void rnet_rb_driver_seat_left(RNetRbDriver *d, int slot, uint32_t from_wire);
++
+ void rnet_rb_driver_request_quiesce(RNetRbDriver *d);
+ RNetRbQuiesce rnet_rb_driver_quiesce_state(const RNetRbDriver *d);
+ 
+diff --git a/include/recomp_net/rollback.h b/include/recomp_net/rollback.h
+index a10bc21..5cd3e5d 100644
+--- a/include/recomp_net/rollback.h
++++ b/include/recomp_net/rollback.h
+@@ -353,6 +353,8 @@ uint8_t rnet_rb_all_peer_seal_rows_complete(const RNetRbSession *s);
+ /* Seats whose seal rows this session waits on: every occupied seat in
+  * [0, slot_count) except local_slot (bit i = seat i). */
+ uint32_t rnet_rb_expected_peer_mask(const RNetRbSession *s);
++/* MMMulti: no longer wait for this seat's messages. */
++void rnet_rb_drop_seat(RNetRbSession *s, int32_t slot);
+ uint8_t rnet_rb_export_seal_rows_chunk(const RNetRbSession *s, int32_t slot, uint32_t row_begin,
+                                        uint32_t max_rows, RNetRbFrame *out_frames,
+                                        uint32_t *out_row_count);
+diff --git a/include/recomp_net/session.h b/include/recomp_net/session.h
+index 3e2723c..18612c7 100644
+--- a/include/recomp_net/session.h
++++ b/include/recomp_net/session.h
+@@ -161,6 +161,19 @@ rnet_u64 rnet_session_peer_rx_age_ms(const RNetSession *s, int slot);
+  * 1 only past the same >=90 s link budget. timeout_ms == 0 = BYE only.
+  * Unoccupied seats and our own answer 0. */
+ int rnet_session_peer_slot_disconnected(const RNetSession *s, int slot, rnet_u64 timeout_ms);
++/* MMMulti: play on without one seat, in a match of three or more whose seat 0
++ * forwards everything (LAN hub, ICE hub).
++ *
++ * Sim authority: `seat` has gone. Its input is what has arrived from it so far,
++ * then `after` for every later tick. Tells every other peer until each answered.
++ * Returns 0 when the seat was there.
++ * rnet_session_take_seat_left: 1 once per seat that is out, on every peer, when
++ * all rows before *from are here. `*seat` is this peer's own seat when the
++ * others play on without it: leave. From then on the seat counts as empty, but
++ * its rows can still be read. */
++int rnet_session_seat_leave(RNetSession *s, int seat, const RNetInputSample *after);
++int rnet_session_take_seat_left(RNetSession *s, int *seat, rnet_u32 *from);
++
+ /* Bit i = rnet_session_peer_slot_disconnected(s, i, timeout_ms). */
+ rnet_u32 rnet_session_disconnected_peers(const RNetSession *s, rnet_u64 timeout_ms);
+ 
 diff --git a/src/lobby/rnet_lan_room.c b/src/lobby/rnet_lan_room.c
 index 762cdbc..1f4360d 100644
 --- a/src/lobby/rnet_lan_room.c
@@ -101,6 +153,490 @@ index 762cdbc..1f4360d 100644
          else status=RNET_LAN_ROOM_ARGUMENT;
          slot=slot_of(p,id);if(slot>=0)send_state(p,slot,status);
      } else if(type==CHAT_REQUEST) {
+diff --git a/src/protocol/rnet_protocol.c b/src/protocol/rnet_protocol.c
+index 42403d8..fb15c64 100644
+--- a/src/protocol/rnet_protocol.c
++++ b/src/protocol/rnet_protocol.c
+@@ -625,6 +625,30 @@ int rnet_proto_encode_modset_ack(rnet_u8 *out, size_t cap, rnet_u32 magic,
+     return finish_packet(out, c, cap);
+ }
+ 
++int rnet_proto_encode_seat_left(rnet_u8 *out, size_t cap, rnet_u32 magic, rnet_u32 session_id,
++                                rnet_u8 local_slot, rnet_u8 op, rnet_u8 seat, rnet_u32 from_tick,
++                                const rnet_u8 *bytes, rnet_u8 size)
++{
++    rnet_u8 *c = out;
++    if (cap < 40 || size > 8)
++    {
++        return -1;
++    }
++    write_u32(&c, magic);
++    write_u16(&c, RNET_PKT_SEAT_LEFT);
++    write_u32(&c, session_id);
++    *c++ = local_slot;
++    *c++ = op;
++    *c++ = seat;
++    *c++ = size;
++    write_u32(&c, from_tick);
++    memset(c, 0, 8);
++    if (size)
++        memcpy(c, bytes, size);
++    c += 8;
++    return finish_packet(out, c, cap);
++}
++
+ int rnet_proto_encode_rb_resolved(rnet_u8 *out, size_t cap, rnet_u32 magic, rnet_u32 session_id,
+                                   rnet_u8 local_slot, rnet_u32 resolved_through)
+ {
+@@ -955,6 +979,21 @@ int rnet_proto_decode(const rnet_u8 *data, size_t len, rnet_u32 expect_magic, RN
+         out->rb_through_tick = read_u32(&c);
+         out->rb_state_hash = read_u32(&c);
+         break;
++    case RNET_PKT_SEAT_LEFT:
++        if ((size_t)(end - c) != 16)
++        {
++            return -1;
++        }
++        out->local_slot = *c++;
++        out->left_op = *c++;
++        out->left_seat = *c++;
++        out->left_size = *c++;
++        out->left_from = read_u32(&c);
++        memcpy(out->left_bytes, c, 8);
++        c += 8;
++        if (out->left_op > RNET_SEAT_LEFT_ACK || out->left_size > 8)
++            return -1;
++        break;
+     case RNET_PKT_MODSET:
+     case RNET_PKT_MODSET_ACK:
+     {
+diff --git a/src/protocol/rnet_protocol.h b/src/protocol/rnet_protocol.h
+index 397b91d..558e7aa 100644
+--- a/src/protocol/rnet_protocol.h
++++ b/src/protocol/rnet_protocol.h
+@@ -52,6 +52,13 @@ extern "C" {
+ #define RNET_PKT_MODSET 26      /* host->peer: canonical effective mod set */
+ #define RNET_PKT_MODSET_ACK 27  /* peer->host: can/cannot honour it, and why */
+ 
++/* MMMulti: a seat's player has gone and the others play on. The sim authority
++ * says from which wire tick that seat's input is a constant; each peer answers
++ * once it holds every row before it. */
++#define RNET_PKT_SEAT_LEFT 28
++#define RNET_SEAT_LEFT_SAY 0u
++#define RNET_SEAT_LEFT_ACK 1u
++
+ #define RNET_MODSET_TEXT_MAX RNET_MOD_SET_MAX
+ #define RNET_MODSET_REASON_MAX 96u
+ 
+@@ -206,6 +213,9 @@ int rnet_proto_encode_modset(rnet_u8 *out, size_t cap, rnet_u32 magic,
+ int rnet_proto_encode_modset_ack(rnet_u8 *out, size_t cap, rnet_u32 magic,
+                                  rnet_u32 session_id, rnet_u8 local_slot,
+                                  rnet_u8 status, const char *reason);
++int rnet_proto_encode_seat_left(rnet_u8 *out, size_t cap, rnet_u32 magic, rnet_u32 session_id,
++                                rnet_u8 local_slot, rnet_u8 op, rnet_u8 seat, rnet_u32 from_tick,
++                                const rnet_u8 *bytes, rnet_u8 size);
+ int rnet_proto_encode_rb_resolved(rnet_u8 *out, size_t cap, rnet_u32 magic, rnet_u32 session_id,
+                                   rnet_u8 local_slot, rnet_u32 resolved_through);
+ 
+@@ -263,6 +273,10 @@ typedef struct RNetDecodedPacket
+     rnet_u32 rb_through_tick;
+     rnet_u32 rb_state_hash;
+     rnet_u32 rb_resolved_through;
++    /* SEAT_LEFT */
++    rnet_u8 left_op, left_seat, left_size;
++    rnet_u32 left_from;
++    rnet_u8 left_bytes[8];
+     /* MODSET / MODSET_ACK */
+     char modset_text[RNET_MODSET_TEXT_MAX];
+     rnet_u16 modset_len;
+diff --git a/src/rollback/rnet_rb_driver.c b/src/rollback/rnet_rb_driver.c
+index 3668ed6..1a7f73f 100644
+--- a/src/rollback/rnet_rb_driver.c
++++ b/src/rollback/rnet_rb_driver.c
+@@ -371,6 +371,7 @@ struct RNetRbDriver {
+     uint32_t quiesce_req_ms;
+     uint32_t quiesce_req_sim;
+     const char *quiesce_origin;
++    uint32_t left_mask; /* MMMulti: seats whose player has gone; rows, no answers */
+     uint32_t quiesce_sent_ms;       /* last marker sent; 0 = never */
+     uint32_t quiesce_all_ms;        /* when every peer's marker was first held */
+     uint32_t peer_quiesce_mask;     /* peers that promised no more episodes */
+@@ -503,6 +504,12 @@ static uint32_t rb_expect_mask(const RNetRbDriver *d)
+     return mask;
+ }
+ 
++/* Remote seats with input rows: those, and seats whose player has gone. */
++static uint32_t rb_rows_mask(const RNetRbDriver *d)
++{
++    return rb_expect_mask(d) | d->left_mask;
++}
++
+ /* Which peer a just-taken message came from, as a bit in rb_expect_mask. With
+  * one peer the answer is that peer whatever the header says -- the session
+  * filters rb traffic to it -- so two-seat behaviour cannot depend on how a
+@@ -764,7 +771,7 @@ static uint32_t rb_snap_oldest_or0(RNetRbDriver *d)
+ static void rb_promote_matching_prefix(RNetRbDriver *d, uint32_t before)
+ {
+     RNetSession *s = rb_session(d);
+-    uint32_t mask = rb_expect_mask(d), i;
++    uint32_t mask = rb_rows_mask(d), i;
+     uint32_t from = d->sim > RNET_INPUT_HIST_DEPTH
+                         ? d->sim - RNET_INPUT_HIST_DEPTH : 0u;
+     int slot;
+@@ -797,7 +804,7 @@ static int rb_unsettled_before(RNetRbDriver *d, uint32_t load,
+     uint32_t first, owed;
+     int first_slot, owed_slot;
+     rb_promote_matching_prefix(d, load);
+-    int found = rnet_ih_first_predicted(&d->ih, rb_expect_mask(d), from,
++    int found = rnet_ih_first_predicted(&d->ih, rb_rows_mask(d), from,
+                                         load, &first, &first_slot);
+     if (rb_owed_first(d, &owed, &owed_slot) && owed < load &&
+         (!found || owed < first)) {
+@@ -981,6 +988,17 @@ static uint8_t rb_vt_get_input_row(void *ctx, int32_t slot, uint32_t tick,
+ 
+     if (!out || slot < 0 || slot >= rb_slot_count(d))
+         return 0;
++    /* A seat whose player has gone: nobody sends its rows any more, and every
++     * peer has all of them. */
++    if (d->left_mask & (1u << (uint32_t)slot)) {
++        memset(&sample, 0, sizeof(sample));
++        if (!rnet_session_peek_remote_input(rb_session(d), (int)slot, rnet_sched_wire_for_sim(tick), &sample) ||
++            !sample.valid)
++            return 0;
++        rb_row_from_sample(d, (int)slot, tick, &sample, out);
++        rb_row_sanitize(d, (int)slot, out);
++        return 1;
++    }
+     /* An empty seat of a sparse room has no owner: every peer simulates the
+      * zero sample RNetSession synthesizes for it (peek_remote_input). Seal
+      * exactly that, never the history -- the history may hold an invented
+@@ -4081,6 +4099,34 @@ void rnet_rb_driver_request_quiesce(RNetRbDriver *d)
+            rb_stage_name(d->stage));
+ }
+ 
++void rnet_rb_driver_seat_left(RNetRbDriver *d, int slot, uint32_t from_wire)
++{
++    uint32_t i;
++    if (!d || slot < 0 || slot >= rb_slot_count(d) || (d->left_mask & (1u << slot)))
++        return;
++    rb_log(d, "RB seat %d left from wire tick %u (sim=%u stage=%s)\n", slot, (unsigned)from_wire, (unsigned)d->sim,
++           rb_stage_name(d->stage));
++    /* An open episode may wait for that seat, or have sealed rows it guessed. */
++    if (d->stage == kRbTipHold)
++        rb_episode_clear(d);
++    else if (d->stage != kRbIdle)
++        rb_episode_abort(d, RNET_RB_ABORT_CLASS_REALIGN, "a player left");
++    d->defer_valid = 0;
++    if (!d->cfg.occupied_mask)
++        d->cfg.occupied_mask = (1u << rb_slot_count(d)) - 1u;
++    d->cfg.occupied_mask &= ~(1u << slot);
++    d->left_mask |= 1u << slot;
++    if (d->rb)
++        rnet_rb_drop_seat(d->rb, slot);
++    /* Rows used from there on may have been the player's own, which the others
++     * never got: compare them all again. */
++    for (i = 0; i < RNET_INPUT_HIST_DEPTH; ++i) {
++        RNetRbFrame *row = &d->ih.rows[slot][i];
++        if (row->is_valid && rnet_sched_wire_for_sim(row->tick) >= from_wire)
++            row->is_predicted = 1u;
++    }
++}
++
+ RNetRbQuiesce rnet_rb_driver_quiesce_state(const RNetRbDriver *d)
+ {
+     return d ? d->quiesce : RNET_RB_QUIESCE_NONE;
+@@ -4757,7 +4803,7 @@ int rnet_rb_driver_confirmed_digest(const RNetRbDriver *d, uint32_t tick,
+ 
+     from = d->sim > RNET_INPUT_HIST_DEPTH ? d->sim - RNET_INPUT_HIST_DEPTH : 0u;
+     if ((rb_owed_first(d, &owed, &owed_slot) && owed <= tick) ||
+-        rnet_ih_first_predicted(&d->ih, mask, from, tick + 1u, NULL, NULL))
++        rnet_ih_first_predicted(&d->ih, rb_rows_mask(d), from, tick + 1u, NULL, NULL))
+         return 0;
+ 
+     if (digest)
+diff --git a/src/rollback/rnet_rollback.c b/src/rollback/rnet_rollback.c
+index 8ab09ba..e5638a2 100644
+--- a/src/rollback/rnet_rollback.c
++++ b/src/rollback/rnet_rollback.c
+@@ -731,6 +731,17 @@ uint32_t rnet_rb_expected_peer_mask(const RNetRbSession *s)
+     return mask;
+ }
+ 
++void rnet_rb_drop_seat(RNetRbSession *s, int32_t slot)
++{
++    uint32_t n;
++    if (s == NULL || slot < 0 || slot >= (int32_t)RNET_RB_MAX_SLOTS)
++        return;
++    n = s->cfg.slot_count;
++    if (s->cfg.occupied_mask == 0u)
++        s->cfg.occupied_mask = (1u << n) - 1u;
++    s->cfg.occupied_mask &= ~(1u << (uint32_t)slot);
++}
++
+ uint8_t rnet_rb_all_peer_seal_rows_complete(const RNetRbSession *s)
+ {
+     uint32_t slot;
+diff --git a/src/session/rnet_seat_left.inc b/src/session/rnet_seat_left.inc
+new file mode 100644
+index 0000000..b0e43b7
+--- /dev/null
++++ b/src/session/rnet_seat_left.inc
+@@ -0,0 +1,163 @@
++/* MMMulti: a player leaves a match of three or more and the others play on.
++ * See rnet_session_seat_leave in session.h. */
++
++static int seat_is_out(const RNetSession *s, int slot)
++{
++    return slot >= 0 && slot < RNET_MAX_SLOTS && s->left_state[slot] >= 2;
++}
++
++/* The constant input of a seat after its player has gone. */
++static int seat_left_row(const RNetSession *s, int slot, rnet_u32 tick, RNetInputSample *out)
++{
++    if (!seat_is_out(s, slot) || tick < s->left_from[slot])
++        return 0;
++    *out = s->left_after[slot];
++    out->tick = tick;
++    out->valid = 1;
++    return 1;
++}
++
++static void seat_left_answer(RNetSession *s, int slot)
++{
++    rnet_u8 buf[64];
++    int n = rnet_proto_encode_seat_left(buf, sizeof(buf), s->cfg.protocol_magic, s->cfg.session_id, s->wire_slot,
++                                        RNET_SEAT_LEFT_ACK, (rnet_u8)slot, s->left_from[slot], NULL, 0);
++    send_raw(s, buf, n);
++}
++
++/* Out once every row before left_from is here. */
++static void seat_left_check(RNetSession *s, int slot)
++{
++    rnet_u32 mask = s->cfg.occupied_mask ? s->cfg.occupied_mask : (1u << s->cfg.slot_count) - 1u;
++    if (s->left_state[slot] != 1 ||
++        (slot != (int)s->cfg.local_slot && s->remote_contiguous_ack[slot] + 1u < s->left_from[slot]))
++        return;
++    s->left_state[slot] = 2;
++    if (slot == (int)s->cfg.local_slot)
++        return;
++    s->cfg.occupied_mask = mask & ~(1u << slot);
++    s->peer_gone_mask &= ~(1u << slot);
++    s->peer_gone = s->peer_gone_mask != 0u;
++    if (s->cfg.local_slot != 0)
++        seat_left_answer(s, slot);
++}
++
++static void seat_left_on_packet(RNetSession *s, const RNetDecodedPacket *pkt)
++{
++    int slot = pkt->left_seat;
++    if (slot >= (int)s->cfg.slot_count || slot >= RNET_MAX_SLOTS || slot == 0 || s->cfg.slot_count < 3)
++        return;
++    if (pkt->left_op == RNET_SEAT_LEFT_ACK)
++    {
++        if (s->cfg.local_slot == 0 && s->left_state[slot] && pkt->left_from == s->left_from[slot] &&
++            pkt->local_slot < RNET_MAX_SLOTS)
++            s->left_wait[slot] &= ~(1u << pkt->local_slot);
++        return;
++    }
++    if (pkt->local_slot != 0 || s->cfg.local_slot == 0 || s->phase != RNET_PHASE_RUNNING)
++        return;
++    if (!s->left_state[slot])
++    {
++        s->left_state[slot] = 1;
++        s->left_from[slot] = pkt->left_from;
++        memset(&s->left_after[slot], 0, sizeof(s->left_after[slot]));
++        s->left_after[slot].size = pkt->left_size;
++        memcpy(s->left_after[slot].bytes, pkt->left_bytes, pkt->left_size);
++    }
++    if (seat_is_out(s, slot) && slot != (int)s->cfg.local_slot)
++        seat_left_answer(s, slot);      /* the first answer was lost */
++    else
++        seat_left_check(s, slot);
++}
++
++static void seat_left_say(RNetSession *s, int slot)
++{
++    rnet_u8 buf[64];
++    int n = rnet_proto_encode_seat_left(buf, sizeof(buf), s->cfg.protocol_magic, s->cfg.session_id, s->wire_slot,
++                                        RNET_SEAT_LEFT_SAY, (rnet_u8)slot, s->left_from[slot],
++                                        s->left_after[slot].bytes, (rnet_u8)s->left_after[slot].size);
++    send_raw(s, buf, n);
++}
++
++/* Authority: a player who was only silent is back, and doesn't know. */
++static void seat_left_remind(RNetSession *s, int slot)
++{
++    rnet_u64 now = session_now(s);
++    if (s->cfg.local_slot != 0 || !seat_is_out(s, slot) || now - s->left_sent_ms[slot] < 200ULL)
++        return;
++    s->left_sent_ms[slot] = now;
++    seat_left_say(s, slot);
++}
++
++/* Authority: say it, with the seat's last rows, until everyone has answered. */
++static void seat_left_drive(RNetSession *s)
++{
++    rnet_u64 now = session_now(s);
++    int slot;
++    if (s->cfg.local_slot != 0)
++        return;
++    for (slot = 1; slot < (int)s->cfg.slot_count && slot < RNET_MAX_SLOTS; ++slot)
++    {
++        rnet_u8 buf[RNET_MAX_PACKET];
++        rnet_u32 tick;
++        int n;
++        if (!s->left_state[slot] ||
++            (s->left_wait[slot] &= s->cfg.occupied_mask) == 0u || now - s->left_sent_ms[slot] < 30ULL)
++            continue;
++        s->left_sent_ms[slot] = now;
++        tick = s->left_from[slot] > 64u ? s->left_from[slot] - 64u : 0u;
++        while (tick < s->left_from[slot])
++        {
++            RNetWireFrame frames[RNET_MAX_BUNDLE];
++            int count = 0;
++            for (; tick < s->left_from[slot] && count < RNET_MAX_BUNDLE; ++tick)
++            {
++                RNetInputSample row;
++                if (!rnet_ring_get(&s->remote_rings[slot], tick, &row))
++                    continue;
++                frames[count].tick = row.tick;
++                frames[count].size = row.size;
++                memcpy(frames[count++].bytes, row.bytes, row.size);
++            }
++            if (!count)
++                continue;
++            n = rnet_proto_encode_input_acks(buf, sizeof(buf), s->cfg.protocol_magic, s->cfg.session_id,
++                                             (rnet_u8)slot, s->input_epoch, 0u, frames, count,
++                                             s->remote_contiguous_ack, s->cfg.slot_count);
++            send_raw(s, buf, n);
++        }
++        seat_left_say(s, slot);
++    }
++}
++
++int rnet_session_seat_leave(RNetSession *s, int seat, const RNetInputSample *after)
++{
++    if (!s || !after || after->size > 8 || s->cfg.local_slot != 0 || s->cfg.slot_count < 3 || seat < 1 ||
++        seat >= (int)s->cfg.slot_count || s->left_state[seat] || s->phase != RNET_PHASE_RUNNING ||
++        !rnet_config_slot_occupied(&s->cfg, (rnet_u8)seat))
++        return -1;
++    s->left_state[seat] = 1;
++    s->left_from[seat] = s->remote_contiguous_ack[seat] + 1u;
++    s->left_after[seat] = *after;
++    seat_left_check(s, seat);
++    s->left_wait[seat] = s->cfg.occupied_mask & ~1u;
++    s->left_sent_ms[seat] = 0;
++    seat_left_drive(s);
++    return 0;
++}
++
++int rnet_session_take_seat_left(RNetSession *s, int *seat, rnet_u32 *from)
++{
++    int slot;
++    if (!s)
++        return 0;
++    for (slot = 0; slot < RNET_MAX_SLOTS; ++slot)
++        if (s->left_state[slot] == 2)
++        {
++            s->left_state[slot] = 3;
++            *seat = slot;
++            *from = s->left_from[slot];
++            return 1;
++        }
++    return 0;
++}
+diff --git a/src/session/rnet_session.c b/src/session/rnet_session.c
+index 5adf8b8..5e11606 100644
+--- a/src/session/rnet_session.c
++++ b/src/session/rnet_session.c
+@@ -175,6 +175,12 @@ struct RNetSession
+     int peer_gone;
+     rnet_u64 peer_rx_ms[RNET_MAX_SLOTS]; /* 0 = never heard from */
+     rnet_u32 peer_gone_mask;             /* bit i = seat i sent BYE */
++    /* MMMulti: seats whose player has gone while the others play on. */
++    rnet_u8 left_state[RNET_MAX_SLOTS];  /* 0 none, 1 told, 2 out, 3 out and taken */
++    rnet_u32 left_from[RNET_MAX_SLOTS];
++    RNetInputSample left_after[RNET_MAX_SLOTS];
++    rnet_u32 left_wait[RNET_MAX_SLOTS];  /* authority: peers that haven't answered */
++    rnet_u64 left_sent_ms[RNET_MAX_SLOTS];
+     /* Chunked blob transfer. One outbound (tx) at a time; inbound (rx) is
+      * per SOURCE seat so several guests can upload MEMCARD to the host at
+      * once without one BEGIN clobbering another's receive. */
+@@ -829,6 +835,8 @@ static void send_input_confirm_tick(RNetSession *s, rnet_u32 tick,
+ 
+ #include "rnet_experiment.inc"
+ 
++#include "rnet_seat_left.inc"
++
+ static void handle_decoded(RNetSession *s, const RNetDecodedPacket *pkt)
+ {
+     int i;
+@@ -836,6 +844,20 @@ static void handle_decoded(RNetSession *s, const RNetDecodedPacket *pkt)
+     {
+         return;
+     }
++    if (pkt->type == RNET_PKT_SEAT_LEFT)
++    {
++        if (pkt->session_id == s->cfg.session_id)
++            seat_left_on_packet(s, pkt);
++        return;
++    }
++    /* A seat that is out has no say; its last rows may still arrive. */
++    if (pkt->type != RNET_PKT_START && pkt->type != RNET_PKT_DELAY_SYNC && pkt->type != RNET_PKT_INPUT &&
++        seat_is_out(s, pkt->local_slot))
++    {
++        return;
++    }
++    if (pkt->type == RNET_PKT_INPUT && pkt->session_id == s->cfg.session_id)
++        seat_left_remind(s, pkt->local_slot);
+     if (rnet_proto_is_rb_control(pkt->type) && pkt->input_epoch != s->input_epoch)
+         return;
+     if (pkt->session_id != s->cfg.session_id)
+@@ -954,8 +976,16 @@ static void handle_decoded(RNetSession *s, const RNetDecodedPacket *pkt)
+         }
+         for (i = 0; i < pkt->frame_count; ++i)
+         {
++            if (pkt->local_slot < RNET_MAX_SLOTS && s->left_state[pkt->local_slot] &&
++                pkt->frames[i].tick >= s->left_from[pkt->local_slot])
++                continue;
+             store_remote_frame(s, pkt->local_slot, &pkt->frames[i]);
+         }
++        if (pkt->local_slot < RNET_MAX_SLOTS && s->left_state[pkt->local_slot])
++        {
++            seat_left_check(s, pkt->local_slot);
++            break;
++        }
+         if (pkt->local_slot < s->cfg.slot_count &&
+             ((s->cfg.slot_count > 2 && pkt->ack_count == s->cfg.slot_count) ||
+              (s->local_inputs && s->cfg.slot_count == 2)) &&
+@@ -3397,6 +3427,7 @@ void rnet_session_pump(RNetSession *s)
+         }
+     }
+     send_input_bundle(s);
++    seat_left_drive(s);
+     /* Retransmit pending DELAY_SYNC until both peers apply (UDP). */
+     if (s->delay_pending && s->phase == RNET_PHASE_RUNNING)
+     {
+@@ -4929,6 +4960,10 @@ int rnet_session_peek_input(const RNetSession *s, int slot, rnet_u32 wire_tick,
+     {
+         return rnet_ring_get(&s->local_ring, wire_tick, out);
+     }
++    if (seat_left_row(s, slot, wire_tick, out))
++    {
++        return 1;
++    }
+     return rnet_ring_get(&s->remote_rings[slot], wire_tick, out);
+ }
+ 
+@@ -4943,7 +4978,7 @@ int rnet_session_peek_remote_input(const RNetSession *s, int slot, rnet_u32 wire
+     {
+         return 0;
+     }
+-    if (!rnet_config_slot_occupied(&s->cfg, (rnet_u8)slot))
++    if (!rnet_config_slot_occupied(&s->cfg, (rnet_u8)slot) && !seat_is_out(s, slot))
+     {
+         if (out)
+         {
 diff --git a/tests/lan_room_test.c b/tests/lan_room_test.c
 index 6be57ea..4b79938 100644
 --- a/tests/lan_room_test.c

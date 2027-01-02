@@ -107,6 +107,12 @@ ones who play Proto Man, and a bit for the ones who left. Everything reads it.
 - **Rollback images** hold eight seats' buttons and who left. **Replay
   recordings** are version 3 with eight seats; `replay_diagnostic.py` still reads
   versions 1 and 2. Old save states load as before.
+- **A player leaving** an online match of three or more doesn't end it. The host
+  picks the frame from which that player is gone (`rnet_session_seat_leave`), the
+  rollback driver stops waiting for them (`rnet_rb_driver_seat_left`), and games see
+  `g_nes_seats.left` on the same frame on every computer. Five seconds of silence
+  count as leaving. The match ends when the host leaves or one player remains, and
+  always with the relay server. Offline, `--player-left FRAME:PLAYER` does the same.
 - **LAN rooms** hold eight players. One seat more stays hidden, as before: two
   taken seats trade through it.
 

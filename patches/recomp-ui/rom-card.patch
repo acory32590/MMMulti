@@ -26,7 +26,7 @@ index 0f684a0..0eda470 100644
          tests/launcher_option_extensions_test.cpp
          src/common/launcher_launch_options.c src/common/launcher_mod_text_path.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index cde406a..bf62ffa 100644
+index cde406a..441da17 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
 @@ -1,4 +1,5 @@
@@ -334,7 +334,24 @@ index cde406a..bf62ffa 100644
      if (std::strcmp(err, "name_rejected") == 0) {
          /* The server refused the display name, and it is the authority here:
           * a modified or older client can send what the local check stops, and
-@@ -10949,8 +11112,24 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
+@@ -10922,6 +11085,16 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
+     else if (std::strcmp(err, "peer_disconnected") == 0)
+         std::snprintf(m->netplay_status, sizeof(m->netplay_status),
+                       "The other player stopped responding. Rejoin to retry.");
++    else if (std::strcmp(err, "host_left") == 0)
++        std::snprintf(m->netplay_status, sizeof(m->netplay_status),
++                      "The host left, so the match ended.");
++    else if (std::strcmp(err, "everyone_left") == 0)
++        std::snprintf(m->netplay_status, sizeof(m->netplay_status),
++                      "Everyone else left the match.");
++    else if (std::strcmp(err, "left_behind") == 0)
++        std::snprintf(m->netplay_status, sizeof(m->netplay_status),
++                      "Your connection was lost for too long. The others "
++                      "play on without you.");
+     else if (std::strcmp(err, "transport_unavailable") == 0)
+         std::snprintf(m->netplay_status, sizeof(m->netplay_status),
+                       "Online transport could not start. This build must "
+@@ -10949,8 +11122,24 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
                        "uses. Open Mods to see who, or turn the mod off.");
      else if (std::strcmp(err, "peer_not_ready") == 0)
          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
@@ -361,7 +378,7 @@ index cde406a..bf62ffa 100644
      else if (std::strcmp(err, "local_not_ready") == 0)
          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
                        "Cannot start yet: select your copy of the game first.");
-@@ -11358,14 +11537,15 @@ static void draw_lobby_seat_row(LauncherModel* m,
+@@ -11358,14 +11547,15 @@ static void draw_lobby_seat_row(LauncherModel* m,
              /* Held back by its own launch gate: no verified game image. */
              ImGui::TextColored(col(th.warn), "Not ready");
          else if (occ)
@@ -379,7 +396,7 @@ index cde406a..bf62ffa 100644
          else if (occ && !row.is_host && !view.spectator &&
              row.mod_readiness_valid && row.mods_missing == 0 &&
              row.mod_files_missing > 0 && ImGui::IsItemHovered())
-@@ -11388,7 +11568,21 @@ static void draw_lobby_seat_row(LauncherModel* m,
+@@ -11388,7 +11578,21 @@ static void draw_lobby_seat_row(LauncherModel* m,
          } else {
              ImGui::TextColored(col(th.text_muted), "—");
          }
@@ -402,7 +419,7 @@ index cde406a..bf62ffa 100644
          {
              const float kick_btn = px(34);
              const bool can_kick = is_host && occ &&
-@@ -11488,6 +11682,11 @@ struct LobbySnapshot {
+@@ -11488,6 +11692,11 @@ struct LobbySnapshot {
      bool local_rom_missing;
      bool is_host;
      bool link_kind;
@@ -414,7 +431,7 @@ index cde406a..bf62ffa 100644
  };
  
  /* Prefer the backend seat; sticky local_room alone kept kicked LAN joiners in
-@@ -11511,10 +11710,19 @@ static bool s_lobby_rom_dismissed = false;
+@@ -11511,10 +11720,19 @@ static bool s_lobby_rom_dismissed = false;
  static bool s_lobby_files_open = false;
  static std::string s_lobby_files_seen;
  
@@ -434,7 +451,7 @@ index cde406a..bf62ffa 100644
      s->is_host = np->is_host && np->is_host(np->ctx);
      const int count = np->member_count ? np->member_count(np->ctx) : 0;
      /* Prefer backend room ceiling, then sticky create/join value, then game max. */
-@@ -11560,6 +11768,7 @@ static void np_lobby_snapshot(LauncherModel* m,
+@@ -11560,6 +11778,7 @@ static void np_lobby_snapshot(LauncherModel* m,
          }
          if (mem.slot < 0 || mem.slot >= RECOMP_LAUNCHER_NETPLAY_MAX_MEMBERS) continue;
          s->slots[mem.slot] = mem;
@@ -442,7 +459,7 @@ index cde406a..bf62ffa 100644
          s->occupied[mem.slot] = mem.display_name[0] != '\0';
      }
      for (int slot = 0; slot < max_slots; ++slot)
-@@ -11605,6 +11814,12 @@ static void np_lobby_snapshot(LauncherModel* m,
+@@ -11605,6 +11824,12 @@ static void np_lobby_snapshot(LauncherModel* m,
          }
      }
      s->local_rom_missing = !launcher_model_can_launch(m);
@@ -455,7 +472,7 @@ index cde406a..bf62ffa 100644
      s->link_kind =
          max_slots >= 4 &&
          (((np->lobby_kind_get && np->lobby_kind_get(np->ctx) == 1)) ||
-@@ -11614,7 +11829,64 @@ static void np_lobby_snapshot(LauncherModel* m,
+@@ -11614,7 +11839,64 @@ static void np_lobby_snapshot(LauncherModel* m,
  static bool np_lobby_can_start(const LobbySnapshot& s) {
      return s.seated_players >= 2 && !s.local_rom_missing &&
             s.peers_not_ready == 0 && s.peers_missing_files == 0 &&
@@ -521,7 +538,7 @@ index cde406a..bf62ffa 100644
  }
  
  /* Host pressed Play. */
-@@ -12003,6 +12275,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+@@ -12003,6 +12285,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
  /* The dashboard's Browse For ROM, from the lobby: same filter, same picker,
   * same verification (launcher_model_set_rom). */
  static void lobby_pick_game_rom(LauncherModel* m) {
@@ -529,7 +546,7 @@ index cde406a..bf62ffa 100644
      const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
      char title[64];
      std::snprintf(title, sizeof(title), "Select %s", noun);
-@@ -12044,7 +12317,8 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12044,7 +12327,8 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
          return;
      }
      const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
@@ -539,7 +556,7 @@ index cde406a..bf62ffa 100644
      ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + px(520));
      ImGui::Text("Every player runs the match from their own copy of %s. "
                  "Select your %s so the match can start.", game, noun);
-@@ -12056,7 +12330,7 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12056,7 +12340,7 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
      ImGui::PopTextWrapPos();
      ImGui::Spacing();
      char label[64];
@@ -548,7 +565,7 @@ index cde406a..bf62ffa 100644
      if (ImGui::Button(label, ImVec2(px(180), 0)))
          lobby_pick_game_rom(m);
      ImGui::SameLine();
-@@ -12102,10 +12376,12 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -12102,10 +12386,12 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
      const float wrap = px(520);
      ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
      ImGui::TextUnformatted(
@@ -565,7 +582,7 @@ index cde406a..bf62ffa 100644
      ImGui::PopTextWrapPos();
      ImGui::Spacing();
      for (const LobbyMissingFile& file : missing) {
-@@ -12122,11 +12398,17 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -12122,11 +12408,17 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
              ImGui::PopTextWrapPos();
          }
          ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
@@ -586,7 +603,7 @@ index cde406a..bf62ffa 100644
                                                  : "Select file"))
              pick_mod_feature_resource(m, file.package_id.c_str(),
                                        file.feature_id.c_str(), file.resource);
-@@ -12134,6 +12416,13 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -12134,6 +12426,13 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
      }
      ImGui::Separator();
      ImGui::Spacing();
@@ -600,7 +617,7 @@ index cde406a..bf62ffa 100644
      if (ImGui::Button("Later", ImVec2(px(120), 0))) {
          s_lobby_files_open = false;
          ImGui::CloseCurrentPopup();
-@@ -12448,13 +12737,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12448,13 +12747,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
  
                  bool enabled = f.enabled != 0;
                  if (ImGui::Checkbox("##en", &enabled)) {
@@ -622,7 +639,7 @@ index cde406a..bf62ffa 100644
                      } else {
                          mod_note_error(m);
                      }
-@@ -12475,6 +12766,41 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12475,6 +12776,41 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                         f.package_version);
                  }
  
@@ -664,7 +681,7 @@ index cde406a..bf62ffa 100644
                  /* Options of an ENABLED feature are part of the plan, so they
                   * belong here — a divergent option value is exactly the kind
                   * of mismatch that only shows up as a mid-race desync. */
-@@ -12587,10 +12913,12 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12587,10 +12923,12 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                     s.missing_files_names);
              if (s.local_missing_files > 0) {
                  ImGui::TextColored(col(th.warn),
@@ -680,7 +697,7 @@ index cde406a..bf62ffa 100644
                      s_lobby_files_open = true;
              }
          }
-@@ -12630,7 +12958,7 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
+@@ -12630,7 +12968,7 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
      auto seat_table = [&](const char* id, const char* title, int vi, int lo,
                            int hi) {
          if (title) ImGui::TextColored(col(th.text_muted), "%s", title);
@@ -689,7 +706,7 @@ index cde406a..bf62ffa 100644
                                ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                ImGuiTableFlags_SizingStretchProp)) {
              ImGui::TableSetupColumn("##move", ImGuiTableColumnFlags_WidthFixed, px(32));
-@@ -12639,6 +12967,8 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
+@@ -12639,6 +12977,8 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
                                      ImGuiTableColumnFlags_WidthStretch);
              ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, px(100));
              ImGui::TableSetupColumn("Latency", ImGuiTableColumnFlags_WidthFixed, px(72));
@@ -698,7 +715,7 @@ index cde406a..bf62ffa 100644
              ImGui::TableSetupColumn("Kick", ImGuiTableColumnFlags_WidthFixed, px(56));
              ImGui::TableHeadersRow();
              for (int pos = lo; pos < hi; ++pos)
-@@ -13061,10 +13391,7 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -13061,10 +13401,7 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
          if (has_card >= 0) (void)np->memcard_offer_set(np->ctx, has_card, -1);
      }
      /* Before the launch check: PLAY's own gate, announced to the room. */
@@ -710,7 +727,7 @@ index cde406a..bf62ffa 100644
      if (np->launch_pending && np->launch_pending(np->ctx))
          np_try_launch(m);
      if (!np_lobby_seated(m, np)) {
-@@ -13077,6 +13404,17 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -13077,6 +13414,17 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
      LobbySnapshot s;
      np_lobby_snapshot(m, np, &s);
  
@@ -728,7 +745,7 @@ index cde406a..bf62ffa 100644
      const float avail_w = ImGui::GetContentRegionAvail().x;
      const float gap = px(20);
      const float side_w = px(380);
-@@ -13168,6 +13506,11 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -13168,6 +13516,11 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
  
  /* The lobby view's footer band: Leave (left), Mods (beside it), Play (right,
   * host only). Drawn by draw_footer in the fixed band every view shares. */
@@ -740,7 +757,7 @@ index cde406a..bf62ffa 100644
  static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
                                ImVec2 origin, float cta_y, float play_h,
                                float fullw) {
-@@ -13180,6 +13523,13 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13180,6 +13533,13 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
      const float play_w = px(210);
      const float gap = px(10);
  
@@ -754,7 +771,7 @@ index cde406a..bf62ffa 100644
      /* Leave — red, pinned left. */
      const LngColor leave_bg = {0.72f, 0.20f, 0.24f, 1.0f};
      const LngColor leave_hov = {0.84f, 0.28f, 0.32f, 1.0f};
-@@ -13224,7 +13574,22 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13224,7 +13584,22 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
  #else
      (void)mods_w;
  #endif
@@ -778,7 +795,7 @@ index cde406a..bf62ffa 100644
  
      if (s.is_host) {
          /* Require two seated players, without waiting for every open seat.
-@@ -13235,7 +13600,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13235,7 +13610,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
              s.seated_players < 2
                  ? "Waiting for another player to join"
              : s.local_rom_missing
@@ -787,7 +804,7 @@ index cde406a..bf62ffa 100644
              : s.local_missing_files > 0
                  ? "Select the files this lobby's mods need first"
              : s.peers_not_ready > 0
-@@ -13250,7 +13615,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13250,7 +13625,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
                       can_start))
              np_lobby_start(m, np);
          /* Tooltips do not fire on a disabled item unless we allow it. */
@@ -796,7 +813,7 @@ index cde406a..bf62ffa 100644
                   ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
              ImGui::SetTooltip("%s", blocked_why);
      } else if (s.local_rom_missing) {
-@@ -13258,13 +13623,19 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13258,13 +13633,19 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
           * host's PLAY would be, not after the match has started. */
          const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
          char label[64];
@@ -817,7 +834,7 @@ index cde406a..bf62ffa 100644
      } else {
          ImGui::SetCursorScreenPos(ImVec2(
              origin.x + fullw - play_w,
-@@ -13298,6 +13669,90 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13298,6 +13679,90 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
          if (!end || *end || end == command + 10 || count < 1 || count > 64 || !np->chat_count) return -1;
          return np->chat_count(np->ctx) >= count ? 1 : 0;
      }
@@ -908,7 +925,7 @@ index cde406a..bf62ffa 100644
      if (!std::strcmp(command, "leave")) {
          if (!np_lobby_seated(m, np)) return -1;
          np_lobby_leave(m, np);
-@@ -13315,7 +13770,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13315,7 +13780,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
          if (np->input_delay_set)
              (void)np->input_delay_set(np->ctx, m->netplay_lobby_input_delay);
          const int max_slots = np_clamp_host_max_players(m);
@@ -917,7 +934,7 @@ index cde406a..bf62ffa 100644
          np_enter_netplay(m, 1);
          m->netplay_lan_only = m->netplay_local_room = true;
          m->netplay_lobby_max_slots = max_slots;
-@@ -13332,7 +13787,10 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13332,7 +13797,10 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
              std::strlen(split + 1) >= sizeof(bind)) return -1;
          std::snprintf(room, sizeof(room), "lan:%.*s", (int)(split - (command + 5)), command + 5);
          std::snprintf(bind, sizeof(bind), "%s", split + 1);
@@ -929,7 +946,7 @@ index cde406a..bf62ffa 100644
          np_enter_netplay(m, 1);
          m->netplay_lan_only = m->netplay_local_room = true;
          m->netplay_lobby_max_slots = np_game_max_players(m, true);
-@@ -13342,7 +13800,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13342,7 +13810,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
      if (!std::strncmp(command, "wait-players=", 13)) {
          char* end = nullptr;
          const long count = std::strtol(command + 13, &end, 10);
@@ -938,7 +955,7 @@ index cde406a..bf62ffa 100644
          return np_lobby_seated(m, np) && np->member_count &&
                 np->member_count(np->ctx) == count ? 1 : 0;
      }
-@@ -14733,10 +15191,10 @@ struct ModFeatureListItem {
+@@ -14733,10 +15201,10 @@ struct ModFeatureListItem {
  // One feature switch for the Mods page and the dashboard's Quick Mods card.
  static void change_mod_feature(LauncherModel* m, const RecompLauncherCModFeature& feature,
                                 bool enabled) {
@@ -952,7 +969,7 @@ index cde406a..bf62ffa 100644
      if (m->has_bios && m->bios_verify_for_rom_cb)
          launcher_model_refresh_bios_status(m);
  }
-@@ -15370,6 +15828,22 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -15370,6 +15838,22 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                              ImGui::Text("%s %s", resource.label,
                                          ui_text("(optional)"));
                          }
@@ -975,7 +992,7 @@ index cde406a..bf62ffa 100644
                          if (resource.description[0])
                              ImGui::TextWrapped("%s", resource.description);
                          if (!mod_resource_is_directory(resource)) {
-@@ -16367,7 +16841,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -16367,7 +16851,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
          } else if (m->has_bios && !m->setup_bios_ok) {
              ImGui::SetTooltip("Select a valid BIOS first.");
          } else if (!m->rom_present || strcmp(m->rom_size, "--") == 0) {
@@ -985,7 +1002,7 @@ index cde406a..bf62ffa 100644
          } else if (m->profile && m->profile->verify.mode == 1 &&
                     (m->verify.verdict == 0 || m->verify.verdict == 3)) {
              ImGui::SetTooltip("Select a verified %s first", noun);
-@@ -16394,7 +16869,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -16394,7 +16879,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
              ImGui::PopTextWrapPos();
              ImGui::EndTooltip();
          } else {
@@ -995,7 +1012,7 @@ index cde406a..bf62ffa 100644
          }
      }
      if (!play_enabled && !launching && ImGui::IsItemClicked() &&
-@@ -17523,16 +17999,22 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+@@ -17523,16 +18009,22 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
      if (m->netplay_supported) {
          const auto* np = np_cb(m);
          const bool seated = np_lobby_seated(m, np);
@@ -1019,7 +1036,7 @@ index cde406a..bf62ffa 100644
          }
      }
  
-@@ -18331,6 +18813,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18331,6 +18823,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
      g_boxart = launcher_texture_load(
          asset(m->boxart_path && m->boxart_path[0] ? m->boxart_path
                                                    : "assets/img/boxart.tga").c_str());
@@ -1028,7 +1045,7 @@ index cde406a..bf62ffa 100644
      g_source_boxart_path.clear();
      if (m->fixed_controller && m->fixed_controller->image_path && m->fixed_controller->image_path[0])
          g_fixed_controller = launcher_texture_load(asset(m->fixed_controller->image_path).c_str());
-@@ -18567,6 +19051,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18567,6 +19061,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
              card_manager_ui::request_close(true);
          }
  

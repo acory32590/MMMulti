@@ -200,10 +200,10 @@ with two players. A player who stands still can therefore hold up the others.
   had withdrawn.
 - The match ends if the host leaves, or if only one player is left online.
 - Nobody can join or rejoin during a match in v1.0.
-- **To confirm first:** today `nes_netplay.c` ends the match as soon as any
-  player is silent for 1.5 seconds. Every computer must remove the player on the
-  same frame, and the guests are connected through the host. Whether `recomp-net`
-  can go on with fewer players hasn't been checked.
+- Done in `recomp-net`, in our patch. The guests are connected through the host, so
+  the host decides the frame: the first one the leaver's buttons never arrived for.
+  It sends everyone the leaver's last buttons and that frame, until each has
+  answered.
 
 ### Separate tanks
 
@@ -284,10 +284,14 @@ playtesting whether to keep it.
 | 2 | Who takes part offline | Every player who has a device. With fewer than two, players 1 and 2 | Nothing to set up for two players; a third joins by choosing a device |
 | 3 | Who can use a pause menu on the shared screen | Only the player who opened it. Its player label is shown above it with three or more players | Eight people pressing buttons in one menu would fight over it |
 | 4 | Save states from a match with other players or characters | Refused, and nothing changes | Loading one would leave players without a character, or characters without a player |
-| 5 | The camera when the player at the edge of the group is defeated or withdraws | It moves to the new middle at the game's own scroll speed limit, or at once where the original does | Same as with two players; easing would be a new camera rule |
+| 5 | The camera when the player at the edge of the group is defeated or withdraws | It jumps to the new middle at once | Same as with two players; easing would be a new camera rule |
 | 6 | Labels when players stand on the same spot | They overlap; the lowest number is in front | Moving labels apart makes them point at the wrong character |
 | 7 | Where players start a stage | Side by side, 24 pixels apart, odd players to the left and even ones to the right of player 1 | All eight fit on the screen and can be told apart at once |
 | 8 | Who leads the menus and the stage select when player 1 isn't there | The lowest player number present | Somebody always can |
+| 9 | How long a player can be silent before they count as gone | Five seconds, with three or more players. The game waits for them meanwhile. With two players 1.5 seconds, as before | A short Wi-Fi drop shouldn't remove somebody who can't come back |
+| 10 | A player whose connection returns after that | They go back to the launcher, which says the others play on without them | No rejoining in v1.0 |
+| 11 | The place of a player who left | Their health bar and label go; the other bars stay where they are | Bars that move in the middle of a fight are confusing |
+| 12 | Internet lobbies that go through the relay server instead of the host | One player leaving still ends the match for everyone | Without the host in the middle, nobody can decide for all of them |
 
 ## Affected games
 
@@ -330,3 +334,15 @@ change than a new trade.
   two players.
 - New: `tools/players_check.py` and `tools/online_players_check.py`;
   `tools/teleporter_check.py` takes `--players`.
+
+**Chunk 3, a player leaving** (2027-01-02): with three or more players the others
+play on.
+
+- Tested with real matches on one computer: one and two players leaving, three of
+  eight at almost the same time, a program stopped, a connection frozen for seven
+  seconds, the host leaving, and everyone but the host leaving, with simulated
+  delay up to transatlantic. Those who stayed were in the same state every time.
+- In Mega Man 2 also: while the others wait for them at a door, as the leader
+  walking and during a room change, with their pause menu open, on the title
+  screen and the stage select, and with the only other player defeated.
+- New: `--player-left FRAME:PLAYER` makes a player leave without a network.
