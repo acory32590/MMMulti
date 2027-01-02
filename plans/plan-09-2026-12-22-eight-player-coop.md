@@ -292,6 +292,9 @@ playtesting whether to keep it.
 | 10 | A player whose connection returns after that | They go back to the launcher, which says the others play on without them | No rejoining in v1.0 |
 | 11 | The place of a player who left | Their health bar and label go; the other bars stay where they are | Bars that move in the middle of a fight are confusing |
 | 12 | Internet lobbies that go through the relay server instead of the host | One player leaving still ends the match for everyone | Without the host in the middle, nobody can decide for all of them |
+| 13 | Whether your character choice in a lobby is remembered | Yes, for every game and room. Until you press the button, your slot decides (odd Mega Man, even Proto Man) | Nobody has to choose again in each room |
+| 14 | Changing your character after pressing Ready | Allowed, and everybody stays ready | It changes nothing the others must check; the match reads it at the start |
+| 15 | The character buttons on the main screen while co-op is off | Shown grey, with a hint to turn co-op on | Alone, the Proto Man mod still decides who you play |
 
 ## Affected games
 
@@ -346,3 +349,15 @@ play on.
   walking and during a room change, with their pause menu open, on the title
   screen and the stage select, and with the only other player defeated.
 - New: `--player-left FRAME:PLAYER` makes a player leave without a network.
+
+**Chunk 4, the launcher** (2027-01-02): two rows of four player buttons, and the
+Character button on the main screen and in the lobby.
+
+- Checked with pictures at 1100x880 to 1920x1080, with co-op on and off, and by
+  pressing the buttons: the choice is saved in `config.ini`.
+- Eight copies of the program in one LAN room: player 1 chose Proto Man and
+  player 2 Mega Man, every other player saw it in the room, and all eight played
+  the match with those characters.
+- In internet lobbies the choice travels with the list of mods each player has,
+  which the server already passes on. This needs a test with real players.
+- Mega Man 2 uses the choices. The other games follow with their own chunks.

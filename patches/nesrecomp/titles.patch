@@ -390,7 +390,7 @@ index 1519bfc..e710772 100644
 +    eval(b, f, row, out);
 +}
 diff --git a/runner/cyc/cyc_input.h b/runner/cyc/cyc_input.h
-index bf44ed0..633666c 100644
+index bf44ed0..dcc79c1 100644
 --- a/runner/cyc/cyc_input.h
 +++ b/runner/cyc/cyc_input.h
 @@ -40,8 +40,8 @@ extern "C" {
@@ -404,7 +404,7 @@ index bf44ed0..633666c 100644
  #endif
  #define CYC_INPUT_BUTTONS 8      /* NES bit order, MSB first: A B Select Start Up Down Left Right */
  #define CYC_INPUT_MAX_PADS 8
-@@ -83,14 +83,25 @@ typedef struct {
+@@ -83,14 +83,26 @@ typedef struct {
      int pad;   /* portable encoding, 0 = unbound */
  } CycBinding;
  
@@ -422,6 +422,7 @@ index bf44ed0..633666c 100644
      char device[CYC_INPUT_PLAYERS][40];        /* preferred controller GUID ("" = any free one) */
      int  deadzone[CYC_INPUT_PLAYERS];          /* 0..100 percent of full stick travel */
 +    int  character[CYC_INPUT_PLAYERS];         /* MMMulti: NES_CHARACTER_* (logical_input.h) */
++    int  online_character;                     /* MMMulti: the same, in an online match */
      CycBinding button[CYC_INPUT_PLAYERS][CYC_INPUT_BUTTONS];
      CycBinding shortcut[CYC_SC_COUNT];
      CycBinding game_button[CYC_INPUT_PLAYERS][CYC_GAME_BUTTONS];
@@ -430,7 +431,7 @@ index bf44ed0..633666c 100644
  } CycBindings;
  
  void cyc_bindings_default(CycBindings *b);
-@@ -135,6 +146,14 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
+@@ -135,6 +147,14 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
  
  void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out);
  
@@ -1271,7 +1272,7 @@ index fd0bef3..c701e2d 100644
  }
  void cyc_session_input(uint8_t buttons[2]) {
 diff --git a/runner/cyc/cyc_settings.c b/runner/cyc/cyc_settings.c
-index b18ddc3..940d367 100644
+index b18ddc3..0b98128 100644
 --- a/runner/cyc/cyc_settings.c
 +++ b/runner/cyc/cyc_settings.c
 @@ -138,6 +138,7 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
@@ -1299,12 +1300,13 @@ index b18ddc3..940d367 100644
                  else sec = SEC_NONE;
              }
              continue;
-@@ -221,6 +225,14 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+@@ -221,6 +225,15 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
                  if (eq_ci(what, "Source")) bad = !parse_int(val, &v) || (s->bind.source[p] = clampi(v, 0, 2), 0);
                  else if (eq_ci(what, "Deadzone")) bad = !parse_int(val, &v) || (s->bind.deadzone[p] = clampi(v, 0, 100), 0);
                  else if (eq_ci(what, "Device")) snprintf(s->bind.device[p], sizeof(s->bind.device[p]), "%s", val);
 +                else if (eq_ci(what, "Character")) s->bind.character[p] = eq_ci(val, "megaman") ? 1 : eq_ci(val, "protoman") ? 2 : 0;
 +            }
++            if (eq_ci(key, "OnlineCharacter")) s->bind.online_character = eq_ci(val, "megaman") ? 1 : eq_ci(val, "protoman") ? 2 : 0;
 +            if (!strncmp(key, "Online", 6) && key[6] >= '1' && key[6] < '1' + CYC_INPUT_PLAYERS) {
 +                CycOnlineControls *o = &s->bind.online[key[6] - '1'];
 +                const char *what = key + 7;
@@ -1314,7 +1316,7 @@ index b18ddc3..940d367 100644
              }
              break;
          case SEC_GAME:
-@@ -254,7 +266,12 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+@@ -254,7 +267,12 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
          case SEC_KEYS:
          case SEC_PADS: {
              CycBinding *target = NULL;
@@ -1328,7 +1330,7 @@ index b18ddc3..940d367 100644
                  for (int i = 0; i < CYC_INPUT_BUTTONS; ++i)
                      if (eq_ci(key, cyc_button_key(i))) target = &s->bind.button[player][i];
                  for (int i = 0; i < CYC_GAME_BUTTONS; ++i)
-@@ -297,8 +314,13 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+@@ -297,8 +315,14 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
      fprintf(f, "[Input]\n");
      if (s->input_profile[0]) fprintf(f, "GameProfile = %s\n", s->input_profile);
      for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
@@ -1337,6 +1339,7 @@ index b18ddc3..940d367 100644
 +        fprintf(f, "Player%dSource = %d\nPlayer%dDevice = %s\nPlayer%dDeadzone = %d\nPlayer%dCharacter = %s\n", p + 1, s->bind.source[p], p + 1,
 +                s->bind.device[p], p + 1, s->bind.deadzone[p], p + 1,
 +                s->bind.character[p] == 1 ? "megaman" : s->bind.character[p] == 2 ? "protoman" : "auto");
++    fprintf(f, "OnlineCharacter = %s\n", s->bind.online_character == 1 ? "megaman" : s->bind.online_character == 2 ? "protoman" : "auto");
 +    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
 +        if (s->bind.online[p].set)
 +            fprintf(f, "Online%dSource = %d\nOnline%dDevice = %s\nOnline%dDeadzone = %d\n", p + 1,
@@ -1344,7 +1347,7 @@ index b18ddc3..940d367 100644
      fprintf(f, "[Launcher]\nSkipLauncher = %d\n", s->skip_launcher);
      fprintf(f, "[Rewind]\nEnabled = %d\nDepth = %d\nInterval = %d\n", s->rewind_enabled, s->rewind_depth, s->rewind_interval);
      fprintf(f,"[Netplay]\nPlayerName = %s\n",s->netplay_player_name);
-@@ -333,6 +355,22 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+@@ -333,6 +357,22 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
              fprintf(f, "%s = %s\n", cyc_game_button_key(i), text);
          }
      }
@@ -1791,10 +1794,10 @@ index 0000000..77913ed
 +}
 diff --git a/runner/cyc/cyc_titles.h b/runner/cyc/cyc_titles.h
 new file mode 100644
-index 0000000..25b4523
+index 0000000..8842097
 --- /dev/null
 +++ b/runner/cyc/cyc_titles.h
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,103 @@
 +/* Titles: several different games in one program (MMMulti).
 + *
 + * project.cmake compiles each ROM image as its own program. A title adds what
@@ -1810,6 +1813,7 @@ index 0000000..25b4523
 +#pragma once
 +#include <stdbool.h>
 +#include <stddef.h>
++#include <stdint.h>
 +#include "cyc_host_extras.h"
 +#ifdef __cplusplus
 +extern "C" {
@@ -1877,6 +1881,9 @@ index 0000000..25b4523
 + * name and assets/img/boxart-<title>.tga; with no known ROM,
 + * CYC_TITLES_NO_ROM_NAME and the program's own BOXART. */
 +void cyc_title_card(const char *path, int selected, const char **name, const char **boxart);
++/* The launcher's 16x16 picture of a character (0 or 1), 0xAARRGGBB. The host
++ * program defines it. 0: none. */
++int cyc_title_character_icon(const char *rom, int character, uint32_t out[256]);
 +/* A new title: extras and options are read again (cyc_session.c). */
 +void cyc_session_title_changed(void);
 +
@@ -1907,7 +1914,7 @@ index cb2d190..60e9c8f 100644
  
  /* The launcher, before the image loads. `settings` is edited in place; on
 diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
-index d27a692..52f8900 100644
+index d27a692..2d33573 100644
 --- a/runner/cyc/cyc_ui_launcher.c
 +++ b/runner/cyc/cyc_ui_launcher.c
 @@ -9,6 +9,7 @@
@@ -1960,7 +1967,17 @@ index d27a692..52f8900 100644
  #ifndef CYC_GAME_PLAYERS
  #define CYC_GAME_PLAYERS CYC_INPUT_PLAYERS
  #endif
-@@ -114,6 +150,20 @@ static void to_launcher(const CycSettings *s, RecompLauncherCSettings *io, const
+@@ -106,7 +142,9 @@ static void to_launcher(const CycSettings *s, RecompLauncherCSettings *io, const
+ #error Zapper builds require recomp-ui with host-owned Zapper settings
+ #endif
+     snprintf(io->bios_path, sizeof(io->bios_path), "%s", s->fds_bios);
++    io->online_character = s->bind.online_character;
+     for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) {
++        io->player_character[p] = s->bind.character[p];
+         io->player_src[p] = s->bind.source[p];
+         io->deadzone[p] = s->bind.deadzone[p];
+         snprintf(io->player_gamepad_guid[p], sizeof(io->player_gamepad_guid[p]), "%s", s->bind.device[p]);
+@@ -114,6 +152,20 @@ static void to_launcher(const CycSettings *s, RecompLauncherCSettings *io, const
              io->player_key_bind[p][b] = s->bind.button[p][SPEC_TO_CYC[b]].key;
              io->player_pad_bind[p][b] = s->bind.button[p][SPEC_TO_CYC[b]].pad;
          }
@@ -1981,7 +1998,17 @@ index d27a692..52f8900 100644
      }
      for (int i = 0; i < count; ++i) {
          io->assist_key_bind[i] = s->bind.shortcut[shortcuts[i]].key;
-@@ -162,6 +212,20 @@ static void from_launcher(const RecompLauncherCSettings *io, CycSettings *s, con
+@@ -154,7 +206,9 @@ static void from_launcher(const RecompLauncherCSettings *io, CycSettings *s, con
+     s->zapper_crosshair = io->zapper_crosshair >= 0;
+ #endif
+     snprintf(s->fds_bios, sizeof(s->fds_bios), "%s", io->bios_path);
++    s->bind.online_character = io->online_character < 0 || io->online_character > 2 ? 0 : io->online_character;
+     for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) {
++        s->bind.character[p] = io->player_character[p] < 0 || io->player_character[p] > 2 ? 0 : io->player_character[p];
+         s->bind.source[p] = io->player_src[p] < 0 ? 0 : io->player_src[p] > 2 ? 2 : io->player_src[p];
+         s->bind.deadzone[p] = io->deadzone[p] < 0 ? 0 : io->deadzone[p] > 100 ? 100 : io->deadzone[p];
+         snprintf(s->bind.device[p], sizeof(s->bind.device[p]), "%s", io->player_gamepad_guid[p]);
+@@ -162,6 +216,20 @@ static void from_launcher(const RecompLauncherCSettings *io, CycSettings *s, con
              s->bind.button[p][SPEC_TO_CYC[b]].key = io->player_key_bind[p][b];
              s->bind.button[p][SPEC_TO_CYC[b]].pad = io->player_pad_bind[p][b];
          }
@@ -2002,7 +2029,7 @@ index d27a692..52f8900 100644
      }
      for (int i = 0; i < count; ++i) {
          s->bind.shortcut[shortcuts[i]].key = io->assist_key_bind[i];
-@@ -324,7 +388,14 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+@@ -324,7 +392,15 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
      /* The Mods screen (a game built with mods; recomp-ui's RECOMP_UI_ENABLE_MODS). */
      gi.mods = (const RecompLauncherCModProvider *)cyc_diagnostics_provider(mods);
  #if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
@@ -2011,6 +2038,7 @@ index d27a692..52f8900 100644
 +#endif
 +#ifdef NESRECOMP_CYC_TITLES
 +    gi.rom_card_cb = cyc_title_card;
++    gi.character_icon = cyc_title_character_icon;
 +    gi.game_library = &s_library;
 +    gi.online_controls = 1;
 +    gi.online_extra_first = count;
@@ -2018,6 +2046,15 @@ index d27a692..52f8900 100644
  #endif
      gi.default_settings = &defaults;
      gi.assist_binding_labels = shortcut_labels;
+@@ -407,7 +483,7 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+ #ifdef NES_HOST_HAS_RECOMP_UI
+     if(act==RECOMP_LAUNCHER_RESULT_LAUNCH && io.netplay_launch.enabled) {
+         NesNetplayConfig cfg;
+-        if(nes_host_lobby_config_from_launch(&io.netplay_launch,&cfg))nes_netplay_set_pending_config(&cfg);
++        if(nes_host_lobby_config_from_launch(&io.netplay_launch,&cfg)){cfg.character=settings->bind.online_character;nes_netplay_set_pending_config(&cfg);}
+     }
+ #endif
+     if (act == RECOMP_LAUNCHER_RESULT_LAUNCH && out_rom[0]) *rom_path = out_rom;
 diff --git a/runner/cyc/cyc_ui_menu.c b/runner/cyc/cyc_ui_menu.c
 index b08c01c..68b67b6 100644
 --- a/runner/cyc/cyc_ui_menu.c
@@ -2868,7 +2905,7 @@ index baddae1..42f3ef3 100644
  /* A launch -> the runner's session config (session image from the caps). */
  int  nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
 diff --git a/runner/src/netplay/nes_netplay.c b/runner/src/netplay/nes_netplay.c
-index 98aa5a6..710ffa9 100644
+index 98aa5a6..6c6de52 100644
 --- a/runner/src/netplay/nes_netplay.c
 +++ b/runner/src/netplay/nes_netplay.c
 @@ -35,6 +35,8 @@ typedef struct {
@@ -3079,7 +3116,17 @@ index 98aa5a6..710ffa9 100644
          if(!bootstrap_apply(p,total)){np_set_error("host_profile_refused");return -1;}
          if(rnet_session_state_begin(g_np.session,RNET_STATE_OP_SRAM,0,p,total)!=0)return 0;
          g_np.boot_sent=1;
-@@ -768,6 +798,8 @@ int nes_netplay_active(void) { return g_np.active && g_np.session != NULL; }
+@@ -740,6 +770,9 @@ int nes_netplay_boot_barrier(void)
+     fprintf(stderr, "nes_netplay: boot barrier passed after %u ms (sram=%s)\n",
+             (unsigned)(SDL_GetTicks() - t0),
+             g_np.sram_needed ? "host-authoritative" : "none");
++    char players[NES_LOGICAL_SEATS + 1];
++    nes_seats_text(&g_nes_seats, players);
++    fprintf(stderr, "nes_netplay: players %s\n", players);
+     return 0;
+ }
+ 
+@@ -768,6 +801,8 @@ int nes_netplay_active(void) { return g_np.active && g_np.session != NULL; }
  int nes_netplay_is_running(void) { return nes_netplay_active() && rnet_session_is_running(g_np.session); }
  int nes_netplay_rollback_active(void) { return nes_netplay_active() && g_np.rollback; }
  int nes_netplay_local_slot(void) { return nes_netplay_active() ? g_np.local_slot : -1; }
@@ -3088,7 +3135,7 @@ index 98aa5a6..710ffa9 100644
  int nes_netplay_slot_count(void) { return nes_netplay_active() ? g_np.slot_count : 2; }
  int nes_netplay_is_spectator(void) { return nes_netplay_active() && g_np.spectator; }
  int nes_netplay_is_host(void) { return nes_netplay_active() && g_np.local_slot == 0; }
-@@ -793,18 +825,49 @@ void nes_netplay_stage_local_players(const NesNetplayInput inputs[3]) {
+@@ -793,18 +828,49 @@ void nes_netplay_stage_local_players(const NesNetplayInput inputs[3]) {
      g_np.staged=word;
  }
  
@@ -3139,7 +3186,7 @@ index 98aa5a6..710ffa9 100644
          RNetSessionStats st;
          memset(&st, 0, sizeof(st));
          rnet_session_get_stats(g_np.session, &st);
-@@ -812,7 +875,7 @@ int nes_netplay_poll_admit(void)
+@@ -812,7 +878,7 @@ int nes_netplay_poll_admit(void)
                          "returning to the lobby\n",
                  rnet_session_peer_disconnected(g_np.session, 0) ? "BYE" : "silent 1.5 s",
                  (unsigned)st.packets_rx, st.state_busy);
@@ -3148,7 +3195,7 @@ index 98aa5a6..710ffa9 100644
      }
      return NES_NETPLAY_ADMIT_STALL;
  }
-@@ -830,6 +893,7 @@ void nes_netplay_request_return_to_lobby(const char *why)
+@@ -830,6 +896,7 @@ void nes_netplay_request_return_to_lobby(const char *why)
      g_np.return_requested = 1;
      snprintf(g_np.return_why, sizeof(g_np.return_why), "%s", why ? why : "match_ended");
      np_set_error(g_np.return_why);
