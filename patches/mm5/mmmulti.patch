@@ -86,15 +86,25 @@ index 88096dd..381e6ca 100644
  [[plugin]]
  feature = "protoman"
 diff --git a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-index eddd6d1..3f674a9 100644
+index eddd6d1..ebbfaba 100644
 --- a/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
 +++ b/mods/preloaded/packages/mega-man-5-usa.coop/1.0.0/manifest.toml
-@@ -16,39 +16,20 @@ rom_crc32 = "3edcf7e8"
+@@ -3,7 +3,7 @@ id = "mega-man-5-usa.coop"
+ version = "1.0.0"
+ name = "Co-op"
+ author = "NESRecomp"
+-description = "Play together as Mega Man and Proto Man with personal health, weapons and inventories. Character support and credited artwork are included through Proto Man."
++description = "Up to eight players together, each as Mega Man or Proto Man, with personal health, weapons and inventories."
+ license = "PolyForm-Noncommercial-1.0.0"
+ resolver = "declarative"
+ save_compatibility = "requires-same-mods"
+@@ -16,74 +16,49 @@ rom_crc32 = "3edcf7e8"
  id = "coop"
  name = "Co-op"
  group = "Gameplay"
+-description = "Two simultaneous players. Assign controllers or keyboard in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
 +order = 1
- description = "Two simultaneous players. Assign controllers or keyboard in Controls. Hold Select to withdraw, then release and press again on safe ground to return."
++description = "Cooperative play for two to eight players. Teleporters wait for every active player to stand on the same one; the on-screen hint shows who is missing. Hold Select for 1.5 seconds to leave and press again to return safely. Assign each controller or keyboard in Controls."
  default_enabled = false
 -experimental = true
  requires = ["mega-man-5-usa.character.protoman/protoman"]
@@ -128,11 +138,35 @@ index eddd6d1..3f674a9 100644
 -label = "Wait for both players"
 -description = "Wait at room exits until both players arrive. A lone survivor can continue."
 +label = "Room transitions"
-+description = "Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on."
++description = "Who can start a change of room. 'Wait for everyone' holds players at a boss door, a drop or a ladder exit until the others get there. A lone survivor can always go on."
  type = "choice"
  default = "off"
  [[option.choice]]
-@@ -73,17 +54,16 @@ label = "Proto Man"
+ value = "off"
+-label = "Either player can lead"
++label = "Any player can lead"
+ [[option.choice]]
+ value = "on"
+-label = "Wait for both players"
++label = "Wait for everyone"
+ 
+ [[option]]
+ feature = "coop"
+-id = "player-one"
+-label = "Player one character"
+-type = "choice"
+-default = "megaman"
+-[[option.choice]]
+-value = "megaman"
+-label = "Mega Man"
+-[[option.choice]]
+-value = "protoman"
+-label = "Proto Man"
++id = "checkpoint-respawn"
++label = "Respawn at checkpoints"
++description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until all players are defeated or the stage ends."
++type = "boolean"
++default = true
  
  [[option]]
  feature = "coop"
@@ -150,9 +184,9 @@ index eddd6d1..3f674a9 100644
 -[[option.choice]]
 -value = "device2"
 -label = "Player 2 bindings"
-+id = "checkpoint-respawn"
-+label = "Respawn at checkpoints"
-+description = "A player who dies beams back in at full health when a surviving player reaches the next checkpoint. When disabled, they stay out until both players are defeated or the stage ends."
++id = "separate-etanks"
++label = "Separate E-tanks"
++description = "Each player collects and uses their own E-tanks and M-tanks, up to nine of each. Turn off to share one stock."
 +type = "boolean"
 +default = true
 +
@@ -160,7 +194,7 @@ index eddd6d1..3f674a9 100644
 +feature = "coop"
 +id = "disable-fast-forward"
 +label = "Disable fast forward"
-+description = "Neither player can fast-forward while co-op is on, so one player cannot speed up the game for both. Turn off to allow it again. Solo play is unaffected."
++description = "No player can fast-forward while co-op is on, so one player cannot speed up the game for everyone. Turn off to allow it again. Solo play is unaffected."
 +type = "boolean"
 +default = true
 diff --git a/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml b/mods/preloaded/packages/mega-man-5-usa.enhancement.slowdown/1.0.0/manifest.toml
@@ -188,15 +222,70 @@ index f833671..9692d87 100644
  
  [[plugin]]
 diff --git a/src/mm5_coop.c b/src/mm5_coop.c
-index c11edd0..cbe853a 100644
+index c11edd0..744b48b 100644
 --- a/src/mm5_coop.c
 +++ b/src/mm5_coop.c
-@@ -48,12 +48,14 @@ typedef struct {
+@@ -16,47 +16,58 @@
+ #include "mod_function_hooks.h"
+ #include "mod_runtime.h"
+ #include "mod_savestate.h"
++#include "coop_cue.h"
++#include <stddef.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+ #define R(a) cyc_mod_peek((uint16_t)(a))
+ #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
+-enum { PERSONAL_CAP=384, PART_CAP=96, TELE_NONE=0, TELE_OUT, TELE_HIDDEN, TELE_IN };
++enum { PERSONAL_CAP=384, PART_CAP=96, SEATS=MM5_SEATS, E_TANKS=0xBD, M_TANKS=0xBE };
++enum { TELE_NONE=0, TELE_OUT, TELE_HIDDEN, TELE_IN };
+ enum { AI_COMMON_COLLISION=1, AI_LETTERS_FULL=2 };
+ typedef struct {
+     uint8_t ram[PERSONAL_CAP],previous,dead,teleport,arrival_floor;
+     uint8_t arrival_follow,entry_state,entry_subtype,entry_ladder,entry_phase,entry_flags;
+ } Player;
+ typedef struct { int16_t x,y;uint8_t owner,attr,colors[4],pixels[64]; } Part;
+-typedef struct { uint8_t valid,seat;uint16_t count,camera;Mm5ProtoBody body;Part parts[PART_CAP]; } Picture;
++typedef struct { uint8_t valid;uint16_t count,camera;Mm5ProtoBody body;Part parts[PART_CAP]; } Picture;
++typedef struct { int16_t x[SEATS];uint8_t y[SEATS],mask;uint16_t camera; } Labels; /* stage positions, for P1 to P8 */
+ typedef struct {
+-    char magic[4];uint8_t enabled,initialized,stage,anchor,current,menu,pauser,pending_pause,roster,independent;
+-    uint8_t raw[2],raw_previous[2],fresh[2];
+-    uint8_t ai_active,ai_actor,ai_flags,ai_pad[2],ai_camera_owned,ai_camera[3],ai_area[3],wiping,retry,menu_user,menu_busy,menu_cursor[2];
+-    uint8_t withdrawn,select_hold[2],select_armed[2],checkpoint,revive_pending;
++    char magic[4];uint8_t enabled,initialized,stage,anchor,current,menu,pauser,pending_pause,present,proto,independent;
++    uint8_t raw[SEATS],raw_previous[SEATS],fresh[SEATS];
++    uint8_t ai_active,ai_actor,ai_flags,ai_pad[2],ai_camera_owned,ai_camera[3],ai_area[3],wiping,retry,menu_user,menu_busy,menu_cursor[SEATS];
++    uint8_t withdrawn,select_hold[SEATS],select_armed[SEATS],checkpoint,revive_pending;
++    uint8_t removed,separate_tanks,tanks_known,tank_left[2],tanks[SEATS][2]; /* left for good; what everybody carries between stages */
+     uint8_t scene_active,follow,section,scene_page,scene_vertical,scene_scroll_y,outro,camera_owner,wait_mode,waiting;
+-    uint32_t last_step[2];
+-    Player player[2];Picture build,frame;
+-    uint64_t updates[2],world_updates,failures,hits[2],contacts[2],deaths[2],handoffs,wipes,targets[2],checks;
+-    uint64_t withdrawals[2],rejoins[2],revivals[2];
+-    uint64_t transitions,arrivals[2];
+-    uint8_t wait_direction[2],wait_page[2],wait_out[2],wait_flags[2];
++    uint32_t last_step[SEATS];
++    Player player[SEATS];Picture build[SEATS],frame[SEATS];Labels label_build,label_frame;
++    uint64_t updates[SEATS],world_updates,failures,hits[SEATS],contacts[SEATS],deaths[SEATS],handoffs,wipes,targets[SEATS],checks;
++    uint64_t withdrawals[SEATS],rejoins[SEATS],revivals[SEATS];
++    uint64_t transitions,arrivals[SEATS];
++    uint8_t wait_direction[SEATS],wait_page[SEATS],wait_out[SEATS],wait_flags[SEATS];
+ } Coop;
+ static Coop C;
+ typedef struct {
+-    char magic[4];uint8_t active,slot,seat,reserved,original[30];
+-    int16_t previous_x[2];uint8_t valid[2],riding[2],source,previous_source[2],native_riding[2];
++    /* What each rider stands on: the slot in riding, its owner in ridden. */
++    char magic[4];uint8_t active,slot,seat,owner,original[30];
++    int16_t previous_x[SEATS];uint8_t valid[SEATS],riding[SEATS],ridden[SEATS],source,previous_source[SEATS],previous_owner[SEATS],native_riding[SEATS];
  } HelperPlatform;
  static HelperPlatform H;
- static int s_on,s_requested,s_roster,s_scope,s_personal_bhv,s_view,s_wait_both;
+-static int s_on,s_requested,s_roster,s_scope,s_personal_bhv,s_view,s_wait_both;
++static int s_on,s_requested,s_scope,s_personal_bhv,s_view,s_wait_both;
 +static int s_checkpoint_respawn=1; /* MMMulti: dead players rejoin when a survivor reaches a checkpoint */
-+static int s_no_fast_forward=1;    /* MMMulti: neither player can fast-forward during co-op */
++static int s_separate_tanks=1;      /* MMMulti: everybody has their own E-tanks and M-tanks */
++static int s_no_fast_forward=1;    /* MMMulti: no player can fast-forward during co-op */
  static uint16_t s_addr[PERSONAL_CAP],s_index[2048];
  static int s_count;
  static int checkpoint_at(int screen);
@@ -207,7 +296,44 @@ index c11edd0..cbe853a 100644
  static void outro_tick(void);
  static void finish_wait(void);
  static int partner_present(int seat);
-@@ -85,12 +87,17 @@ void mm5_coop_wait_both_set(int enabled) {
++static int someone_present(int except);
+ static void helper_end(void);
+ static int helper_address(int a) {
+     return H.active && a>=0x300 && a<0x5D0 && (a-0x300)%24==H.slot;
+@@ -68,7 +79,7 @@ static void sound(int id) {
+     int q=R(0xDA)&7;if(R(0xDC+q)==0x88){P(0xDC+q,id);P(0xDA,(q+1)&7);}
+ }
+ typedef struct {uint32_t frame;uint16_t address;uint8_t seat,value;} TestPoke;
+-static TestPoke s_test_pokes[64];
++static TestPoke s_test_pokes[1024];
+ static int s_test_poke_count;
+ typedef struct {const char *id;int enabled;} HookSetting;
+ static HookSetting s_hooks[128];
+@@ -76,8 +87,21 @@ static int s_hook_count;
+ 
+ int mm5_coop_enabled(void) { return s_on; }
+ int mm5_coop_seat(void) { return s_on?C.current:0; }
+-int mm5_coop_character(void) { return s_on?(s_roster^C.current):-1; }
+-int mm5_coop_character_at(int seat) {return s_on && seat>=0 && seat<2?(s_roster^seat):0;}
++int mm5_coop_character(void) { return s_on?mm5_coop_character_at(C.current):-1; }
++int mm5_coop_character_at(int seat) {return s_on && seat>=0 && seat<SEATS?g_nes_seats.proto>>seat&1:0;}
++/* MMMulti: a body somebody can steer or look at right now. */
++static int on_screen(int seat) {return C.initialized && !C.player[seat].dead && C.player[seat].teleport==TELE_NONE && !(C.withdrawn&(1u<<seat));}
++static int live(int seat) {return !C.player[seat].dead && !((C.withdrawn|C.waiting)&(1u<<seat));}
++/* The next player who can lead after this one, or -1. Who is still beaming in comes last. */
++static int next_live(int from) {
++    for(int late=0;late<2;late++)for(int i=1;i<SEATS;i++) {
++        int seat=(from+i)%SEATS;if(live(seat) && (late || C.player[seat].teleport==TELE_NONE))return seat;
++    }
++    return -1;
++}
++int mm5_coop_separate_tanks(void) {return s_separate_tanks;}
++void mm5_coop_separate_tanks_set(int enabled) {if(!mm5_net_locked())s_separate_tanks=enabled!=0;}
++static int shared_tanks(int a) {return (a==E_TANKS || a==M_TANKS) && !s_separate_tanks;}
+ int mm5_coop_view_mode(void) {return s_on?s_view:0;}
+ int mm5_coop_independent(void) {return s_on && s_view!=0;}
+ int mm5_coop_wait_both(void) {return s_wait_both;}
+@@ -85,12 +109,17 @@ void mm5_coop_wait_both_set(int enabled) {
      if(mm5_net_locked())return;
      s_wait_both=enabled!=0;if(!s_wait_both)finish_wait();
  }
@@ -225,28 +351,217 @@ index c11edd0..cbe853a 100644
  int mm5_coop_menu_active(void) {return s_on && C.menu;}
  int mm5_coop_menu_cursor(int seat) {return C.menu && seat>=0 && seat<2?(seat==C.current?R(0x50):C.menu_cursor[seat]):0;}
  void mm5_coop_view_set(int mode) {
-@@ -114,9 +121,18 @@ int mm5_coop_view_rects(int left[2]) {
+@@ -114,10 +143,33 @@ int mm5_coop_view_rects(int left[2]) {
      }
      return 2;
  }
 +int mm5_coop_shared_camera(void) {
 +    if(!s_on || s_view || !C.initialized || C.menu || C.scene_active || C.follow || C.outro)return 0;
-+    for(int seat=0;seat<2;seat++)if(C.player[seat].dead || C.player[seat].teleport!=TELE_NONE || (C.withdrawn&(1u<<seat)) || mm5_coop_read(seat,0x30)>=9)return 0;
-+    return 1;
++    int n=0;for(int seat=0;seat<SEATS;seat++)if(on_screen(seat)){if(mm5_coop_read(seat,0x30)>=9)return 0;n++;}
++    return n>1;
 +}
-+/* MMMulti: a player was lost, but the survivor's camera has not taken over
-+ * yet (they are mid-hit, say). The picture stays where it was until then. */
++/* MMMulti: where the outermost two of the others, or of everybody (-1), stand. */
++static int group(int except,int *low,int *high) {
++    int n=0;*low=1<<20;*high=-1;
++    for(int seat=0;seat<SEATS;seat++)if(seat!=except && on_screen(seat)) {
++        int x=mm5_coop_read(seat,0x348)*256+mm5_coop_read(seat,0x330);
++        if(x<*low)*low=x;if(x>*high)*high=x;n++;
++    }
++    return n;
++}
++/* MMMulti: the last but one was lost, but the survivor's camera has not taken
++ * over yet (they are mid-hit, say). The picture stays where it was until then. */
 +static int handover_pending(void) {
 +    return s_on && !s_view && C.initialized && !C.menu && !C.scene_active && !C.follow && !C.outro && C.camera_owner!=C.anchor;
++}
++/* The leader and the player who led the camera before, lost or not. */
++static void handover_ends(int *low,int *high) {
++    int a=mm5_coop_read(C.anchor,0x348)*256+mm5_coop_read(C.anchor,0x330),b=mm5_coop_read(C.camera_owner,0x348)*256+mm5_coop_read(C.camera_owner,0x330);
++    *low=a<b?a:b;*high=a<b?b:a;
 +}
  int mm5_coop_shared_left(int proposed,int width,int lo,int hi) {
 -    if(!s_on || s_view || !C.initialized || C.menu || C.scene_active || C.follow || C.outro)return proposed;
 -    for(int seat=0;seat<2;seat++)if(C.player[seat].dead || C.player[seat].teleport!=TELE_NONE || (C.withdrawn&(1u<<seat)) || mm5_coop_read(seat,0x30)>=9)return proposed;
-+    if(!mm5_coop_shared_camera() && !handover_pending())return proposed;
-     int x0=(mm5_coop_read(0,0x348)<<8)|mm5_coop_read(0,0x330),x1=(mm5_coop_read(1,0x348)<<8)|mm5_coop_read(1,0x330);
+-    int x0=(mm5_coop_read(0,0x348)<<8)|mm5_coop_read(0,0x330),x1=(mm5_coop_read(1,0x348)<<8)|mm5_coop_read(1,0x330);
++    int x0,x1;
++    if(mm5_coop_shared_camera())group(-1,&x0,&x1);else if(handover_pending())handover_ends(&x0,&x1);else return proposed;
      int left=(x0+x1-width)/2;if(left<lo)left=lo;if(left+width>hi)left=hi-width;return left;
  }
-@@ -283,6 +299,7 @@ static int hooks(int enable) {
+ int mm5_coop_native_scope(void) { return s_on && s_scope; }
+@@ -129,43 +181,51 @@ static void addresses(void) {
+     for(int i=0;i<sizeof zp;i++)s_addr[s_count++]=zp[i];
+     for(int a=0xB0;a<=0xBC;a++)s_addr[s_count++]=(uint16_t)a;
+     for(int i=0;i<8;i++){s_addr[s_count++]=(uint16_t)(0x610+i);s_addr[s_count++]=(uint16_t)(0x630+i);}
++    s_addr[s_count++]=E_TANKS;s_addr[s_count++]=M_TANKS;
+     s_addr[s_count++]=0xAF; /* Native panel gravity belongs to its touching body. */
+     for(int i=0;i<s_count;i++)s_index[s_addr[i]]=(uint16_t)(i+1);
+ }
+ static void capture(Player *p) { for(int i=0;i<s_count;i++)if(!helper_address(s_addr[i]))p->ram[i]=R(s_addr[i]); }
+ static void project(const Player *p) {
+     if(H.active && p!=&C.player[H.seat])helper_end();
+-    for(int i=0;i<s_count;i++)if(!helper_address(s_addr[i]))P(s_addr[i],p->ram[i]);
++    for(int i=0;i<s_count;i++)if(!helper_address(s_addr[i]) && !shared_tanks(s_addr[i]))P(s_addr[i],p->ram[i]);
+ }
+-static int personal(const Player *p,int a) { int i=s_index[a];return i?p->ram[i-1]:R(a); }
++static int personal(const Player *p,int a) { int i=s_index[a];return i && !shared_tanks(a)?p->ram[i-1]:R(a); }
+ static void set_personal(Player *p,int a,int value) { int i=s_index[a];if(i)p->ram[i-1]=(uint8_t)value; }
++static int usable(int seat) {return on_screen(seat) && (personal(&C.player[seat],0xB0)&31);}
+ static void helper_begin(void) {
+     if(H.active || !s_on || !C.initialized || C.scene_active || C.follow || R(0x30)>1 || C.player[C.current].teleport)return;
+-    int owner=C.current^1;const Player *p=&C.player[owner];
+-    if(p->dead || p->teleport || (C.withdrawn&(1u<<owner)) || !(personal(p,0xB0)&31)) {H.valid[owner]=H.riding[C.current]=0;return;}
++    int me=C.current,owner=0,others=0,source=0,best=0x7FFFFFFF,type=0;
+     /* A rider already using their own Rush keeps that native platform. */
+-    if(R(0x4C8)==4 && (R(0x304)==2 || R(0x304)==0x45) && (R(0x52C)&1)) {H.riding[C.current]=0;return;}
+-    int source=0,best=0x7FFFFFFF,type=0;
+-    for(int i=1;i<=4;i++) {
+-        int t=personal(p,0x300+i),flags=personal(p,0x528+i);
+-        if((i==4?(t!=2 && t!=0x45):t!=0x76) || !(flags&128) || !(flags&1) || (flags&4) || personal(p,0x390+i))continue;
+-        int dx=((personal(p,0x348+i)<<8)|personal(p,0x330+i))-((R(0x348)<<8)|R(0x330));
+-        int dy=personal(p,0x378+i)-(int)R(0x378)-14,score=dx*dx+dy*dy*4;
+-        if(score<best){source=i;best=score;type=t;}
+-    }
+-    if(!source){H.valid[owner]=H.riding[C.current]=0;return;}
++    int own=R(0x4C8)==4 && (R(0x304)==2 || R(0x304)==0x45) && (R(0x52C)&1);
++    for(int k=1;k<SEATS;k++) {
++        int seat=(me+k)%SEATS;const Player *p=&C.player[seat];
++        if(!usable(seat))continue;
++        others=1;
++        for(int i=1;i<=4;i++) {
++            int t=personal(p,0x300+i),flags=personal(p,0x528+i);
++            if((i==4?(t!=2 && t!=0x45):t!=0x76) || !(flags&128) || !(flags&1) || (flags&4) || personal(p,0x390+i))continue;
++            int dx=((personal(p,0x348+i)<<8)|personal(p,0x330+i))-((R(0x348)<<8)|R(0x330));
++            int dy=personal(p,0x378+i)-(int)R(0x378)-14,score=dx*dx+dy*dy*4;
++            if(score<best){source=i;owner=seat;best=score;type=t;}
++        }
++    }
++    if(!others){H.valid[me]=H.riding[me]=0;return;}
++    if(own){H.riding[me]=0;return;}
++    if(!source){H.valid[me]=H.riding[me]=0;return;}
+     int slot;for(slot=7;slot>=5;slot--)if(!R(0x300+slot))break;
+-    if(slot<5){H.riding[C.current]=0;return;}
+-    int x=(personal(p,0x348+source)<<8)|personal(p,0x330+source),delta=H.valid[owner] && H.previous_source[owner]==source?x-H.previous_x[owner]:0;
+-    H.previous_x[owner]=(int16_t)x;H.valid[owner]=1;H.previous_source[owner]=(uint8_t)source;
++    if(slot<5){H.riding[me]=0;return;}
++    const Player *p=&C.player[owner];int aboard=H.riding[me]==source && H.ridden[me]==owner;
++    int x=(personal(p,0x348+source)<<8)|personal(p,0x330+source),delta=H.valid[me] && H.previous_source[me]==source && H.previous_owner[me]==owner?x-H.previous_x[me]:0;
++    H.previous_x[me]=(int16_t)x;H.valid[me]=1;H.previous_source[me]=(uint8_t)source;H.previous_owner[me]=(uint8_t)owner;
+     if(delta< -8 || delta>8)delta=0;
+-    H.active=1;H.slot=(uint8_t)slot;H.seat=C.current;H.source=(uint8_t)source;
++    H.active=1;H.slot=(uint8_t)slot;H.seat=C.current;H.source=(uint8_t)source;H.owner=(uint8_t)owner;
+     for(int f=0;f<30;f++) {H.original[f]=R(0x300+f*24+slot);P(0x300+f*24+slot,personal(p,0x300+source+f*24));}
+     /* Native Jet AI writes its pilot's conveyor/push fields. A passenger
+      * receives the same actual displacement; the owner alone steers/spends. */
+-    if(type==0x45 && H.riding[C.current]==source) {
++    if(type==0x45 && aboard) {
+         P(0x39,delta<0?2:delta>0?1:0);P(0x3A,0);P(0x3B,delta<0?-delta:delta);
+-    } else if(type==0x76 && H.riding[C.current]==source &&
++    } else if(type==0x76 && aboard &&
+               ((personal(p,0x588+source)|(personal(p,0x5A0+source)<<8))==0xB4E8 ||
+                (personal(p,0x588+source)|(personal(p,0x5A0+source)<<8))==0xB501)) {
+         P(0x39,personal(p,0x420+source));P(0x3A,personal(p,0x3A8+source));P(0x3B,personal(p,0x3C0+source));
+@@ -175,21 +235,19 @@ static void helper_end(void) {
+     int seat=H.active?H.seat:C.current,platform=R(0x73);
+     H.native_riding[seat]=(uint8_t)(platform>=1 && platform<24 && (R(0x528+platform)&1)?platform:0);
+     if(!H.active)return;
+-    H.riding[seat]=(uint8_t)(platform==H.slot || (R(0x300+H.slot)==0x45 && R(0x4C8)==H.slot)?H.source:0);
++    H.riding[seat]=(uint8_t)(platform==H.slot || (R(0x300+H.slot)==0x45 && R(0x4C8)==H.slot)?H.source:0);H.ridden[seat]=H.owner;
+     int slot=H.slot;H.active=0;
+     for(int f=0;f<30;f++)P(0x300+f*24+slot,H.original[f]);
+-    H.slot=H.seat=H.source=0;memset(H.original,0,sizeof H.original);
++    H.slot=H.seat=H.source=H.owner=0;memset(H.original,0,sizeof H.original);
+ }
+ /* The original arrow AI already advanced once. Its B57F rider tail only
+- * decrements the ride timer and spends owner ammo; do that once for a foreign
+- * rider too, retaining native B5E8 accounting and the owner's push fields. */
++ * decrements the ride timer and spends owner ammo; do that once for foreign
++ * riders too, however many there are, retaining native B5E8 accounting and the owner's push fields. */
+ static int shared_arrow_due(int slot) {
+-    int other=C.current^1;const Player *p=&C.player[other];
+-    int pc=R(0x588+slot)|(R(0x5A0+slot)<<8);
+-    if(slot<1 || slot>3 || R(0x300+slot)!=0x76 || (pc!=0xB4E8 && pc!=0xB501) ||
+-       H.riding[other]!=slot || H.native_riding[C.current]==slot || p->dead || p->teleport ||
+-       (C.withdrawn&(1u<<other)) || !(personal(p,0xB0)&31))return 0;
+-    return 1;
++    if(slot<1 || slot>3 || R(0x300+slot)!=0x76 || H.native_riding[C.current]==slot)return 0;
++    int pc=R(0x588+slot)|(R(0x5A0+slot)<<8);if(pc!=0xB4E8 && pc!=0xB501)return 0;
++    for(int seat=0;seat<SEATS;seat++)if(seat!=C.current && H.riding[seat]==slot && H.ridden[seat]==C.current && usable(seat))return 1;
++    return 0;
+ }
+ static int shared_arrow_in_scope(int slot) {
+     if(!shared_arrow_due(slot))return 1;
+@@ -209,28 +267,35 @@ static int shared_arrow_primary(int slot) {
+     return ok;
+ }
+ static int shared_arrow_private(void) {
+-    int owner=C.current^1,slot=H.riding[C.current];
+-    if(slot<1 || slot>3)return 1;
+-    if(!cyc_mod_isolate_begin())return 0;
+-    int seat=C.current;C.current=(uint8_t)owner;project(&C.player[owner]);
+-    int ok=shared_arrow_in_scope(slot);if(ok)capture(&C.player[owner]);
+-    C.current=(uint8_t)seat;cyc_mod_isolate_end();return ok;
++    int all=1;
++    for(int owner=0;owner<SEATS;owner++)if(owner!=C.current)for(int slot=1;slot<=3;slot++) {
++        int ridden=0;for(int seat=0;seat<SEATS;seat++)ridden|=seat!=owner && H.riding[seat]==slot && H.ridden[seat]==owner;
++        if(!ridden)continue;
++        if(!cyc_mod_isolate_begin())return 0;
++        int seat=C.current;C.current=(uint8_t)owner;project(&C.player[owner]);
++        int ok=shared_arrow_in_scope(slot);if(ok)capture(&C.player[owner]);
++        C.current=(uint8_t)seat;cyc_mod_isolate_end();all&=ok;
++    }
++    return all;
+ }
+ /* The owner already ran Coil AI once. If its native contact did not trigger,
+  * let that same waiting contact routine inspect the other live body. */
+ static int shared_coil_in_scope(void) {
+-    if(R(0x304)!=2 || R(0x58C)!=0xA2 || R(0x5A4)!=0xB1)return 1;
+-    const Player *p=&C.player[C.current^1];
+-    if(p->dead || p->teleport || (C.withdrawn&(1u<<(C.current^1))) || !(personal(p,0xB0)&31) || personal(p,0x30)>1 || personal(p,0x390))return 1;
+-    int dx=((R(0x34C)<<8)|R(0x334))-((personal(p,0x348)<<8)|personal(p,0x330));
+-    if(dx<=-7 || dx>=7 || (int)R(0x37C)-personal(p,0x378)<12)return 1;
+-    uint8_t original[30],state=R(0x30),gravity=R(0xAF);
+-    for(int f=0;f<30;f++){original[f]=R(0x300+f*24);P(0x300+f*24,personal(p,0x300+f*24));}
+-    P(0x30,personal(p,0x30));P(0xAF,personal(p,0xAF));P(0xF6,0x1D);
+-    CycModRegs r;cyc_mod_regs(&r);int ok=cyc_mod_call(0xFF43,&r);r.x=4;
+-    if(ok)ok=cyc_mod_call(0xB1A2,&r); /* Original spring and B5E8 owner cost. */
+-    for(int f=0;f<30;f++)P(0x300+f*24,original[f]);
+-    P(0x30,state);P(0xAF,gravity);return ok;
++    for(int i=1;i<SEATS;i++) {
++        if(R(0x304)!=2 || R(0x58C)!=0xA2 || R(0x5A4)!=0xB1)return 1;
++        int seat=(C.current+i)%SEATS;const Player *p=&C.player[seat];
++        if(!usable(seat) || personal(p,0x30)>1 || personal(p,0x390))continue;
++        int dx=((R(0x34C)<<8)|R(0x334))-((personal(p,0x348)<<8)|personal(p,0x330));
++        if(dx<=-7 || dx>=7 || (int)R(0x37C)-personal(p,0x378)<12)continue;
++        uint8_t original[30],state=R(0x30),gravity=R(0xAF);
++        for(int f=0;f<30;f++){original[f]=R(0x300+f*24);P(0x300+f*24,personal(p,0x300+f*24));}
++        P(0x30,personal(p,0x30));P(0xAF,personal(p,0xAF));P(0xF6,0x1D);
++        CycModRegs r;cyc_mod_regs(&r);int ok=cyc_mod_call(0xFF43,&r);r.x=4;
++        if(ok)ok=cyc_mod_call(0xB1A2,&r); /* Original spring and B5E8 owner cost. */
++        for(int f=0;f<30;f++)P(0x300+f*24,original[f]);
++        P(0x30,state);P(0xAF,gravity);if(!ok)return 0;
++    }
++    return 1;
+ }
+ static int shared_coil_primary(void) {
+     if(R(0x304)!=2 || R(0x58C)!=0xA2 || R(0x5A4)!=0xB1)return 1;
+@@ -243,13 +308,13 @@ static int shared_coil_primary(void) {
+     return ok;
+ }
+ int mm5_coop_read(int seat,uint16_t a) {
+-    if(a>=2048 || seat<0 || seat>1)return 0;
++    if(a>=2048 || seat<0 || seat>=SEATS)return 0;
+     return C.initialized && seat!=C.current?personal(&C.player[seat],a):R(a);
+ }
+ int mm5_coop_test_poke(const char *value) {
+     unsigned frame,seat,address,byte;int n=0;addresses();
+-    if(!value || s_test_poke_count>=64 || sscanf(value,"%u:%u:%x:%x%n",&frame,&seat,&address,&byte,&n)!=4 || value[n] ||
+-        seat>1 || address>=2048 || !s_index[address] || byte>255)return 0;
++    if(!value || s_test_poke_count>=1024 || sscanf(value,"%u:%u:%x:%x%n",&frame,&seat,&address,&byte,&n)!=4 || value[n] ||
++        seat>=SEATS || address>=2048 || !s_index[address] || byte>255)return 0;
+     s_test_pokes[s_test_poke_count++]=(TestPoke){frame,(uint16_t)address,(uint8_t)seat,(uint8_t)byte};
+     nes_mod_set_local_only("MM5 personal RAM QA fixture",1);return 1;
+ }
+@@ -283,6 +348,7 @@ static int hooks(int enable) {
              HookSetting *h=&s_hooks[i];nes_mod_function_hook_at(i,&h->id,NULL,&h->enabled,NULL);
              int allowed=!strncmp(h->id,"mm5.proto.",10) && strcmp(h->id,"mm5.proto.controller") && strcmp(h->id,"mm5.proto.shield");
              allowed|=!strcmp(h->id,"mm5.coop.personal-end");
@@ -254,7 +569,25 @@ index c11edd0..cbe853a 100644
              allowed|=!strncmp(h->id,"mm5.world.",10);
              if(h->enabled && !allowed)nes_mod_set_function_hook_enabled(h->id,0);
          }
-@@ -336,6 +353,7 @@ static void limit_private_room(const uint8_t before[2048]) {
+@@ -303,12 +369,11 @@ static int center_camera(void) {
+     P(0xFC,camera);P(0xF9,camera>>8);return camera;
+ }
+ static void limit_shared(void) {
+-    if(!s_on || s_view || !C.initialized || C.menu || C.scene_active || C.follow || C.outro || R(0x30)>3 || R(0xFA))return;
+-    const Player *other=&C.player[C.current^1];
+-    if(other->dead || other->teleport!=TELE_NONE || (C.withdrawn&(1u<<(C.current^1))) || personal(other,0x30)>=9)return;
+-    int span=mm5_net_simulation_width(cyc_video_width())-48;if(span<96)span=96;
+-    int peer=(personal(other,0x348)<<8)|personal(other,0x330),before=(R(0x348)<<8)|R(0x330),x=before;
+-    if(x<peer-span)x=peer-span;if(x>peer+span)x=peer+span;
++    if(!mm5_coop_shared_camera() || !on_screen(C.current) || R(0x30)>3 || R(0xFA))return;
++    int low,high,span=mm5_net_simulation_width(cyc_video_width())-48;if(span<96)span=96;
++    if(!group(C.current,&low,&high))return;
++    int before=(R(0x348)<<8)|R(0x330),x=before;
++    if(x<high-span)x=high-span;if(x>low+span)x=low+span;
+     if(x!=before){P(0x330,x);P(0x348,x>>8);P(0x318,0);}
+ }
+ static void limit_private_room(const uint8_t before[2048]) {
+@@ -336,6 +401,7 @@ static void limit_private_room(const uint8_t before[2048]) {
      if(clamped!=x){P(0x330,clamped);P(0x348,clamped>>8);P(0x318,0);}
  }
  static int private_step(int seat) {
@@ -262,45 +595,157 @@ index c11edd0..cbe853a 100644
      Player *p=&C.player[seat];int state=personal(p,0x30);
      if(p->teleport==TELE_OUT && personal(p,0x390)) {
          p->teleport=TELE_HIDDEN;set_personal(p,0x528,0);return 1;
-@@ -390,7 +408,28 @@ static int private_step(int seat) {
+@@ -390,52 +456,127 @@ static int private_step(int seat) {
      if(enabled)hooks(0);s_scope=0;cyc_mod_isolate_end();C.current=(uint8_t)owner;mm5_world_private_end(ok);
      if(ok)merge_world(before,after);return ok;
  }
-+/* MMMulti: a rematch pod moved the pair within the stage. The leader's body is
-+ * the cartridge's own; the partner lands beside it with their own health,
-+ * weapon and energy. A dead partner returns only if respawning is on. */
++/* MMMulti: a stage ends or starts again: remember what everybody carries out. */
++static void tanks_out(void) {
++    if(!s_separate_tanks || !C.initialized)return;
++    for(int seat=0;seat<SEATS;seat++)for(int i=0;i<2;i++)C.tanks[seat][i]=(uint8_t)mm5_coop_read(seat,(uint16_t)(E_TANKS+i));
++    for(int i=0;i<2;i++)C.tank_left[i]=R(E_TANKS+i);
++    C.tanks_known=1;
++}
++/* Room for a body whose feet touch the floor here; the ceiling if it walks there. */
++static int clear_spot(int x,int y,int side) {
++    return mm5_world_class(x-7,y-12*side)==0 && mm5_world_class(x+7,y-12*side)==0 && mm5_world_class(x,y)==0 &&
++        mm5_world_class(x-6,y+12*side)==0x10 && mm5_world_class(x+6,y+12*side)==0x10;
++}
++/* The height a stage's first beam lands at: it ignores floors above 112. */
++static int landing(int x) {
++    for(int y=112;y<=222;y+=2)if(mm5_world_class(x,y+12)==0x10)return clear_spot(x,y,1)?y:-1;
++    return -1;
++}
++/* MMMulti: three or more players stand side by side at a stage's entry. */
++static void entry_spot(int seat,int *x) {
++    int place=1,base=*x,left=(R(0xF9)<<8)|R(0xFC),floor=landing(base);
++    for(int i=0;i<seat;i++)place+=i!=C.anchor && nes_seat_playing(i);
++    for(int i=1;i<=18;i++) {
++        int at=base+(i+1)/2*(i&1?-24:24);
++        if(at>left+12 && at<left+244 && floor>=0 && landing(at)==floor && !--place){*x=at;return;}
++    }
++    *x=base>=32?base-16:base+16;
++}
++/* MMMulti: a rematch pod moved everybody within the stage. The leader's body is
++ * the cartridge's own; the others land beside it with their own health, weapon
++ * and energy, away from the boss. A dead one returns only if respawning is on. */
 +static void initialize_moved(void) {
-+    int seat=C.anchor^1;Player *p=&C.player[seat];
++    int place=0,lead=C.anchor;
 +    C.current=C.camera_owner=C.anchor;C.initialized=1;C.retry=C.wiping=0;C.pending_pause=255;
-+    capture(&C.player[C.anchor]);
-+    for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
-+    if(p->dead && s_checkpoint_respawn){p->dead=0;set_personal(p,0xB0,0x9C);set_personal(p,0x38,0);C.revivals[seat]++;}
-+    if(!p->dead) {
-+        if(p->teleport==TELE_IN)C.withdrawn&=(uint8_t)~(1u<<seat);
-+        if(!(C.withdrawn&(1u<<seat))) {
-+            int x,y;C.follow=(uint8_t)(1u<<seat);follow_body();
-+            if(safe_position(&x,&y)){set_personal(p,0x330,x);set_personal(p,0x348,x>>8);}
++    capture(&C.player[lead]);
++    for(int i=1;i<SEATS;i++) {
++        int seat=(lead+i)%SEATS;Player *p=&C.player[seat];uint8_t bit=(uint8_t)(1u<<seat);
++        for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++        if(!nes_seat_playing(seat))continue;
++        if(p->dead && s_checkpoint_respawn){p->dead=0;set_personal(p,0xB0,0x9C);set_personal(p,0x38,0);C.revivals[seat]++;}
++        if(p->dead)continue;
++        if(p->teleport==TELE_IN)C.withdrawn&=(uint8_t)~bit;
++        if(C.withdrawn&bit)continue;
++        int x,y=R(0x378),left=(R(0xF9)<<8)|R(0xFC),base=(R(0x348)<<8)|R(0x330),side=R(0xAF)?-1:1;
++        C.follow=bit;follow_body();
++        if(!coop_labels()){if(safe_position(lead,&x,&y)){set_personal(p,0x330,x);set_personal(p,0x348,x>>8);}continue;}
++        int lo=left+12,hi=left+244,skip=place++;
++        if(base<left+128)hi=left+150;else lo=left+106;
++        for(int k=1;k<=18;k++) {
++            x=base+(k+1)/2*(k&1?-16:16);if(x<lo || x>hi || !clear_spot(x,y,side) || skip--)continue;
++            set_personal(p,0x330,x);set_personal(p,0x348,x>>8);break;
 +        }
 +    }
 +    C.scene_active=C.follow=C.scene_vertical=C.scene_scroll_y=C.outro=C.waiting=C.revive_pending=0;
 +    C.section=R(0x29)&31;C.scene_page=R(0xF9);reset_select();
-+    for(int i=0;i<2;i++)C.player[i].previous=C.raw[i];
++    for(int i=0;i<SEATS;i++)C.player[i].previous=C.raw[i];
 +}
  static void initialize(void) {
+-    C.anchor=C.current=C.camera_owner=0;C.stage=R(0x26);C.initialized=1;C.menu=0;C.pending_pause=255;
+-    Player saved[2];memcpy(saved,C.player,sizeof saved);
+-    capture(&C.player[0]);C.player[1]=C.player[0];
+-    for(int seat=0;seat<2;seat++) {
+-        C.player[seat].dead=0;C.player[seat].teleport=TELE_NONE;C.player[seat].arrival_follow=0;
+-        if(C.retry)for(int a=0xB1;a<=0xBC;a++)set_personal(&C.player[seat],a,personal(&saved[seat],a));
 +    if(C.retry==2){initialize_moved();return;}
-     C.anchor=C.current=C.camera_owner=0;C.stage=R(0x26);C.initialized=1;C.menu=0;C.pending_pause=255;
-     Player saved[2];memcpy(saved,C.player,sizeof saved);
-     capture(&C.player[0]);C.player[1]=C.player[0];
-@@ -411,7 +450,7 @@ static void deaths(void) {
++    int lead=nes_seat_first();
++    /* MMMulti: everybody keeps their own tanks from stage to stage. A new game
++     * or a password changes the game's own count: then all start with that one. */
++    int keep=C.tanks_known && C.tank_left[0]==R(E_TANKS) && C.tank_left[1]==R(M_TANKS),native[2]={R(E_TANKS),R(M_TANKS)};
++    C.anchor=C.current=C.camera_owner=(uint8_t)lead;C.stage=R(0x26);C.initialized=1;C.menu=0;C.pending_pause=255;
++    static Player saved[SEATS];memcpy(saved,C.player,sizeof saved);
++    capture(&C.player[lead]);for(int seat=0;seat<SEATS;seat++)if(seat!=lead)C.player[seat]=C.player[lead];
++    C.withdrawn=C.removed=C.revive_pending=0;
++    for(int seat=0;seat<SEATS;seat++) {
++        Player *p=&C.player[seat];p->dead=0;p->teleport=TELE_NONE;p->arrival_follow=0;
++        if(C.retry)for(int a=0xB1;a<=0xBC;a++)set_personal(p,a,personal(&saved[seat],a));
++        if(s_separate_tanks)for(int i=0;i<2;i++)set_personal(p,E_TANKS+i,keep?C.tanks[seat][i]:native[i]);
+     }
+     C.retry=C.wiping=0;
+-    C.withdrawn=C.revive_pending=0;C.checkpoint=(uint8_t)checkpoint_at(R(0x69));
++    C.checkpoint=(uint8_t)checkpoint_at(R(0x69));
+     C.scene_active=C.follow=C.scene_vertical=C.scene_scroll_y=C.outro=C.waiting=0;C.section=R(0x29)&31;C.scene_page=R(0xF9);
+     reset_select();
+-    int x=(R(0x348)<<8)|R(0x330);x=x>=32?x-16:x+16;
+-    set_personal(&C.player[1],0x330,x);set_personal(&C.player[1],0x348,x>>8);
+-    for(int seat=0;seat<2;seat++)C.player[seat].previous=C.raw[seat];
++    for(int seat=0;seat<SEATS;seat++) {
++        Player *p=&C.player[seat];p->previous=C.raw[seat];
++        if(!nes_seat_playing(seat)) {
++            C.withdrawn|=(uint8_t)(1u<<seat);C.removed|=(uint8_t)(1u<<seat);p->teleport=TELE_HIDDEN;set_personal(p,0x300,0);
++        } else if(seat!=lead) {
++            int x=(R(0x348)<<8)|R(0x330);
++            if(coop_labels())entry_spot(seat,&x);else x=x>=32?x-16:x+16;
++            set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
++        }
++    }
+     project(&C.player[C.anchor]);
+ }
+ static void deaths(void) {
++    int out=1;
      /* Native pit death (renderer E02B) sets state7 without clearing HP. */
-     for(int seat=0;seat<2;seat++)if(!C.player[seat].dead &&
-         (!(personal(&C.player[seat],0xB0)&31) || personal(&C.player[seat],0x30)==7)) {
+-    for(int seat=0;seat<2;seat++)if(!C.player[seat].dead &&
+-        (!(personal(&C.player[seat],0xB0)&31) || personal(&C.player[seat],0x30)==7)) {
 -        C.player[seat].dead=1;C.deaths[seat]++;
-+        C.player[seat].dead=1;C.deaths[seat]++;C.camera_owner=(uint8_t)seat;
-         set_personal(&C.player[seat],0xB0,0x80);
-         for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(&C.player[seat],base+slot,0);
-         if(seat==C.current)project(&C.player[seat]);
-@@ -446,6 +485,22 @@ static int after_controller(uint16_t address) {
+-        set_personal(&C.player[seat],0xB0,0x80);
+-        for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(&C.player[seat],base+slot,0);
+-        if(seat==C.current)project(&C.player[seat]);
++    for(int seat=0;seat<SEATS;seat++) {
++        Player *p=&C.player[seat];
++        if(!p->dead && !(C.removed&(1u<<seat)) && (!(personal(p,0xB0)&31) || personal(p,0x30)==7)) {
++            p->dead=1;C.deaths[seat]++;C.camera_owner=(uint8_t)seat;
++            set_personal(p,0xB0,0x80);
++            for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++            if(seat==C.current)project(p);
++        }
++        out&=p->dead || (C.withdrawn&(1u<<seat));
+     }
+-    if((C.player[0].dead || (C.withdrawn&1)) && (C.player[1].dead || (C.withdrawn&2)) && !C.wiping){C.wiping=1;C.wipes++;}
++    if(out && !C.wiping){C.wiping=1;C.wipes++;}
+ }
+ static int controller(uint16_t address) {
+     (void)address;if(!s_on || cyc_mod_isolated())return 0;
+     if(C.menu && R(0x26)<16 && !R(0x59)) {
+         capture(&C.player[C.pauser]);C.current=C.anchor;project(&C.player[C.anchor]);C.menu=0;P(0x18,255);
+     }
+-    if(C.initialized && R(0x26)<16 && R(0x26)!=C.stage)C.initialized=0;
++    if(C.initialized && R(0x26)<16 && R(0x26)!=C.stage){tanks_out();C.initialized=0;}
+     if(!C.initialized) {
+         if(R(0x26)>=16 || (R(0x30)!=0 && (R(0x30)!=8 || R(0x558)!=0x13)) || !(R(0xB0)&31) || R(0x1B))return 0;
+         initialize();
+     }
+     if(C.menu || R(0x26)>=16)return 0;
+     C.current=C.anchor;capture(&C.player[C.anchor]);deaths();
+-    for(int seat=0;seat<2;seat++)if((C.waiting&(1u<<seat)) && !partner_present(seat^1)){finish_wait();break;}
+-    if(C.player[C.anchor].dead && !C.player[C.anchor^1].dead && !(C.withdrawn&(1u<<(C.anchor^1)))) {
+-        C.anchor^=1;C.current=C.anchor;project(&C.player[C.anchor]);C.handoffs++;
++    if(C.waiting && !someone_present(-1))finish_wait();
++    int next=C.player[C.anchor].dead?next_live(C.anchor):-1;
++    if(next>=0) {
++        C.anchor=C.current=(uint8_t)next;project(&C.player[C.anchor]);C.handoffs++;
+         mm5_weapons_dispatch(0xDEB1);P(0x18,255);
+     }
+-    if(R(0x30)<=8 && !private_step(C.anchor^1))C.failures++;
++    for(int i=1;i<SEATS;i++)if(R(0x30)<=8 && !private_step((C.anchor+i)%SEATS))C.failures++;
+     C.current=C.anchor;P(0x14,C.raw[C.anchor]&~C.player[C.anchor].previous&~0x30);P(0x16,C.raw[C.anchor]&~0x30);
+     P(0x15,0);P(0x17,0);helper_begin();return 0;
+ }
+@@ -446,11 +587,28 @@ static int after_controller(uint16_t address) {
          limit_shared();capture(&C.player[C.anchor]);C.updates[C.anchor]++;C.last_step[C.anchor]=cyc_ring_frame;
      }return 0;
  }
@@ -308,7 +753,7 @@ index c11edd0..cbe853a 100644
 + * the death jingle: damage ($1C:8332, JSR $8334 -> return $8336) and pits
 + * ($E025, JSR $E039 -> return $E03B). Alone, the stage restart then restarts
 + * the music; in co-op a survivor keeps playing in silence. Drop only that op
-+ * from those two callers, only while the other player is still alive. */
++ * from those two callers, only while another player is still alive. */
 +static uint64_t s_music_kept; /* not saved: the co-op state layout stays unchanged */
 +static int death_music(uint16_t address) {
 +    (void)address;if(!s_on || !C.initialized || C.menu)return 0;
@@ -316,19 +761,89 @@ index c11edd0..cbe853a 100644
 +    if(r.a!=0xF0)return 0;
 +    int ret=R(0x100+((r.s+1)&255))|(R(0x100+((r.s+2)&255))<<8);
 +    if(!(ret==0xE03B || (ret==0x8336 && R(0xF3)==0x1C)))return 0;
-+    int other=C.current^1;const Player *p=&C.player[other];
-+    if(p->dead || (C.withdrawn&(1u<<other)) || !(personal(p,0xB0)&31) || personal(p,0x30)==7)return 0;
-+    s_music_kept++;return 1; /* skip queue_sound_param: return to the death routine */
++    for(int seat=0;seat<SEATS;seat++)if(seat!=C.current && partner_present(seat)) {
++        s_music_kept++;return 1; /* skip queue_sound_param: return to the death routine */
++    }
++    return 0;
 +}
  /* Match the cartridge's DEDF..DEF1 position history at its exact tail.
   * The private controller does not execute this shared main-loop code. */
  static int previous_point(uint16_t address) {
-@@ -597,11 +652,36 @@ static int personal_end(uint16_t address) {
+     (void)address;if(!s_on || !C.initialized || C.menu || cyc_mod_isolated() || R(0x26)!=C.stage)return 0;
+-    for(int seat=0;seat<2;seat++)if(seat!=C.current) {
++    for(int seat=0;seat<SEATS;seat++)if(seat!=C.current) {
+         Player *p=&C.player[seat];
+         set_personal(p,0x3C,personal(p,0x330));set_personal(p,0x3D,personal(p,0x348));
+         set_personal(p,0x3E,personal(p,0x378));set_personal(p,0x3F,personal(p,0x390));
+@@ -459,7 +617,7 @@ static int previous_point(uint16_t address) {
+ }
+ /* Native AI runs once, borrowing the nearest living player's complete personal
+  * context. Its original common collision pass handles that target; the same
+- * cartridge routines then check the other player's private shots and hitbox. */
++ * cartridge routines then check the other players' private shots and hitboxes. */
+ static int ai_begin(uint16_t address) {
+     (void)address;
+     if(!s_on || !C.initialized || cyc_mod_isolated() || C.menu)return 0;
+@@ -470,7 +628,7 @@ static int ai_begin(uint16_t address) {
+     /* B3 freezes actor0 and releases that same actor after the HP fill.
+      * Retargeting between those writes strands the first personal actor. */
+     int intro=R(0x300+actor)==0xB3;
+-    for(int i=0;!intro && !C.outro && i<2;i++)if(!C.player[i].dead && C.player[i].teleport==TELE_NONE && !(C.withdrawn&(1u<<i)) && (personal(&C.player[i],0xB0)&31)) {
++    for(int i=0;!intro && !C.outro && i<SEATS;i++)if(!C.player[i].dead && C.player[i].teleport==TELE_NONE && !(C.withdrawn&(1u<<i)) && (personal(&C.player[i],0xB0)&31)) {
+         int dx=((personal(&C.player[i],0x348)<<8)|personal(&C.player[i],0x330))-ex;
+         int dy=personal(&C.player[i],0x378)-ey;int64_t distance=(int64_t)dx*dx+(int64_t)dy*dy;
+         /* A drift lift inspects its rider, including when a bystander below
+@@ -488,7 +646,7 @@ static int ai_begin(uint16_t address) {
+     /* Native AI also contains bespoke viewport checks, including the stage3
+      * block restorer. Let a distant visible actor use its actual personal
+      * view; restore the authored source camera before the next actor. */
+-    if(mm5_coop_independent() && !C.scene_active && !C.follow && !C.outro && !R(0xFA) && (R(0x29)&32)) {
++    if(mm5_coop_independent() && seat<2 && !C.scene_active && !C.follow && !C.outro && !R(0xFA) && (R(0x29)&32)) {
+         int left[2],native=R(0xF9)*256+R(0xFC),view=seat;
+         if(mm5_coop_view_rects(left) && (ex+24<native || ex-24>=native+256)) {
+             if(ex+24<left[view] || ex-24>=left[view]+256)view^=1;
+@@ -565,24 +723,25 @@ static int personal_end(uint16_t address) {
+         /* The final native letter grants Beat once to the shared roster.
+          * Later AI passes keep each body's spent weapon energy private. */
+         if(!(C.ai_flags&AI_LETTERS_FULL) && R(0x6D)==255 && R(0xBC)==0x9C)
+-            for(int seat=0;seat<2;seat++)set_personal(&C.player[seat],0xBC,0x9C);
++            for(int seat=0;seat<SEATS;seat++)set_personal(&C.player[seat],0xBC,0x9C);
+         capture(&C.player[C.current]);
+         /* Native lift AI ran once and wrote its rider's conveyor channel.
+-         * Give that same channel to another actual rider, without a second
++         * Give that same channel to every other actual rider, without a second
+          * movement, pause timer or animation update. */
+-        int other=C.current^1;Player *passenger=&C.player[other];
+-        if(type==0x2E && H.native_riding[other]==C.ai_actor && !passenger->dead && !passenger->teleport &&
+-           !(C.withdrawn&(1u<<other)) && (personal(passenger,0xB0)&31))
+-            for(int a=0x39;a<=0x3B;a++)set_personal(passenger,a,R(a));
++        for(int seat=0;type==0x2E && seat<SEATS;seat++)if(seat!=C.current && H.native_riding[seat]==C.ai_actor && usable(seat))
++            for(int a=0x39;a<=0x3B;a++)set_personal(&C.player[seat],a,R(a));
+         /* The remaining native AI writers are Gravity Man ($07:A040),
+          * his introduction ($0A:A2C1) and boss death ($0A:A12F). Their
+-         * authored arena changes apply to both personal bodies. */
+-        if(!panel && previous_gravity!=gravity)for(int seat=0;seat<2;seat++) {
++         * authored arena changes apply to every personal body. */
++        if(!panel && previous_gravity!=gravity)for(int seat=0;seat<SEATS;seat++) {
+             set_personal(&C.player[seat],0xAF,gravity);
+             set_personal(&C.player[seat],0x528,(personal(&C.player[seat],0x528)&0xBF)|flip);
+         }
+-        if(panel) {if(!other_panel_collision(C.current^1,C.ai_actor,type))C.failures++;}
+-        else if((C.ai_flags&AI_COMMON_COLLISION) && !other_collision(C.current^1,C.ai_actor))C.failures++;
++        for(int i=1;i<SEATS;i++) {
++            int seat=(C.current+i)%SEATS;
++            if(panel) {if(!other_panel_collision(seat,C.ai_actor,type))C.failures++;}
++            else if((C.ai_flags&AI_COMMON_COLLISION) && !other_collision(seat,C.ai_actor))C.failures++;
++        }
+         if(personal(&C.player[C.current],0x30)>=9 && !C.player[C.current].dead)C.anchor=C.current;
+         if(C.ai_camera_owned) {
+             if(R(0x30)<9 && R(0x28)==C.ai_area[0] && R(0x29)==C.ai_area[1] && R(0x2A)==C.ai_area[2]) {
+@@ -597,11 +756,39 @@ static int personal_end(uint16_t address) {
      return mm5_pool_next(address);
  }
  static int world_begin(uint16_t address) { (void)address;if(s_on && C.initialized && !cyc_mod_isolated()){C.world_updates++;mm5_pool_begin();}return 0; }
 +/* MMMulti: a rematch pod ($AF) and the orb that leads back ($B0) work only when
-+ * both living players are at the same one, whatever the options say. */
++ * all living players are at the same one, whatever the options say. */
 +static int pod_type(int slot){int type=R(0x300+slot);return type==0xAF || type==0xB0;}
 +static int pod_needs(int seat){return !C.player[seat].dead && !(C.withdrawn&(1u<<seat));}
 +static int pod_near(int seat,int slot) {
@@ -340,37 +855,147 @@ index c11edd0..cbe853a 100644
 +    (void)address;if(!s_on || !C.initialized || cyc_mod_isolated())return 0;
 +    CycModRegs r;cyc_mod_regs(&r);
 +    if(r.x<8 || r.x>=24 || !pod_type(r.x))return 0;
-+    for(int seat=0;seat<2;seat++)if(pod_needs(seat) && !pod_near(seat,r.x))return 1;
++    for(int seat=0;seat<SEATS;seat++)if(pod_needs(seat) && !pod_near(seat,r.x))return 1;
 +    return 0;
 +}
-+int mm5_coop_pod_waiter(void) {
-+    if(!s_on || !C.initialized || R(0x30)==0x15 || R(0x30)==0x17 || !pod_needs(0) || !pod_needs(1))return -1;
++int mm5_coop_pod_waiter(unsigned *missing) {
++    if(!s_on || !C.initialized || R(0x30)==0x15 || R(0x30)==0x17)return -1;
 +    for(int slot=8;slot<24;slot++)if(pod_type(slot))
-+        for(int seat=0;seat<2;seat++)if(pod_near(seat,slot) && !pod_near(seat^1,slot))return seat;
++        for(int seat=0;seat<SEATS;seat++)if(pod_needs(seat) && pod_near(seat,slot)) {
++            *missing=0;for(int i=0;i<SEATS;i++)if(pod_needs(i) && !pod_near(i,slot))*missing|=1u<<i;
++            if(*missing)return seat;
++        }
 +    return -1;
 +}
  static int stage_load(uint16_t address) {
      (void)address;if(!s_on || cyc_mod_isolated())return 0;
      if(C.initialized) {
-         capture(&C.player[C.current]);C.retry=(uint8_t)(C.wiping && C.stage==R(0x26));
-+        /* MMMulti: a pod to a rematch, or back from one. Same stage, same pair. */
+-        capture(&C.player[C.current]);C.retry=(uint8_t)(C.wiping && C.stage==R(0x26));
+-        C.initialized=C.ai_active=C.menu=C.scene_active=C.follow=C.outro=0;C.current=C.anchor=0;C.pending_pause=255;
++        capture(&C.player[C.current]);tanks_out();C.retry=(uint8_t)(C.wiping && C.stage==R(0x26));
++        /* MMMulti: a pod to a rematch, or back from one. Same stage, same players. */
 +        int moved=!C.wiping && C.stage==R(0x26) && (R(0x30)==0x16 || R(0x30)==0x17),lead=C.current;
-         C.initialized=C.ai_active=C.menu=C.scene_active=C.follow=C.outro=0;C.current=C.anchor=0;C.pending_pause=255;
++        C.initialized=C.ai_active=C.menu=C.scene_active=C.follow=C.outro=0;C.current=C.anchor=(uint8_t)nes_seat_first();C.pending_pause=255;
 +        if(moved){C.retry=2;C.current=C.anchor=(uint8_t)lead;}
          memset(&C.build,0,sizeof C.build);memset(&C.frame,0,sizeof C.frame);
          mm5_hud_reset();
      }
-@@ -724,6 +804,9 @@ static int safe_position(int *x,int *y) {
-     else {left=R(0x348)*256+8;right=(R(0x348)+1)*256-9;}
+@@ -609,14 +796,14 @@ static int stage_load(uint16_t address) {
+ }
+ static int pause_entry(uint16_t address) {
+     (void)address;
+-    if(!s_on || !C.initialized || C.menu || C.pending_pause>1 || cyc_mod_isolated())return 0;
++    if(!s_on || !C.initialized || C.menu || C.pending_pause>=SEATS || cyc_mod_isolated())return 0;
+     int seat=C.pending_pause;C.pending_pause=255;
+     if(R(0x26)>=16 || R(0x54) || C.scene_active || C.follow || C.player[seat].dead || (C.withdrawn&(1u<<seat)) || C.player[seat].teleport!=TELE_NONE || personal(&C.player[seat],0x30)>=4 || !(personal(&C.player[seat],0xB0)&31)) {
+         P(0x14,R(0x14)&~16);return 0;
+     }
+     capture(&C.player[C.anchor]);C.current=C.pauser=(uint8_t)seat;project(&C.player[seat]);
+     C.menu_user=(uint8_t)seat;C.menu_busy=0;
+-    for(int i=0;i<2;i++)C.menu_cursor[i]=(uint8_t)personal(&C.player[i],0x50);
++    for(int i=0;i<SEATS;i++)C.menu_cursor[i]=(uint8_t)personal(&C.player[i],0x50);
+     mm5_menu_reset();
+     P(0x14,C.fresh[seat]);P(0x16,C.raw[seat]);C.menu=1;return 0;
+ }
+@@ -658,7 +845,7 @@ static int menu_equip(int seat) {
+ }
+ static int menu_idle(uint16_t address) {
+     (void)address;
+-    if(!mm5_coop_independent() || !C.menu || cyc_mod_isolated())return 0;
++    if(!mm5_coop_independent() || !C.menu || C.pauser>1 || cyc_mod_isolated())return 0;
+     if(C.menu_busy) {
+         menu_inventory_save(C.menu_user);menu_inventory_project(C.pauser);C.menu_busy=0;
+         /* Native tank completion has just returned to the idle boundary.
+@@ -684,17 +871,26 @@ static int menu_idle(uint16_t address) {
+ }
+ void mm5_coop_input(uint8_t buttons[2]) {
+     if(!s_on)return;
+-    for(int seat=0;seat<2;seat++){C.raw[seat]=buttons[seat];C.fresh[seat]=(uint8_t)(buttons[seat]&~C.raw_previous[seat]);C.raw_previous[seat]=buttons[seat];}
++    int team=1,first=nes_seat_first();
++    for(int seat=0;seat<SEATS;seat++) {
++        C.raw[seat]=!nes_seat_playing(seat)?0:seat<2 && s_view?buttons[seat]:nes_input_seat(seat+1);
++        C.fresh[seat]=(uint8_t)(C.raw[seat]&~C.raw_previous[seat]);C.raw_previous[seat]=C.raw[seat];
++        if(live(seat))team=0;
++    }
+     if(C.initialized)for(int i=0;i<s_test_poke_count;i++)if(s_test_pokes[i].frame==cyc_ring_frame) {
+         const TestPoke *p=&s_test_pokes[i];set_personal(&C.player[p->seat],p->address,p->value);
+         if(p->seat==C.current)P(p->address,p->value);
+     }
+-    if(C.menu)buttons[0]=C.raw[C.pauser];
+-    else {
++    /* MMMulti: a menu closes when its player has left the match. */
++    if(C.menu)buttons[0]=nes_seat_playing(C.pauser)?C.raw[C.pauser]:cyc_ring_frame&8?16:0;
++    else if(!C.initialized || R(0x26)>=16 || team) {
++        /* Title and menus: both of two players, the first of more. */
++        buttons[0]=coop_labels()?C.raw[first]:(uint8_t)(C.raw[0]|C.raw[1]);if((buttons[0]&3)==3)buttons[0]&=(uint8_t)~3;if((buttons[0]&12)==12)buttons[0]&=(uint8_t)~12;
++    } else {
+         C.pending_pause=255;
+         buttons[0]=C.raw[C.ai_active?C.current:C.anchor]&~0x30;
+         if(C.scene_active || C.follow)buttons[0]&=(uint8_t)~0x30;
+-        else for(int seat=0;seat<2;seat++)if(C.fresh[seat]&16) {
++        else for(int seat=0;seat<SEATS;seat++)if(C.fresh[seat]&16) {
+             Player *p=&C.player[seat];
+             if(C.initialized && (p->dead || (C.withdrawn&(1u<<seat)) || p->teleport!=TELE_NONE || personal(p,0x30)>=4 || !(personal(p,0xB0)&31)))continue;
+             C.pending_pause=(uint8_t)seat;buttons[0]|=16;break;
+@@ -714,29 +910,41 @@ static int living_visible(int seat) {
+     return !p->dead && p->teleport==TELE_NONE && !(C.withdrawn&(1u<<seat)) && (personal(p,0xB0)&31) &&
+         !personal(p,0x390) && y>=16 && y<=222 && x>=camera+8 && x<=camera+247;
+ }
+-static int safe_position(int *x,int *y) {
+-    if(R(0x30)!=0 || R(0x390) || R(0xFA))return 0;
++/* Beside this player, who supplies the floor. */
++static int safe_position(int host,int *x,int *y) {
++    #define B(a) mm5_coop_read(host,a)
++    if(!usable(host) && host!=C.anchor)return 0;
++    if(B(0x30)!=0 || B(0x390) || R(0xFA))return 0;
+     static const int offset[]={24,-24,0,8,-8,16,-16,32,-32};
+-    int base=(R(0x348)<<8)|R(0x330),yy=R(0x378),start=R(0xF9)-R(0x2B),side=R(0xAF)?-1:1;
++    int page=B(0x348),base=(page<<8)|B(0x330),yy=B(0x378),start=R(0xF9)-R(0x2B),side=B(0xAF)?-1:1;
++    #undef B
+     if(start<0 || yy<16 || yy>222)return 0;
+     int left,right;
+     if(R(0x29)&32){left=start*256+8;right=(start+R(0x2A)+1)*256-9;}
+-    else {left=R(0x348)*256+8;right=(R(0x348)+1)*256-9;}
++    else {left=page*256+8;right=(page+1)*256-9;}
      for(int i=0;i<sizeof offset/sizeof *offset;i++) {
          int xx=base+offset[i];if(xx<left || xx>right)continue;
+-        if(mm5_world_class(xx-7,yy-12*side)==0 && mm5_world_class(xx+7,yy-12*side)==0 && mm5_world_class(xx,yy)==0 &&
+-            mm5_world_class(xx-6,yy+12*side)==0x10 && mm5_world_class(xx+6,yy+12*side)==0x10){*x=xx;*y=yy;return 1;}
 +        /* MMMulti: stepping off a ladder leaves the survivor inside the floor
 +         * for one frame, and a beam sent to that height would never land. */
 +        if(mm5_world_class(xx-6,yy+11*side)==0x10 || mm5_world_class(xx+6,yy+11*side)==0x10)continue;
-         if(mm5_world_class(xx-7,yy-12*side)==0 && mm5_world_class(xx+7,yy-12*side)==0 && mm5_world_class(xx,yy)==0 &&
-             mm5_world_class(xx-6,yy+12*side)==0x10 && mm5_world_class(xx+6,yy+12*side)==0x10){*x=xx;*y=yy;return 1;}
++        if(clear_spot(xx,yy,side)){*x=xx;*y=yy;return 1;}
      }
-@@ -750,16 +833,14 @@ static void start_arrival(int seat,int x,int y,int heal) {
+     return 0;
+ }
+-static void start_arrival(int seat,int x,int y,int heal) {
++/* Beside the leader, or the first other player who stands somewhere safe. */
++static int beside_someone(int seat,int *x,int *y) {
++    for(int i=0;i<SEATS;i++){int host=(C.anchor+i)%SEATS;if(host!=seat && safe_position(host,x,y))return host;}
++    return -1;
++}
++static void start_arrival(int seat,int host,int x,int y,int heal) {
+     Player *p=&C.player[seat];
+-    p->entry_state=R(0x30);p->entry_subtype=(uint8_t)(R(0x558)-R(0x34));p->entry_ladder=R(0x35);p->entry_phase=R(0x540);p->entry_flags=R(0x528);
++    #define B(a) mm5_coop_read(host,(uint16_t)(a))
++    p->entry_state=B(0x30);p->entry_subtype=(uint8_t)(B(0x558)-B(0x34));p->entry_ladder=B(0x35);p->entry_phase=B(0x540);p->entry_flags=B(0x528);
+     /* Copy only the living body's native fields; inventory/CHR/palette stay
+      * personal. Starting at frameset13 skips READY and its stage-specific hub
+      * positioning. The native routine opens at the checked destination floor. */
+     for(int base=0x300;base<=0x5B8;base+=24) {
+-        set_personal(p,base,R(base));for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++        set_personal(p,base,B(base));for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
+     }
+     for(int a=0x33;a<=0x3F;a++)set_personal(p,a,0);
+     set_personal(p,0x30,8);set_personal(p,0x31,0);set_personal(p,0x37,0);set_personal(p,0x5B,0);set_personal(p,0x52,0);
+@@ -745,48 +953,78 @@ static void start_arrival(int seat,int x,int y,int heal) {
+      * cached horizontal speed ($03A8/$03C0); clearing it strands the returnee. */
+     set_personal(p,0x318,0);set_personal(p,0x360,0);
+     set_personal(p,0x3D8,0);set_personal(p,0x3F0,8);set_personal(p,0x558,0x13);set_personal(p,0x540,0);set_personal(p,0x570,0);
+-    set_personal(p,0x528,0x80|(R(0x528)&0x20));set_personal(p,0x5B8,0);
++    set_personal(p,0x528,0x80|(B(0x528)&0x20));set_personal(p,0x5B8,0);
++    #undef B
+     if(heal){set_personal(p,0xB0,0x9C);C.revivals[seat]++;}
      p->dead=0;p->teleport=TELE_IN;p->arrival_follow=0;p->arrival_floor=(uint8_t)y;p->previous=C.raw[seat];C.revive_pending&=(uint8_t)~(1u<<seat);
      reset_select();
  }
@@ -386,11 +1011,28 @@ index c11edd0..cbe853a 100644
 -        if(seat==C.anchor){C.anchor=C.current=(uint8_t)(seat^1);project(&C.player[C.anchor]);P(0x18,255);C.handoffs++;}
 -    }
 +    C.withdrawn|=(uint8_t)(1u<<seat);C.withdrawals[seat]++;
-+    if(seat==C.anchor){C.anchor=C.current=(uint8_t)(seat^1);project(&C.player[C.anchor]);P(0x18,255);C.handoffs++;}
++    int lead=seat==C.anchor?next_live(seat):-1;
++    if(lead>=0){C.anchor=C.current=(uint8_t)lead;project(&C.player[C.anchor]);P(0x18,255);C.handoffs++;}
      sound(0x35);
  }
++/* MMMulti: a player whose connection ended beams out like one who withdraws,
++ * and never returns. */
++static void remove_left(void) {
++    unsigned gone=g_nes_seats.present&g_nes_seats.left&~C.removed;
++    for(int seat=0;seat<SEATS;seat++)if(gone&(1u<<seat)) {
++        uint8_t bit=(uint8_t)(1u<<seat);Player *p=&C.player[seat];
++        if(p->teleport==TELE_OUT || p->teleport==TELE_IN)continue; /* let a beam end first */
++        C.revive_pending&=(uint8_t)~bit;
++        if(C.waiting&bit){C.removed|=bit;C.waiting&=(uint8_t)~bit;C.withdrawn|=bit;set_personal(p,0x300,0);continue;}
++        if(p->dead || (C.withdrawn&bit)){C.removed|=bit;continue;}
++        if(next_live(seat)<0)finish_wait();
++        if(next_live(seat)>=0){C.removed|=bit;withdraw_player(seat);}
++        /* Everybody else is out: this body falls, and the stage starts again. */
++        else{set_personal(p,0xAF,0);set_personal(p,0x390,1);set_personal(p,0x378,0);if(seat==C.current)project(p);}
++    }
++}
  static int scene_changed(void) {
-@@ -767,26 +848,35 @@ static int scene_changed(void) {
+     return (R(0x29)&31)!=C.section || (R(0x28)>=4 && R(0xF9)!=C.scene_page);
  }
  static void scene_start(void) {
      C.scene_active=1;C.transitions++;reset_select();
@@ -398,7 +1040,19 @@ index c11edd0..cbe853a 100644
 -    if(!C.player[seat].dead && !(C.withdrawn&(1u<<seat))) {
 -        C.follow|=(uint8_t)(1u<<seat);depart_player(seat,0);C.last_step[seat]=cyc_ring_frame;
 -        if(C.scene_vertical)set_personal(&C.player[seat],0x348,R(0xF9));
--    }
++    /* MMMulti: the others join the leader at once and ride the scroll, as in
++     * Mega Man 2. They used to beam out here and back in afterwards. */
++    for(int seat=0;seat<SEATS;seat++)if(seat!=C.anchor) {
++        Player *p=&C.player[seat];
++        if(p->dead)continue;
++        if(C.withdrawn&(1u<<seat)) {
++            if(p->teleport!=TELE_IN)continue;
++            /* Already on the way back: finish the return on the leader. */
++            C.withdrawn&=(uint8_t)~(1u<<seat);C.rejoins[seat]++;
++        }
++        for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++        C.follow|=(uint8_t)(1u<<seat);
+     }
 -}
 -static void scene_shift(void) {
 -    if(!C.scene_active || !C.scene_vertical)return;
@@ -409,30 +1063,22 @@ index c11edd0..cbe853a 100644
 -        if(y<0){set_personal(p,0x378,y+240);set_personal(p,0x390,255);}
 -        else if(y>=240){set_personal(p,0x378,y-240);set_personal(p,0x390,1);}
 -        else set_personal(p,0x378,y);
-+    /* MMMulti: the partner joins the leader at once and rides the scroll, as
-+     * in Mega Man 2. They used to beam out here and back in afterwards. */
-+    int seat=C.anchor^1;Player *p=&C.player[seat];
-+    if(p->dead)return;
-+    if(C.withdrawn&(1u<<seat)) {
-+        if(p->teleport!=TELE_IN)return;
-+        /* Already on the way back: finish the return on the leader. */
-+        C.withdrawn&=(uint8_t)~(1u<<seat);C.rejoins[seat]++;
-     }
-+    for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
-+    C.follow|=(uint8_t)(1u<<seat);follow_body();
++    follow_body();
 +}
-+/* MMMulti: carry the partner with the leader's body and script state. Health,
++/* MMMulti: carry the others with the leader's body and script state. Health,
 + * weapon ($32), buster charge ($38), damage blink ($05B8), energy and colors
 + * stay personal, and so does the shooting pose ($33/$34). */
 +static void follow_body(void) {
-+    int seat=C.anchor^1,lead=C.anchor;Player *p=&C.player[seat];
-+    if(!(C.follow&(1u<<seat)) || p->dead || C.player[lead].dead ||
-+        mm5_coop_read(lead,0x30)==7 || !(mm5_coop_read(lead,0xB0)&31))return;
-+    for(int base=0x300;base<0x5B8;base+=24)set_personal(p,base,mm5_coop_read(lead,(uint16_t)base));
-+    for(int a=0x30;a<=0x3F;a++)if(a!=0x32 && a!=0x33 && a!=0x34 && a!=0x38)set_personal(p,a,mm5_coop_read(lead,(uint16_t)a));
-+    set_personal(p,0x558,mm5_coop_read(lead,0x558)-mm5_coop_read(lead,0x34));set_personal(p,0x33,0);set_personal(p,0x34,0);
-+    set_personal(p,0xAF,mm5_coop_read(lead,0xAF));
-+    p->teleport=TELE_NONE;p->arrival_follow=0;p->previous=C.raw[seat];
++    int lead=C.anchor;
++    if(!C.follow || C.player[lead].dead || mm5_coop_read(lead,0x30)==7 || !(mm5_coop_read(lead,0xB0)&31))return;
++    for(int seat=0;seat<SEATS;seat++) {
++        Player *p=&C.player[seat];if(seat==lead || !(C.follow&(1u<<seat)) || p->dead)continue;
++        for(int base=0x300;base<0x5B8;base+=24)set_personal(p,base,mm5_coop_read(lead,(uint16_t)base));
++        for(int a=0x30;a<=0x3F;a++)if(a!=0x32 && a!=0x33 && a!=0x34 && a!=0x38)set_personal(p,a,mm5_coop_read(lead,(uint16_t)a));
++        set_personal(p,0x558,mm5_coop_read(lead,0x558)-mm5_coop_read(lead,0x34));set_personal(p,0x33,0);set_personal(p,0x34,0);
++        set_personal(p,0xAF,mm5_coop_read(lead,0xAF));
++        p->teleport=TELE_NONE;p->arrival_follow=0;p->previous=C.raw[seat];
+     }
  }
  static int before_scroll(uint16_t address) {
      if(!s_on || !C.initialized || R(0x26)!=C.stage || C.menu || C.ai_active || C.wiping || C.scene_active || C.outro || cyc_mod_isolated())return 0;
@@ -442,7 +1088,56 @@ index c11edd0..cbe853a 100644
  }
  /* Match C9DD's authored exit tests against the initiating body. The native
   * camera script still accepts the exit and owns every progression write. */
-@@ -864,22 +954,79 @@ static int wait_for_partner(int seat,int direction) {
+@@ -823,7 +1061,7 @@ static int exit_intent(int seat) {
+ }
+ static void finish_wait(void) {
+     if(!C.waiting)return;
+-    for(int seat=0;seat<2;seat++)if(C.waiting&(1u<<seat)) {
++    for(int seat=0;seat<SEATS;seat++)if(C.waiting&(1u<<seat)) {
+         Player *p=&C.player[seat];p->teleport=TELE_NONE;
+         set_personal(p,0x390,C.wait_out[seat]);
+         set_personal(p,0x528,(C.wait_flags[seat]&0xBF)|(personal(p,0xAF)?64:0));
+@@ -835,22 +1073,28 @@ static int partner_present(int seat) {
+     const Player *p=&C.player[seat];
+     return !p->dead && !(C.withdrawn&(1u<<seat)) && (personal(p,0xB0)&31) && personal(p,0x30)!=7;
+ }
++/* MMMulti: somebody other than this player can still be steered. */
++static int someone_present(int except) {
++    for(int i=0;i<SEATS;i++)if(i!=except && partner_present(i) && !(C.waiting&(1u<<i)))return 1;return 0;
++}
+ /* Native shutters hold the contact column. A vertical exit may leave the
+- * room before its partner: hide that body without advancing the script,
+- * then restore it when the same authored exit is reached by the other seat. */
++ * room before the others: hide that body without advancing the script, then
++ * restore it when all others have reached the same authored exit. */
+ static int wait_for_partner(int seat,int direction) {
+-    int other=seat^1;Player *p=&C.player[seat],*peer=&C.player[other];
+-    if(!s_wait_both || !partner_present(other)){finish_wait();return 0;}
++    Player *p=&C.player[seat];int others=0,near=0,here=0,elsewhere=0;
++    for(int i=0;i<SEATS;i++)if(i!=seat && partner_present(i)) {
++        const Player *peer=&C.player[i];int x=personal(peer,0x330);others++;
++        near+=peer->teleport==TELE_NONE && !personal(peer,0x390) && personal(peer,0x348)==personal(p,0x348) && (direction==1?x>=224:x<=32);
++        if(C.waiting&(1u<<i)){if(C.wait_direction[i]==direction && C.wait_page[i]==personal(p,0x348))here++;else elsewhere=1;}
++    }
++    if(!s_wait_both || !others){finish_wait();return 0;}
+     if(direction<=2) {
+-        int x=personal(peer,0x330);
+-        if(peer->teleport==TELE_NONE && !personal(peer,0x390) &&
+-           personal(peer,0x348)==personal(p,0x348) && (direction==1?x>=224:x<=32))return 0;
++        if(near==others)return 0;
+         set_personal(p,0x330,direction==1?240:17);set_personal(p,0x318,0);
+     } else {
+-        if((C.waiting&(1u<<other)) && C.wait_direction[other]==direction &&
+-           C.wait_page[other]==personal(p,0x348)){finish_wait();return 0;}
+-        if(C.waiting&(1u<<other)) {
+-            /* An opposite exit stays inside the room so it can turn back. */
++        if(here==others){finish_wait();return 0;}
++        if(elsewhere) {
++            /* A different exit stays inside the room so it can turn back. */
+             set_personal(p,0x378,direction==128?24:216);set_personal(p,0x390,0);set_personal(p,0x30,1);
+             set_personal(p,0x360,0);set_personal(p,0x3D8,0);set_personal(p,0x3F0,0);
+         } else {
+@@ -864,38 +1108,102 @@ static int wait_for_partner(int seat,int direction) {
      if(seat==C.current)project(p);
      return 1;
  }
@@ -501,12 +1196,18 @@ index c11edd0..cbe853a 100644
 + * start of the survivor's screen. Actors in view are already awake, and the
 + * original's own list scan covers the edge the camera moved towards. */
 +static int hand_over_camera(void) {
-+    const Player *p=&C.player[C.anchor],*other=&C.player[C.anchor^1];
++    const Player *p=&C.player[C.anchor];
 +    if(s_view)return scene_camera(personal(p,0x348));
 +    if(!(R(0x29)&32))return personal(p,0x348)==R(0xF9);
 +    int start=R(0xF9)-R(0x2B),old=R(0xF9)*256+R(0xFC);if(start<0)return 0;
-+    int lo=start*256,hi=(start+R(0x2A))*256,x=personal(p,0x348)*256+personal(p,0x330);
-+    int left=(x+personal(other,0x348)*256+personal(other,0x330)-256)/2;
++    int lo=start*256,hi=(start+R(0x2A))*256,x=personal(p,0x348)*256+personal(p,0x330),low,high;
++    /* Others still play: the picture follows them all, and the original's
++     * camera only has to show the leader. */
++    if(mm5_coop_shared_camera()) {
++        if(x-old>=16 && x-old<=240)return 1;
++        group(-1,&low,&high);
++    } else handover_ends(&low,&high);
++    int left=(low+high-256)/2;
 +    for(int i=0;i<2;i++) {
 +        if(left<lo)left=lo;if(left>hi)left=hi;
 +        if(x-left>=16 && x-left<=240)break;
@@ -520,7 +1221,7 @@ index c11edd0..cbe853a 100644
 + * middle would stay off centre. Ease the lone survivor back to it: $3C/$3D is
 + * last frame's position, which the original refreshes right after this. */
 +static void ease_camera(void) {
-+    int alone=C.player[C.anchor^1].dead || C.player[C.anchor^1].teleport==TELE_HIDDEN || (C.withdrawn&(1u<<(C.anchor^1)));
++    int alone=1;for(int i=0;i<SEATS;i++)if(i!=C.anchor && !C.player[i].dead && C.player[i].teleport!=TELE_HIDDEN && !(C.withdrawn&(1u<<i)))alone=0;
 +    if(s_view || !alone || C.waiting || C.camera_owner!=C.anchor || R(0x30)>3 || (R(0x29)&0xE0)!=32 || mm5_coop_scene_locked() ||
 +        (R(0x26)==1 && ((R(0x29)&31)==8 || (R(0x29)&31)==10)))return;
 +    int start=R(0xF9)-R(0x2B),camera=R(0xF9)*256+R(0xFC),x=R(0x348)*256+R(0x330),off=x-camera-128;if(start<0)return;
@@ -534,9 +1235,10 @@ index c11edd0..cbe853a 100644
  static int before_camera(uint16_t address) {
      (void)address;
      if(!s_on || !C.initialized || C.menu || C.ai_active || C.wiping || C.scene_active || C.follow ||
-@@ -887,9 +1034,10 @@ static int before_camera(uint16_t address) {
+         R(0x26)!=C.stage || R(0x54) || R(0x59) || R(0x1B) || R(0x5A) || R(0xFA) || cyc_mod_isolated())return 0;
      capture(&C.player[C.anchor]);
-     for(int seat=0;seat<2;seat++)if((C.waiting&(1u<<seat)) && !partner_present(seat^1)){finish_wait();break;}
+-    for(int seat=0;seat<2;seat++)if((C.waiting&(1u<<seat)) && !partner_present(seat^1)){finish_wait();break;}
++    if(C.waiting && !someone_present(-1))finish_wait();
      if(C.camera_owner!=C.anchor && R(0x30)<=3) {
 -        if(!scene_camera(personal(&C.player[C.anchor],0x348)))return 0;
 +        if(!hand_over_camera())return 0;
@@ -544,9 +1246,19 @@ index c11edd0..cbe853a 100644
      }
 +    ease_camera();
      /* Seat order resolves simultaneous requests without advancing the world
-      * twice or borrowing either player's inventory for the other. */
-     for(int seat=0;seat<2;seat++) {int direction=exit_intent(seat);if(!direction)continue;
-@@ -913,18 +1061,17 @@ static void scene_tick(void) {
+-     * twice or borrowing either player's inventory for the other. */
+-    for(int seat=0;seat<2;seat++) {int direction=exit_intent(seat);if(!direction)continue;
++     * twice or borrowing one player's inventory for another. */
++    for(int seat=0;seat<SEATS;seat++) {int direction=exit_intent(seat);if(!direction)continue;
+         if(wait_for_partner(seat,direction)) {
+-            if((C.waiting&(1u<<C.anchor)) && partner_present(C.anchor^1)) {
+-                int other=C.anchor^1;
++            int other=(C.waiting&(1u<<C.anchor)) && someone_present(C.anchor)?next_live(C.anchor):-1;
++            if(other>=0) {
+                 if(scene_camera(personal(&C.player[other],0x348))) {
+                     C.anchor=C.current=C.camera_owner=(uint8_t)other;project(&C.player[other]);P(0x18,255);C.handoffs++;
+                 }
+@@ -913,31 +1221,33 @@ static void scene_tick(void) {
      if(!C.scene_active && scene_changed()) {
          C.scene_vertical=(uint8_t)(R(0x28)>=4);C.scene_scroll_y=0;scene_start();
      }
@@ -558,23 +1270,97 @@ index c11edd0..cbe853a 100644
 -    int state=R(0x30),ride=R(0x26)==1 && state==4;
 -    if(C.scene_active || !C.follow || (state>3 && !ride) || R(0x390) || R(0x378)>=240)return;
 -    int x=(R(0x348)<<8)|R(0x330),y=R(0x378);
-+    if(C.scene_active || !C.follow)return;
-+    /* The leader died on the way in: the partner carries on from here. */
-+    int state=R(0x30),ride=R(0x26)==1 && state==4,lost=C.player[C.anchor].dead || state==7 || (C.follow&(1u<<C.anchor));
-+    if(!lost && ((state>3 && !ride) || R(0x390) || R(0x378)>=240))return;
-+    follow_body();
-     for(int seat=0;seat<2;seat++)if(C.follow&(1u<<seat)) {
+-    for(int seat=0;seat<2;seat++)if(C.follow&(1u<<seat)) {
 -        if(!C.player[seat].dead && !(C.withdrawn&(1u<<seat))) {
 -            start_arrival(seat,x,y,0);Player *p=&C.player[seat];p->arrival_follow=1;
 -            p->entry_state=R(0x30);p->entry_subtype=(uint8_t)(R(0x558)-R(0x34));p->entry_ladder=R(0x35);p->entry_phase=R(0x540);p->entry_flags=R(0x528);
 -        }
++    if(C.scene_active || !C.follow)return;
++    /* The leader died on the way in: the others carry on from here. */
++    int state=R(0x30),ride=R(0x26)==1 && state==4,lost=C.player[C.anchor].dead || state==7 || (C.follow&(1u<<C.anchor));
++    if(!lost && ((state>3 && !ride) || R(0x390) || R(0x378)>=240))return;
++    follow_body();
++    for(int seat=0;seat<SEATS;seat++)if(C.follow&(1u<<seat)) {
 +        if(!C.player[seat].dead)C.arrivals[seat]++;
          C.follow&=(uint8_t)~(1u<<seat);
      }
  }
-@@ -979,14 +1126,14 @@ static void select_tick(void) {
+ static int vehicle_scroll(uint16_t address) {
+     (void)address;
+     /* The original Wave Man camera adds three world pixels to actor0 at
+-     * $CA03. Carry the other live rider once at that same native clock. */
++     * $CA03. Carry the other live riders once at that same native clock. */
+     if(!s_on || !C.initialized || cyc_mod_isolated() || C.menu || C.wiping ||
+        R(0x26)!=1 || ((R(0x29)&31)!=8 && (R(0x29)&31)!=10))return 0;
+-    Player *p=&C.player[C.anchor^1];
+-    if(p->dead || p->teleport==TELE_HIDDEN || (C.withdrawn&(1u<<(C.anchor^1))))return 0;
+-    int x=(personal(p,0x348)<<8)|personal(p,0x330);x+=3;
+-    set_personal(p,0x330,x);set_personal(p,0x348,x>>8);return 0;
++    for(int seat=0;seat<SEATS;seat++) {
++        Player *p=&C.player[seat];
++        if(seat==C.anchor || p->dead || p->teleport==TELE_HIDDEN || (C.withdrawn&(1u<<seat)))continue;
++        int x=((personal(p,0x348)<<8)|personal(p,0x330))+3;
++        set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
++    }
++    return 0;
+ }
+ static int after_scroll(uint16_t address) {
+     (void)address;if(!s_on || !C.initialized || R(0x26)!=C.stage || C.menu || C.ai_active || C.wiping || C.outro || cyc_mod_isolated())return 0;
+@@ -953,57 +1263,72 @@ static int after_scroll(uint16_t address) {
+ static void outro_tick(void) {
+     if(!C.initialized || C.menu || C.wiping || C.scene_active || C.follow || R(0x26)!=C.stage)return;
+     int state=R(0x30);if(!C.outro && state!=0x0F && state!=0x10)return;
+-    int seat=C.anchor^1;Player *p=&C.player[seat];
+     if(!C.outro) {
+-        for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(p,base+slot,0);
++        for(int seat=0;seat<SEATS;seat++)if(seat!=C.anchor)
++            for(int base=0x300;base<=0x5B8;base+=24)for(int slot=1;slot<8;slot++)set_personal(&C.player[seat],base+slot,0);
+         C.outro=1;reset_select();
+     }
+     /* The native departure owns the camera even with only one survivor. */
+-    if(p->dead || (C.withdrawn&(1u<<seat)))return;
+-    /* Only body/script state follows the native departure. Health, selected
+-     * weapon, energy, character colors and shared progression keep owners. */
+-    for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
+-    for(int a=0x30;a<=0x3F;a++)if(a!=0x32)set_personal(p,a,R(a));
+-    int x=((R(0x348)<<8)|R(0x330))+24;
+-    set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
+-    p->teleport=R(0x390)?TELE_HIDDEN:TELE_NONE;p->arrival_follow=0;p->previous=C.raw[seat];
++    int place=0,lead=(R(0x348)<<8)|R(0x330),left=(R(0xF9)<<8)|R(0xFC);
++    for(int i=1;i<SEATS;i++) {
++        int seat=(C.anchor+i)%SEATS;Player *p=&C.player[seat];
++        if(p->dead || (C.withdrawn&(1u<<seat)))continue;
++        /* Only body/script state follows the native departure. Health, selected
++         * weapon, energy, character colors and shared progression keep owners. */
++        for(int base=0x300;base<=0x5B8;base+=24)set_personal(p,base,R(base));
++        for(int a=0x30;a<=0x3F;a++)if(a!=0x32)set_personal(p,a,R(a));
++        int x=lead+24;
++        /* MMMulti: more than two stand on both sides of the leader, on the screen. */
++        for(int k=2,skip=place++;skip && k<=18;k++) {
++            int at=lead+(k+1)/2*(k&1?24:-24);if(at>=left+28 && at<=left+228 && !--skip)x=at;
++        }
++        set_personal(p,0x330,x);set_personal(p,0x348,x>>8);
++        p->teleport=R(0x390)?TELE_HIDDEN:TELE_NONE;p->arrival_follow=0;p->previous=C.raw[seat];
++    }
+ }
++/* Somebody else is standing in view. */
++static int company(int seat) {for(int i=0;i<SEATS;i++)if(i!=seat && nes_seat_playing(i) && living_visible(i))return 1;return 0;}
+ static void select_tick(void) {
+     int gameplay=!C.menu && !C.ai_active && !C.wiping && !C.scene_active && !C.follow && R(0x26)<16 && R(0x30)<=3 &&
+         !R(0x54) && !R(0x59) && !R(0x1B) && !R(0x5A) && !R(0xFA);
+-    for(int seat=0;seat<2;seat++) {
++    if(gameplay)remove_left();
++    for(int seat=0;seat<SEATS;seat++) {
++        if(!nes_seat_playing(seat))continue;
+         Player *p=&C.player[seat];int held=(C.raw[seat]&32)!=0;
+         if(!gameplay || p->dead || (C.waiting&(1u<<seat)) || (p->teleport!=TELE_NONE && p->teleport!=TELE_HIDDEN)) {C.select_hold[seat]=0;continue;}
+         if(!held){C.select_armed[seat]=1;C.select_hold[seat]=0;}
+-        if(!living_visible(seat^1)){C.select_hold[seat]=0;continue;}
++        if(!company(seat)){C.select_hold[seat]=0;continue;}
          if(C.withdrawn&(1u<<seat)) {
-             int x,y;if((C.fresh[seat]&32) && C.select_armed[seat] && safe_position(&x,&y))start_arrival(seat,x,y,0);
+-            int x,y;if((C.fresh[seat]&32) && C.select_armed[seat] && safe_position(&x,&y))start_arrival(seat,x,y,0);
++            int x,y,host=(C.fresh[seat]&32) && C.select_armed[seat]?beside_someone(seat,&x,&y):-1;
++            if(host>=0)start_arrival(seat,host,x,y,0);
          } else if(held && C.select_armed[seat] && personal(p,0x30)<=3 && ++C.select_hold[seat]>=90) {
 -            depart_player(seat,1);
 +            withdraw_player(seat);
@@ -585,22 +1371,56 @@ index c11edd0..cbe853a 100644
      if(checkpoint>C.checkpoint) {
          C.checkpoint=(uint8_t)checkpoint;
 -        for(int seat=0;seat<2;seat++)if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
-+        if(s_checkpoint_respawn)for(int seat=0;seat<2;seat++)if(C.player[seat].dead)C.revive_pending|=(uint8_t)(1u<<seat);
++        if(s_checkpoint_respawn)for(int seat=0;seat<SEATS;seat++)if(C.player[seat].dead && nes_seat_playing(seat))C.revive_pending|=(uint8_t)(1u<<seat);
++    }
++    for(int seat=0;seat<SEATS;seat++)if((C.revive_pending&(1u<<seat)) && C.player[seat].dead) {
++        int x,y,host=beside_someone(seat,&x,&y);if(host>=0)start_arrival(seat,host,x,y,1);
      }
-     int x,y;if(C.revive_pending && safe_position(&x,&y))for(int seat=0;seat<2;seat++)
-         if((C.revive_pending&(1u<<seat)) && C.player[seat].dead)start_arrival(seat,x,y,1);
-@@ -1018,11 +1165,15 @@ void mm5_coop_build(void) {
-     outro_tick();
-     if(!mm5_hud_capture())C.failures++;
-     int seat=C.current^1,owner=C.current;
+-    int x,y;if(C.revive_pending && safe_position(&x,&y))for(int seat=0;seat<2;seat++)
+-        if((C.revive_pending&(1u<<seat)) && C.player[seat].dead)start_arrival(seat,x,y,1);
+ }
+ void mm5_coop_end(void) {
+     if(!s_on) {
+         if(C.initialized){C.initialized=C.menu=C.scene_active=C.follow=C.outro=0;mm5_world_power();}
+         return;
+     }
+-    if(!s_requested && !C.menu){mm5_coop_set(0,s_roster);return;}
++    if(!s_requested && !C.menu){mm5_coop_set(0);return;}
+     if(C.initialized && !C.menu && R(0x26)!=C.stage) {
+-        C.initialized=C.scene_active=C.follow=C.outro=0;C.current=C.anchor=0;C.pending_pause=255;
++        tanks_out();
++        C.initialized=C.scene_active=C.follow=C.outro=0;C.current=C.anchor=(uint8_t)nes_seat_first();C.pending_pause=255;
+         memset(&C.build,0,sizeof C.build);memset(&C.frame,0,sizeof C.frame);mm5_hud_reset();
+     }
+     if(C.initialized && !C.menu && R(0x26)<16){capture(&C.player[C.current]);deaths();scene_tick();follow_arrivals();select_tick();outro_tick();}
+     if(C.menu && !mm5_menu_capture())C.failures++;
+-    for(int seat=0;seat<2;seat++)C.player[seat].previous=C.raw[seat];
++    for(int seat=0;seat<SEATS;seat++)C.player[seat].previous=C.raw[seat];
+ }
+ static uint8_t pattern(const uint8_t banks[6],int address) {
+     int bank;address&=8191;
+@@ -1012,17 +1337,18 @@ static uint8_t pattern(const uint8_t banks[6],int address) {
+     else bank=banks[2+((address-0x1000)>>10)];
+     return mm5_cart_chr(bank,address);
+ }
+-void mm5_coop_build(void) {
+-    memset(&C.build,0,sizeof C.build);
+-    if(!s_on || !C.initialized || C.menu || R(0x26)>=16)return;
+-    outro_tick();
+-    if(!mm5_hud_capture())C.failures++;
+-    int seat=C.current^1,owner=C.current;
 -    scene_shift();
 -    if(C.scene_active && C.player[seat].teleport==TELE_OUT && C.last_step[seat]!=cyc_ring_frame)
 -        if(!private_step(seat))C.failures++;
-+    follow_body();
-     if(C.player[seat].dead || C.player[seat].teleport==TELE_HIDDEN || !cyc_mod_isolate_begin())return;
+-    if(C.player[seat].dead || C.player[seat].teleport==TELE_HIDDEN || !cyc_mod_isolate_begin())return;
 -    C.build.camera=(uint16_t)((R(0xF9)<<8)|R(0xFC));C.current=(uint8_t)seat;project(&C.player[seat]);int camera=center_camera();
-+    C.build.camera=(uint16_t)((R(0xF9)<<8)|R(0xFC));C.current=(uint8_t)seat;project(&C.player[seat]);
-+    int camera=C.build.camera;
++static void build_one(int seat) {
++    Picture *B=&C.build[seat];int owner=C.current;
++    if(C.player[seat].dead || C.player[seat].teleport==TELE_HIDDEN)return;
++    memset(B,0,offsetof(Picture,parts));
++    if(!cyc_mod_isolate_begin())return;
++    B->camera=(uint16_t)((R(0xF9)<<8)|R(0xFC));C.current=(uint8_t)seat;project(&C.player[seat]);
++    int camera=B->camera;
 +    if(C.follow&(1u<<seat)) {
 +        /* MMMulti: a scroll puts the bodies in the next room's page before the
 +         * camera gets there. Native sprites wrap; place this body the same way. */
@@ -609,34 +1429,152 @@ index c11edd0..cbe853a 100644
      /* Native rendering also owns the upper/lower-screen pit checks. */
      if(C.player[seat].teleport!=TELE_NONE){P(0xAF,0);P(0x528,R(0x528)&0xBF);}
      P(0x9F,4);for(int i=0;i<256;i+=4)P(0x200+i,248);P(0xEC,255);P(0xEE,255);P(0xEF,255);
-@@ -1046,6 +1197,8 @@ void mm5_coop_build(void) {
+@@ -1042,14 +1368,16 @@ void mm5_coop_build(void) {
+         int begin=R(0x9F);CycModRegs r;cyc_mod_regs(&r);r.x=(uint8_t)slot;P(0x9E,slot);
+         ok=cyc_mod_call(0xDFC3,&r);int end=R(0x9F);if(!end)end=256;
+         for(int offset=begin;offset<end;offset+=4){part_owner[offset/4]=(uint8_t)slot;part_camera[offset/4]=(int16_t)actor_camera;}
+-        if(!slot && end>begin){mm5_proto_body(&C.build.body);C.build.body.x+=(int16_t)(camera-C.build.camera);body=1;}
++        if(!slot && end>begin){mm5_proto_body(&B->body);B->body.x+=(int16_t)(camera-B->camera);body=1;}
          if(end==256)break;
      }
      uint8_t banks[6];for(int i=0;i<6;i++)banks[i]=R(0xEA+i);
 +    /* MMMulti: the native $DFB8 tail gives an unclaimed R5 the bank after R4. */
 +    if(banks[5]&128)banks[5]=(uint8_t)(banks[4]+1);
      int end=R(0x9F);if(!end)end=256;
-     for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
+-    for(int offset=4;ok && offset<end && C.build.count<PART_CAP;offset+=4) {
++    for(int offset=4;ok && offset<end && B->count<PART_CAP;offset+=4) {
          int top=R(0x200+offset)+1;if(top>=240)continue;
-@@ -1080,7 +1233,7 @@ void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint
+-        Part *p=&C.build.parts[C.build.count++];p->x=(int16_t)(part_camera[offset/4]+R(0x203+offset));p->y=(int16_t)top;
++        Part *p=&B->parts[B->count++];p->x=(int16_t)(part_camera[offset/4]+R(0x203+offset));p->y=(int16_t)top;
+         p->owner=part_owner[offset/4];p->attr=R(0x202+offset);
+         int tile=R(0x201+offset),table=cyc_render_line_sprite_table(top);
+         for(int i=0;i<4;i++)p->colors[i]=R(0x610+(p->attr&3)*4+i)&63;
+@@ -1058,30 +1386,58 @@ void mm5_coop_build(void) {
+             for(int x=0;x<8;x++){int bit=(p->attr&64)?x:7-x;p->pixels[y*8+x]=(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
+         }
+     }
+-    if(ok){capture(&C.player[seat]);C.build.valid=1;C.build.seat=(uint8_t)seat;if(!body)C.build.body.active=0;}else C.failures++;
++    if(ok){capture(&C.player[seat]);B->valid=1;if(!body)B->body.active=0;}else C.failures++;
+     cyc_mod_isolate_end();C.current=(uint8_t)owner;
+ }
+-void mm5_coop_latch(void) { C.frame=C.build;mm5_hud_latch(); }
+-void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint8_t *claimed) {
+-    if(!s_on || !C.frame.valid || C.menu)return;
++void mm5_coop_build(void) {
++    for(int seat=0;seat<SEATS;seat++)C.build[seat].valid=0;
++    memset(&C.label_build,0,sizeof C.label_build);
++    if(!s_on || !C.initialized || C.menu || R(0x26)>=16)return;
++    outro_tick();
++    if(!mm5_hud_capture())C.failures++;
++    follow_body();
++    for(int seat=0;seat<SEATS;seat++)if(seat!=C.current)build_one(seat);
++    int camera=C.label_build.camera=(uint16_t)((R(0xF9)<<8)|R(0xFC));
++    if(coop_labels())for(int seat=0;seat<SEATS;seat++)if(on_screen(seat) && mm5_coop_read(seat,0x30)!=7 && !mm5_coop_read(seat,0x390)) {
++        int x=(mm5_coop_read(seat,0x348)<<8)|mm5_coop_read(seat,0x330);
++        if(C.scene_active || C.follow)x=camera+((x-camera)&255); /* the bodies wrap during a scroll */
++        C.label_build.x[seat]=(int16_t)x;C.label_build.y[seat]=(uint8_t)mm5_coop_read(seat,0x378);C.label_build.mask|=(uint8_t)(1u<<seat);
++    }
++}
++void mm5_coop_latch(void) {
++    for(int seat=0;seat<SEATS;seat++) {
++        const Picture *q=&C.build[seat];C.frame[seat].valid=q->valid;
++        if(q->valid)memcpy(&C.frame[seat],q,offsetof(Picture,parts)+q->count*sizeof *q->parts);
++    }
++    C.label_frame=C.label_build;mm5_hud_latch();
++}
++/* MMMulti: P1 to P8 over the players' heads, with three or more of them. */
++void mm5_coop_labels(uint32_t *out,int width,int origin) {
++    if(s_on && !C.menu)for(int seat=SEATS-1;seat>=0;seat--)if(C.label_frame.mask&(1u<<seat))
++        coop_label_player(out,width,240,seat,origin+C.label_frame.x[seat]-C.label_frame.camera,C.label_frame.y[seat]-13);
++}
++static void draw_one(const Picture *F,uint32_t *out,int width,int origin,const uint8_t *opaque,uint8_t *claimed) {
+     int painted=0;
+-    for(int i=0;i<C.frame.count;i++) {
+-        const Part *p=&C.frame.parts[i];
+-        if(!p->owner && C.frame.body.active) {
+-            if(!painted){mm5_view_draw_character(out,width,origin,&C.frame.body);painted=1;}
+-            if(!mm5_proto_native_part(&C.frame.body,p->attr))continue;
++    for(int i=0;i<F->count;i++) {
++        const Part *p=&F->parts[i];
++        if(!p->owner && F->body.active) {
++            if(!painted){mm5_view_draw_character(out,width,origin,&F->body);painted=1;}
++            if(!mm5_proto_native_part(&F->body,p->attr))continue;
+         }
+         for(int y=0;y<8;y++)for(int x=0;x<8;x++) {
+-            int value=p->pixels[y*8+x],px=p->x-C.frame.camera+origin+x,py=p->y+y;
++            int value=p->pixels[y*8+x],px=p->x-F->camera+origin+x,py=p->y+y;
+             if(!value || px<0 || px>=width || py<0 || py>=240)continue;
+             int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
+             if(!(p->attr&32)||!opaque[at])out[at]=cyc_render_color_value(p->colors[value]);
+         }
      }
  }
++void mm5_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint8_t *claimed) {
++    if(s_on && !C.menu)for(int seat=0;seat<SEATS;seat++)if(C.frame[seat].valid)draw_one(&C.frame[seat],out,width,origin,opaque,claimed);
++}
  void mm5_coop_power(void) { memset(&C,0,sizeof C);memset(&H,0,sizeof H);C.pending_pause=255;s_scope=s_personal_bhv=0;addresses();mm5_hud_reset();mm5_menu_reset();mm5_pool_reset(); }
 -static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point"};
+-void mm5_coop_set(int enabled,int roster) {
 +static const char *const HOOKS[]={"mm5.coop.controller","mm5.coop.after-controller","mm5.coop.personal-end","mm5.coop.world-begin","mm5.coop.pause","mm5.coop.ai","mm5.coop.common","mm5.coop.stage","mm5.coop.scroll-end","mm5.coop.advance","mm5.coop.retreat","mm5.coop.vertical","mm5.coop.camera","mm5.coop.menu-idle","mm5.coop.vehicle-scroll","mm5.coop.previous-point","mm5.coop.death-music","mm5.coop.pod","mm5.coop.pod-back"};
- void mm5_coop_set(int enabled,int roster) {
++void mm5_coop_set(int enabled) {
      if(mm5_net_locked())return;
      if(!enabled)helper_end();
-@@ -1102,7 +1255,7 @@ static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"
+     s_requested=enabled!=0;
+@@ -1091,26 +1447,28 @@ void mm5_coop_set(int enabled,int roster) {
+     if(!enabled)finish_wait();
+     if(enabled)mm5_proto_cancel_swap();
+     if(!enabled && C.initialized && C.current!=C.anchor){capture(&C.player[C.current]);C.current=C.anchor;project(&C.player[C.anchor]);}
+-    s_on=enabled!=0;s_roster=roster!=0;if(!enabled)mm5_pool_disable();else mm5_pool_refresh();
++    s_on=enabled!=0;if(!enabled)mm5_pool_disable();else mm5_pool_refresh();
+     mm5_hud_reset();
+     mm5_menu_reset();
+     for(int i=0;i<sizeof HOOKS/sizeof *HOOKS;i++)nes_mod_set_function_hook_enabled(HOOKS[i],s_on);
+     mm5_view_coop(s_on);
+     mm5_coop_view_set(s_view);
+ }
+-static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"MC0D",4);C.enabled=(uint8_t)s_on;C.roster=(uint8_t)s_roster;C.independent=(uint8_t)mm5_coop_independent();C.wait_mode=(uint8_t)s_wait_both;memcpy(out,&C,sizeof C);return sizeof C;}
++static int get(uint8_t *out,int cap) {if(cap<sizeof C)return -1;memcpy(C.magic,"MC08",4);C.enabled=(uint8_t)s_on;C.present=g_nes_seats.present;C.proto=g_nes_seats.proto;C.separate_tanks=(uint8_t)s_separate_tanks;C.independent=(uint8_t)mm5_coop_independent();C.wait_mode=(uint8_t)s_wait_both;memcpy(out,&C,sizeof C);return sizeof C;}
  static int valid(const uint8_t *in,int len) {
      if(!len)return !s_on;if(!in || len!=sizeof C)return 0;
      static Coop p;memcpy(&p,in,sizeof p);
 -    if(memcmp(p.magic,"MC0D",4)||p.enabled!=s_on||p.roster!=s_roster||p.independent!=mm5_coop_independent()||p.wait_mode!=s_wait_both||p.waiting>3||((!p.enabled||!p.wait_mode)&&p.waiting)||p.initialized>1||p.anchor>1||p.camera_owner>1||p.current>1||p.menu>1||p.pauser>1||p.menu_user>1||p.menu_busy>1||p.menu_cursor[0]>15||p.menu_cursor[1]>15||p.ai_active>1||p.ai_camera_owned>1||p.ai_flags>3||p.ai_actor>23||p.wiping>1||p.retry>1||p.withdrawn>3||p.revive_pending>3||p.checkpoint>2||p.scene_active>1||p.follow>3||p.section>31||p.scene_vertical>1||p.scene_scroll_y>=240||p.outro>1||p.player[0].dead>1||p.player[1].dead>1||p.player[0].teleport>TELE_IN||p.player[1].teleport>TELE_IN||p.player[0].arrival_floor>=240||p.player[1].arrival_floor>=240)return 0;
-+    if(memcmp(p.magic,"MC0D",4)||p.enabled!=s_on||p.roster!=s_roster||p.independent!=mm5_coop_independent()||p.wait_mode!=s_wait_both||p.waiting>3||((!p.enabled||!p.wait_mode)&&p.waiting)||p.initialized>1||p.anchor>1||p.camera_owner>1||p.current>1||p.menu>1||p.pauser>1||p.menu_user>1||p.menu_busy>1||p.menu_cursor[0]>15||p.menu_cursor[1]>15||p.ai_active>1||p.ai_camera_owned>1||p.ai_flags>3||p.ai_actor>23||p.wiping>1||p.retry>2||p.withdrawn>3||p.revive_pending>3||p.checkpoint>2||p.scene_active>1||p.follow>3||p.section>31||p.scene_vertical>1||p.scene_scroll_y>=240||p.outro>1||p.player[0].dead>1||p.player[1].dead>1||p.player[0].teleport>TELE_IN||p.player[1].teleport>TELE_IN||p.player[0].arrival_floor>=240||p.player[1].arrival_floor>=240)return 0;
-     for(int seat=0;seat<2;seat++)if((p.waiting&(1u<<seat)) &&
+-    for(int seat=0;seat<2;seat++)if((p.waiting&(1u<<seat)) &&
++    if(memcmp(p.magic,"MC08",4)||p.enabled!=s_on||p.present!=g_nes_seats.present||p.proto!=g_nes_seats.proto||p.separate_tanks!=s_separate_tanks||p.tanks_known>1||p.independent!=mm5_coop_independent()||p.wait_mode!=s_wait_both||((!p.enabled||!p.wait_mode)&&p.waiting)||p.initialized>1||p.anchor>=SEATS||p.camera_owner>=SEATS||p.current>=SEATS||p.menu>1||p.pauser>=SEATS||p.menu_user>=SEATS||p.menu_busy>1||p.ai_active>1||p.ai_camera_owned>1||p.ai_flags>3||p.ai_actor>23||p.wiping>1||p.retry>2||p.checkpoint>2||p.scene_active>1||p.section>31||p.scene_vertical>1||p.scene_scroll_y>=240||p.outro>1)return 0;
++    for(int seat=0;seat<SEATS;seat++)if(p.menu_cursor[seat]>15||p.player[seat].dead>1||p.player[seat].teleport>TELE_IN||p.player[seat].arrival_floor>=240)return 0;
++    for(int seat=0;seat<SEATS;seat++)if((p.waiting&(1u<<seat)) &&
          (p.player[seat].teleport!=TELE_HIDDEN || (p.wait_direction[seat]!=64 && p.wait_direction[seat]!=128) || p.wait_page[seat]>=0x4F))return 0;
-     for(int seat=0;seat<2;seat++)if(personal(&p.player[seat],0xAF)>1)return 0;
-@@ -1142,6 +1295,9 @@ void mm5_coop_register(void) {
+-    for(int seat=0;seat<2;seat++)if(personal(&p.player[seat],0xAF)>1)return 0;
+-    for(int seat=0;seat<2;seat++)if(p.select_hold[seat]>90 || p.select_armed[seat]>1)return 0;
+-    for(int seat=0;seat<2;seat++)if(p.player[seat].arrival_follow>1 || p.player[seat].entry_state>4)return 0;
+-    const Picture *f[2]={&p.build,&p.frame};
+-    for(int i=0;i<2;i++) {
+-        if(f[i]->valid>1||f[i]->seat>1||f[i]->count>PART_CAP||f[i]->body.pose>=CYC_PROTO_POSE_COUNT||f[i]->body.active>1||f[i]->body.right>1||f[i]->body.flipped>1||f[i]->body.behind>1)return 0;
++    for(int seat=0;seat<SEATS;seat++)if(personal(&p.player[seat],0xAF)>1)return 0;
++    for(int seat=0;seat<SEATS;seat++)if(p.select_hold[seat]>90 || p.select_armed[seat]>1)return 0;
++    for(int seat=0;seat<SEATS;seat++)if(p.player[seat].arrival_follow>1 || p.player[seat].entry_state>4)return 0;
++    for(int i=0;i<SEATS*2;i++) {
++        const Picture *f[SEATS*2];for(int k=0;k<SEATS;k++){f[k]=&p.build[k];f[SEATS+k]=&p.frame[k];}
++        if(!f[i]->valid)continue;
++        if(f[i]->valid>1||f[i]->count>PART_CAP||f[i]->body.pose>=CYC_PROTO_POSE_COUNT||f[i]->body.active>1||f[i]->body.right>1||f[i]->body.flipped>1||f[i]->body.behind>1)return 0;
+         for(int j=0;j<f[i]->count;j++) {
+             const Part *part=&f[i]->parts[j];if(part->owner>7 && part->owner!=255)return 0;
+             for(int k=0;k<4;k++)if(part->colors[k]>63)return 0;
+@@ -1120,11 +1478,12 @@ static int valid(const uint8_t *in,int len) {
+     return 1;
+ }
+ static int set(const uint8_t *in,int len) {if(!valid(in,len))return 0;if(len)memcpy(&C,in,sizeof C);else mm5_coop_power();return 1;}
+-static int helper_get(uint8_t *out,int cap) {if(cap<sizeof H)return -1;memcpy(H.magic,"MHp2",4);memcpy(out,&H,sizeof H);return sizeof H;}
++static int helper_get(uint8_t *out,int cap) {if(cap<sizeof H)return -1;memcpy(H.magic,"MHp8",4);memcpy(out,&H,sizeof H);return sizeof H;}
+ static int helper_valid(const uint8_t *in,int len) {
+     if(!len)return !s_on;if(!in || len!=sizeof H)return 0;
+     HelperPlatform h;memcpy(&h,in,sizeof h);
+-    return !memcmp(h.magic,"MHp2",4) && h.active<=1 && h.seat<=1 && h.valid[0]<=1 && h.valid[1]<=1 && h.riding[0]<=4 && h.riding[1]<=4 && h.source<=4 && h.previous_source[0]<=4 && h.previous_source[1]<=4 && h.native_riding[0]<24 && h.native_riding[1]<24 && (!h.active || (h.slot>=5 && h.slot<=7));
++    for(int i=0;i<SEATS;i++)if(h.valid[i]>1 || h.riding[i]>4 || h.ridden[i]>=SEATS || h.previous_source[i]>4 || h.previous_owner[i]>=SEATS || h.native_riding[i]>=24)return 0;
++    return !memcmp(h.magic,"MHp8",4) && h.active<=1 && h.seat<SEATS && h.owner<SEATS && h.source<=4 && (!h.active || (h.slot>=5 && h.slot<=7));
+ }
+ static int helper_set(const uint8_t *in,int len) {if(!helper_valid(in,len))return 0;if(len)memcpy(&H,in,sizeof H);else memset(&H,0,sizeof H);return 1;}
+ void mm5_coop_register(void) {
+@@ -1142,23 +1501,42 @@ void mm5_coop_register(void) {
      nes_mod_register_function_entry_plugin(HOOKS[13],0x80A3,menu_idle);
      nes_mod_register_function_entry_plugin(HOOKS[14],0xCA03,vehicle_scroll);
      nes_mod_register_function_entry_plugin(HOOKS[15],0xDEF3,previous_point);
@@ -646,15 +1584,83 @@ index c11edd0..cbe853a 100644
      nes_mod_register_savestate_hook("mm5.coop",get,set);nes_mod_register_savestate_validator("mm5.coop",valid);
      nes_mod_register_savestate_hook("mm5.coop-helper",helper_get,helper_set);nes_mod_register_savestate_validator("mm5.coop-helper",helper_valid);
  }
++static int json_list(char *out,int cap,const char *name,const int *values,int n) {
++    int at=snprintf(out,cap,",\"%s\":[",name);
++    for(int i=0;i<n;i++)at+=snprintf(out+at,cap-at,"%s%d",i?",":"",values[i]);
++    return at+snprintf(out+at,cap-at,"]");
++}
+ int mm5_coop_json(char *out,int cap) {
+-    return snprintf(out,cap,"\"coop\":{\"on\":%d,\"ready\":%u,\"anchor\":%u,\"menu\":%u,\"pauser\":%u,\"world\":%llu,\"updates\":[%llu,%llu],\"failed\":%llu,\"combat\":[[%llu,%llu],[%llu,%llu]],\"deaths\":[%llu,%llu],\"handoffs\":%llu,\"wipes\":%llu,\"targets\":[%llu,%llu],\"checks\":%llu,\"shots\":[[%d,%d,%d],[%d,%d,%d]],\"transport\":[%u,%u,%u,%u,%u],\"withdrawals\":[%llu,%llu],\"rejoins\":[%llu,%llu],\"revivals\":[%llu,%llu],\"scene\":[%u,%u,%u,%u],\"transitions\":%llu,\"outro\":%u,\"arrivals\":[%llu,%llu],\"pages\":[%d,%d],\"boss\":[%u,%u,%u],\"progress\":[%u,%u,%u,%u,%u],\"lives\":%u,\"tanks\":[%u,%u],\"coil\":[%d,%d],\"napalm\":[%d,%d],\"actor8\":[%u,%u,%u,%u,%u],\"wait_both\":%d,\"waiting\":%u,\"players\":[[%d,%d,%d,%d,%d],[%d,%d,%d,%d,%d]]}",
+-        s_on,C.initialized,C.anchor,C.menu,C.pauser,(unsigned long long)C.world_updates,(unsigned long long)C.updates[0],(unsigned long long)C.updates[1],(unsigned long long)C.failures,
+-        (unsigned long long)C.hits[0],(unsigned long long)C.contacts[0],(unsigned long long)C.hits[1],(unsigned long long)C.contacts[1],
+-        (unsigned long long)C.deaths[0],(unsigned long long)C.deaths[1],(unsigned long long)C.handoffs,(unsigned long long)C.wipes,
+-        (unsigned long long)C.targets[0],(unsigned long long)C.targets[1],(unsigned long long)C.checks,
+-        personal(&C.player[0],0x301),personal(&C.player[0],0x302),personal(&C.player[0],0x303),personal(&C.player[1],0x301),personal(&C.player[1],0x302),personal(&C.player[1],0x303),
+-        C.withdrawn,C.player[0].teleport,C.player[1].teleport,C.checkpoint,C.revive_pending,
+-        (unsigned long long)C.withdrawals[0],(unsigned long long)C.withdrawals[1],(unsigned long long)C.rejoins[0],(unsigned long long)C.rejoins[1],
+-        (unsigned long long)C.revivals[0],(unsigned long long)C.revivals[1],
+-        C.scene_active,C.follow,C.section,C.scene_page,(unsigned long long)C.transitions,C.outro,(unsigned long long)C.arrivals[0],(unsigned long long)C.arrivals[1],
+-        personal(&C.player[0],0x348),personal(&C.player[1],0x348),
+-        R(0x56),R(0x56)<24?R(0x300+R(0x56)):0,R(0x56)<24?R(0x450+R(0x56)):0,R(0x69),R(0x6E),R(0x6F),R(0x2F),R(0x22),R(0xBF),R(0xBD)&15,R(0xBE)&15,mm5_coop_read(0,0xBA)&31,mm5_coop_read(1,0xBA)&31,mm5_coop_read(0,0xB4),mm5_coop_read(1,0xB4),R(0x308),R(0x458),R(0x338),R(0x380),R(0x428),
+-        s_wait_both,C.waiting,
+-        personal(&C.player[0],0x330),personal(&C.player[0],0x378),personal(&C.player[0],0xB0)&31,personal(&C.player[0],0x32),personal(&C.player[0],0x30),
+-        personal(&C.player[1],0x330),personal(&C.player[1],0x378),personal(&C.player[1],0xB0)&31,personal(&C.player[1],0x32),personal(&C.player[1],0x30));
++    int n=nes_seat_span(),at=snprintf(out,cap,"\"coop\":{\"on\":%d,\"ready\":%u,\"anchor\":%u,\"menu\":%u,\"pauser\":%u,\"world\":%llu,\"failed\":%llu,\"handoffs\":%llu,\"wipes\":%llu,\"checks\":%llu,\"withdrawn\":%u",
++        s_on,C.initialized,C.anchor,C.menu,C.pauser,(unsigned long long)C.world_updates,(unsigned long long)C.failures,(unsigned long long)C.handoffs,(unsigned long long)C.wipes,(unsigned long long)C.checks,C.withdrawn);
++    at+=snprintf(out+at,cap-at,",\"transport\":[%u,%u,%u,%u,%u],\"scene\":[%u,%u,%u,%u],\"transitions\":%llu,\"outro\":%u,\"boss\":[%u,%u,%u],\"progress\":[%u,%u,%u,%u,%u],\"lives\":%u,\"actor8\":[%u,%u,%u,%u,%u],\"wait_both\":%d,\"waiting\":%u",
++        C.withdrawn&g_nes_seats.present,C.player[0].teleport,C.player[1].teleport,C.checkpoint,C.revive_pending,
++        C.scene_active,C.follow,C.section,C.scene_page,(unsigned long long)C.transitions,C.outro,
++        R(0x56),R(0x56)<24?R(0x300+R(0x56)):0,R(0x56)<24?R(0x450+R(0x56)):0,R(0x69),R(0x6E),R(0x6F),R(0x2F),R(0x22),R(0xBF),R(0x308),R(0x458),R(0x338),R(0x380),R(0x428),
++        s_wait_both,C.waiting);
++    static const char *const names[]={"updates","dead","deaths","targets","withdrawals","rejoins","revivals","arrivals","pages","tanks","mtanks","coil","napalm"};
++    int v[13][SEATS];
++    for(int i=0;i<n;i++) {
++        const Player *p=&C.player[i];
++        int row[13]={(int)C.updates[i],p->dead,(int)C.deaths[i],(int)C.targets[i],(int)C.withdrawals[i],(int)C.rejoins[i],(int)C.revivals[i],(int)C.arrivals[i],
++            personal(p,0x348),mm5_coop_read(i,E_TANKS)&15,mm5_coop_read(i,M_TANKS)&15,mm5_coop_read(i,0xBA)&31,mm5_coop_read(i,0xB4)};
++        for(int k=0;k<13;k++)v[k][i]=row[k];
++    }
++    for(int k=0;k<13;k++)at+=json_list(out+at,cap-at,names[k],v[k],n);
++    at+=snprintf(out+at,cap-at,",\"combat\":[");
++    for(int i=0;i<n;i++)at+=snprintf(out+at,cap-at,"%s[%llu,%llu]",i?",":"",(unsigned long long)C.hits[i],(unsigned long long)C.contacts[i]);
++    at+=snprintf(out+at,cap-at,"],\"shots\":[");
++    for(int i=0;i<n;i++)at+=snprintf(out+at,cap-at,"%s[%d,%d,%d]",i?",":"",personal(&C.player[i],0x301),personal(&C.player[i],0x302),personal(&C.player[i],0x303));
++    at+=snprintf(out+at,cap-at,"],\"players\":[");
++    for(int i=0;i<n;i++) {
++        const Player *p=&C.player[i];
++        at+=snprintf(out+at,cap-at,"%s[%d,%d,%d,%d,%d]",i?",":"",personal(p,0x330),personal(p,0x378),personal(p,0xB0)&31,personal(p,0x32),personal(p,0x30));
++    }
++    return at+snprintf(out+at,cap-at,"]}");
+ }
 diff --git a/src/mm5_coop.h b/src/mm5_coop.h
-index 53c4f23..003cbbd 100644
+index 53c4f23..8b71ba2 100644
 --- a/src/mm5_coop.h
 +++ b/src/mm5_coop.h
-@@ -16,13 +16,20 @@ void mm5_coop_draw(uint32_t *out, int width, int origin, const uint8_t *opaque,
+@@ -1,12 +1,14 @@
+ #pragma once
+ #include <stdint.h>
++#include "logical_input.h"
++enum {MM5_SEATS=NES_LOGICAL_SEATS};
+ int mm5_coop_enabled(void);
+ int mm5_coop_seat(void);
+-int mm5_coop_character(void); /* -1 in solo; otherwise current context's roster */
++int mm5_coop_character(void); /* -1 in solo; otherwise the current context's character */
+ int mm5_coop_native_scope(void);
+ int mm5_coop_read(int seat, uint16_t address);
+ void mm5_coop_register(void);
+-void mm5_coop_set(int enabled, int roster);
++void mm5_coop_set(int enabled);
+ void mm5_coop_power(void);
+ void mm5_coop_input(uint8_t buttons[2]);
+ void mm5_coop_end(void);
+@@ -16,13 +18,23 @@ void mm5_coop_draw(uint32_t *out, int width, int origin, const uint8_t *opaque,
  int mm5_coop_json(char *out, int capacity);
  int mm5_coop_test_poke(const char *value);
  int mm5_coop_character_at(int seat);
-+int mm5_coop_pod_waiter(void); /* seat waiting at a teleporter, or -1 */
++int mm5_coop_pod_waiter(unsigned *missing); /* seat waiting at a teleporter, or -1; missing: who is not there */
++void mm5_coop_labels(uint32_t *out,int width,int origin);
++int mm5_coop_separate_tanks(void);
++void mm5_coop_separate_tanks_set(int enabled);
  int mm5_coop_view_mode(void);
  int mm5_coop_independent(void);
  void mm5_coop_view_set(int mode);
@@ -672,50 +1678,87 @@ index 53c4f23..003cbbd 100644
 +int mm5_coop_shared_camera(void);
  int mm5_coop_shared_left(int proposed,int width,int lo,int hi);
 diff --git a/src/mm5_host.c b/src/mm5_host.c
-index 14db452..3eabb99 100644
+index 14db452..a62145b 100644
 --- a/src/mm5_host.c
 +++ b/src/mm5_host.c
-@@ -31,17 +31,17 @@ static void activate_slowdown(void) {if(!mm5_net_locked())timing(262);}
+@@ -21,7 +21,6 @@
+ #include <string.h>
+ static FILE *s_log;
+ static int s_proto_on, s_proto_mode = 1, s_proto_start = 1;
+-static int s_coop_roster;
+ static unsigned s_extra_lines;
+ static void timing(unsigned lines) {
+     s_extra_lines=lines;
+@@ -31,17 +30,17 @@ static void activate_slowdown(void) {if(!mm5_net_locked())timing(262);}
  static void activate_noflicker(void) {if(!mm5_net_locked())mm5_no_flicker_set(1);}
  static void loaded(void *ctx) {(void)ctx;timing(s_extra_lines);}
  Mm5Settings mm5_host_settings(void) {
 -    Mm5Settings c={mm5_coop_enabled(),mm5_coop_independent(),s_coop_roster,s_proto_on,s_proto_mode,mm5_weapons_enabled(),mm5_wide_enabled(),mm5_no_flicker_enabled(),(int)s_extra_lines,mm5_coop_wait_both()};return c;
-+    Mm5Settings c={mm5_coop_enabled(),mm5_coop_independent(),s_coop_roster,s_proto_on,s_proto_mode,mm5_weapons_enabled(),mm5_wide_enabled(),mm5_no_flicker_enabled(),(int)s_extra_lines,mm5_coop_wait_both(),mm5_coop_checkpoint_respawn()};return c;
++    Mm5Settings c={mm5_coop_enabled(),mm5_coop_independent(),mm5_coop_separate_tanks(),s_proto_on,s_proto_mode,mm5_weapons_enabled(),mm5_wide_enabled(),mm5_no_flicker_enabled(),(int)s_extra_lines,mm5_coop_wait_both(),mm5_coop_checkpoint_respawn()};return c;
  }
  int mm5_host_apply_settings(Mm5Settings c,int local_seat) {
-     s_proto_on=c.proto;s_proto_mode=c.mode;s_proto_start=1;s_coop_roster=c.roster;
+-    s_proto_on=c.proto;s_proto_mode=c.mode;s_proto_start=1;s_coop_roster=c.roster;
++    s_proto_on=c.proto;s_proto_mode=c.mode;s_proto_start=1;
      if(!mm5_proto_set(c.proto,c.mode,1))return 0;
      mm5_weapons_set(c.weapons);mm5_wide_set(c.wide,"fit");mm5_no_flicker_set(c.flicker);timing((unsigned)c.lines);
 -    int view=mm5_coop_view_mode();mm5_coop_set(c.coop,c.roster);mm5_coop_wait_both_set(c.wait_both);
-+    int view=mm5_coop_view_mode();mm5_coop_set(c.coop,c.roster);mm5_coop_wait_both_set(c.wait_both);mm5_coop_checkpoint_respawn_set(c.respawn);
++    int view=mm5_coop_view_mode();mm5_coop_separate_tanks_set(c.tanks);mm5_coop_set(c.coop);mm5_coop_wait_both_set(c.wait_both);mm5_coop_checkpoint_respawn_set(c.respawn);
      mm5_coop_view_set(c.independent?(view?view:(local_seat==1?3:2)):0);return 1;
  }
  
 -static void reset(void) {if(mm5_net_locked())return;mm5_coop_set(0,s_coop_roster);mm5_coop_wait_both_set(0);mm5_weapons_set(0);s_proto_on=0;mm5_proto_set(0,s_proto_mode,s_proto_start);mm5_wide_set(0,"fit");mm5_no_flicker_set(0);timing(0); }
-+static void reset(void) {if(mm5_net_locked())return;mm5_coop_set(0,s_coop_roster);mm5_coop_wait_both_set(0);mm5_coop_checkpoint_respawn_set(1);mm5_coop_no_fast_forward_set(1);mm5_weapons_set(0);s_proto_on=0;mm5_proto_set(0,s_proto_mode,s_proto_start);mm5_wide_set(0,"fit");mm5_no_flicker_set(0);timing(0); }
++static void reset(void) {if(mm5_net_locked())return;mm5_coop_set(0);mm5_coop_separate_tanks_set(1);mm5_coop_wait_both_set(0);mm5_coop_checkpoint_respawn_set(1);mm5_coop_no_fast_forward_set(1);mm5_weapons_set(0);s_proto_on=0;mm5_proto_set(0,s_proto_mode,s_proto_start);mm5_wide_set(0,"fit");mm5_no_flicker_set(0);timing(0); }
  /* Mega Man 5's projection on the engine's Widescreen mod (cyc_widescreen.h). */
  static void engine_widescreen(void *ctx,bool on,const char *aspect) {
      (void)ctx;if(mm5_net_locked())return;
-@@ -60,13 +60,15 @@ static void activate_proto(void) {
+@@ -60,13 +59,15 @@ static void activate_proto(void) {
  }
  static void activate_coop(void) {
      if(mm5_net_locked())return;
 -    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",view[16]="shared",wait[16]="off";
-+    const char *package="mega-man-5-usa.coop";char roster[16]="megaman",wait[16]="off",respawn[16]="true",no_ff[16]="true";
-     nes_mod_option_value(package,"coop","player-one",roster,sizeof roster);
+-    nes_mod_option_value(package,"coop","player-one",roster,sizeof roster);
 -    nes_mod_option_value(package,"coop","coop-view",view,sizeof view);
++    const char *package="mega-man-5-usa.coop";char tanks[16]="true",wait[16]="off",respawn[16]="true",no_ff[16]="true";
++    nes_mod_option_value(package,"coop","separate-etanks",tanks,sizeof tanks);mm5_coop_separate_tanks_set(!strcmp(tanks,"true"));
      nes_mod_option_value(package,"coop","wait-for-both",wait,sizeof wait);
+-    activate_proto();s_coop_roster=!strcmp(roster,"protoman");mm5_coop_set(1,s_coop_roster);
+-    mm5_coop_view_set(!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0);
 +    nes_mod_option_value(package,"coop","checkpoint-respawn",respawn,sizeof respawn);
 +    nes_mod_option_value(package,"coop","disable-fast-forward",no_ff,sizeof no_ff);
-     activate_proto();s_coop_roster=!strcmp(roster,"protoman");mm5_coop_set(1,s_coop_roster);
--    mm5_coop_view_set(!strcmp(view,"split")?1:!strcmp(view,"p1")?2:!strcmp(view,"p2")?3:0);
++    activate_proto();mm5_coop_set(1);
 +    mm5_coop_view_set(0); /* MMMulti: no view setting; a saved one is ignored */
      mm5_coop_wait_both_set(!strcmp(wait,"on"));
 +    mm5_coop_checkpoint_respawn_set(!strcmp(respawn,"true"));mm5_coop_no_fast_forward_set(!strcmp(no_ff,"true"));
  }
  NES_MOD_CONSTRUCTOR(register_mm5) {
      mm5_weapons_register();
-@@ -117,6 +119,12 @@ static bool option(void *ctx, const char *name, const char *value) {
+@@ -89,7 +90,7 @@ static void input(void *ctx, uint8_t buttons[2]) { (void)ctx;mm5_coop_input(butt
+ static void end(void *ctx) {
+     (void)ctx;mm5_coop_end();mm5_weapons_end();mm5_proto_end();
+     if (s_log) {
+-        char fields[4096]; int n = mm5_weapons_json(fields, sizeof fields); fields[n++] = ',';
++        char fields[8192]; int n = mm5_weapons_json(fields, sizeof fields); fields[n++] = ',';
+         mm5_proto_json(fields + n, sizeof fields - n);
+         n = (int)strlen(fields); fields[n++] = ','; mm5_wide_json(fields+n,sizeof fields-n);
+         n = (int)strlen(fields); fields[n++] = ','; mm5_coop_json(fields+n,sizeof fields-n);
+@@ -106,17 +107,27 @@ static bool option(void *ctx, const char *name, const char *value) {
+     if(!strcmp(name,"--coop")) {
+         if(strcmp(value,"on") && strcmp(value,"off"))return false;
+         if(!strcmp(value,"on")){s_proto_on=1;if(!mm5_proto_set(1,s_proto_mode,s_proto_start))return false;}
+-        mm5_coop_set(!strcmp(value,"on"),s_coop_roster);return true;
++        mm5_coop_set(!strcmp(value,"on"));return true;
+     }
+     if(!strcmp(name,"--coop-roster")) {
+         if(strcmp(value,"megaman") && strcmp(value,"protoman"))return false;
+-        s_coop_roster=!strcmp(value,"protoman");mm5_coop_set(mm5_coop_enabled(),s_coop_roster);return true;
++        g_nes_seats.proto=!strcmp(value,"protoman")?0x55:0xAA;return true; /* a test option: characters come from the launcher */
++    }
++    if(!strcmp(name,"--coop-separate-etanks")) {
++        if(strcmp(value,"on") && strcmp(value,"off"))return false;
++        mm5_coop_separate_tanks_set(!strcmp(value,"on"));return true;
+     }
+     if(!strcmp(name,"--coop-test-poke"))return mm5_coop_test_poke(value);
+     if(!strcmp(name,"--coop-wait-both")) {
          if(strcmp(value,"on") && strcmp(value,"off"))return false;
          mm5_coop_wait_both_set(!strcmp(value,"on"));return true;
      }
@@ -728,7 +1771,16 @@ index 14db452..3eabb99 100644
      if(!strcmp(name,"--coop-view")) {
          int mode=!strcmp(value,"shared")?0:!strcmp(value,"split")?1:!strcmp(value,"p1")?2:!strcmp(value,"p2")?3:-1;
          if(mode<0)return false;mm5_coop_view_set(mode);return true;
-@@ -170,8 +178,7 @@ static void tcp(void *ctx) { (void)ctx; cyc_tcp_register("mm5_state", "MM5 state
+@@ -156,7 +167,7 @@ static void state(int id, const char *line) {
+         mm5_coop_view_set(mode);
+         if(mm5_coop_view_mode()!=mode){cyc_tcp_err(id,"the active network simulation locks this view policy");return;}
+     }
+-    char fields[4096]; int n = mm5_weapons_json(fields, sizeof fields); fields[n++] = ',';
++    char fields[8192]; int n = mm5_weapons_json(fields, sizeof fields); fields[n++] = ',';
+     mm5_proto_json(fields + n, sizeof fields - n);
+     n = (int)strlen(fields); fields[n++] = ','; mm5_wide_json(fields+n,sizeof fields-n);
+     n = (int)strlen(fields); fields[n++] = ','; mm5_coop_json(fields+n,sizeof fields-n);
+@@ -170,8 +181,7 @@ static void tcp(void *ctx) { (void)ctx; cyc_tcp_register("mm5_state", "MM5 state
  static int menu_get(void *ctx,const RecompRuntimeUiItem *item,int *out) {
      (void)ctx;
      if(!strcmp(item->key,"mm5.coop_wait_both")){*out=mm5_coop_wait_both();return 1;}
@@ -738,7 +1790,7 @@ index 14db452..3eabb99 100644
  }
  static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
      (void)ctx;
-@@ -179,32 +186,21 @@ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
+@@ -179,32 +189,21 @@ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value) {
          if(!mm5_coop_enabled() || mm5_net_locked() || value<0 || value>1)return 0;
          mm5_coop_wait_both_set(value);return mm5_coop_wait_both()==value;
      }
@@ -750,17 +1802,17 @@ index 14db452..3eabb99 100644
  static int menu_enabled(void *ctx,const RecompRuntimeUiItem *item) {
      (void)ctx;
 -    return (!strcmp(item->key,"mm5.coop_view") || !strcmp(item->key,"mm5.coop_wait_both")) && mm5_coop_enabled();
--}
++    return !strcmp(item->key,"mm5.coop_wait_both") && mm5_coop_enabled();
+ }
 -#ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
 -static bool menu_netplay_value_allowed(void *ctx,const RecompRuntimeUiItem *item,int value) {
 -    (void)ctx;
 -    return !strcmp(item->key,"mm5.coop_view") && mm5_net_locked() &&
 -        mm5_coop_independent() && value>=1 && value<=3;
-+    return !strcmp(item->key,"mm5.coop_wait_both") && mm5_coop_enabled();
- }
+-}
 -#endif
 -static const char *const view_choices[]={"Shared screen","Split screen","Player one","Player two"};
-+static const char *const wait_choices[]={"Either player can lead","Wait for both players"};
++static const char *const wait_choices[]={"Any player can lead","Wait for everyone"};
  static const RecompRuntimeUiItem menu_items[]={
 -    {.key="mm5.coop_view",.section="Display",.label="Two-player view",
 -     .description="Choose a view. Online matches keep their camera mode.",
@@ -769,7 +1821,7 @@ index 14db452..3eabb99 100644
 -     .description="Wait at room exits. A lone survivor can continue.",
 -     .type=RECOMP_RUNTIME_UI_BOOL,.minimum=0,.maximum=1,.step=1}
 +    {.key="mm5.coop_wait_both",.section="Game",.label="Room transitions",
-+     .description="Who can start a change of room. 'Wait for both players' holds the first player at a boss door, a drop or a ladder exit until the other gets there. A lone survivor can always go on.",
++     .description="Who can start a change of room. 'Wait for everyone' holds players at a boss door, a drop or a ladder exit until the others get there. A lone survivor can always go on.",
 +     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=1,.step=1,.choices=wait_choices,.choice_count=2}
  };
  static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
@@ -778,12 +1830,22 @@ index 14db452..3eabb99 100644
  const CycHostExtras *cyc_host_extras(void) {
      static const CycInputProfile profile = {
          .id = "megaman-weapons-1", .game_label = {"Previous weapon (L)", "Next weapon (R)"},
-@@ -226,15 +222,14 @@ const CycHostExtras *cyc_host_extras(void) {
+@@ -220,21 +219,21 @@ const CycHostExtras *cyc_host_extras(void) {
+         {"--world-audit", true, "FILE: native terrain-decoder comparison for QA"},
+         {"--widescreen", true, "on|off: adaptive Fit and native widened actor activation"},
+         {"--coop", true, "on|off: personal local co-op development controls"},
+-        {"--coop-roster", true, "megaman|protoman: character assigned to player one"},
+-        {"--coop-test-poke", true, "FRAME:SEAT:ADDR:BYTE: scheduled personal RAM fixture (seat0 or1)"},
++        {"--coop-roster", true, "megaman|protoman: a test option, player one's character, and the others alternate"},
++        {"--coop-separate-etanks", true, "on|off: everybody has their own E-tanks and M-tanks (default on)"},
++        {"--coop-test-poke", true, "FRAME:SEAT:ADDR:BYTE: scheduled personal RAM fixture (seat 0 to 7)"},
+         {"--slowdown-reduction", true, "on|off: extra game CPU time; off restores stock timing"},
          {"--no-flicker", true, "on|off: retain complete actors beyond scanline and OAM limits"},
          {"--coop-view", true, "shared|split|p1|p2: co-op display and independent native cameras"},
-         {"--coop-wait-both", true, "on|off: wait for both players at room exits (default off)"},
+-        {"--coop-wait-both", true, "on|off: wait for both players at room exits (default off)"},
++        {"--coop-wait-both", true, "on|off: wait for everybody at room exits (default off)"},
 +        {"--coop-checkpoint-respawn", true, "on|off: dead players rejoin at the next checkpoint (default on)"},
-+        {"--coop-no-fast-forward", true, "on|off: ignore Fast-forward for both players during co-op (default on)"},
++        {"--coop-no-fast-forward", true, "on|off: ignore Fast-forward for everybody during co-op (default on)"},
      };
      static const CycHostExtras extras = {
 -        .power_on = power, .state_loaded = loaded, .input = input, .frame_end = end, .tcp_setup = tcp,
@@ -798,10 +1860,10 @@ index 14db452..3eabb99 100644
      };
      return &extras;
 diff --git a/src/mm5_hud.c b/src/mm5_hud.c
-index 05449e2..f7b90f2 100644
+index 05449e2..a275521 100644
 --- a/src/mm5_hud.c
 +++ b/src/mm5_hud.c
-@@ -4,6 +4,7 @@
+@@ -4,15 +4,16 @@
  #include "mm5_coop.h"
  #include "cyc_mod.h"
  #include "cyc_render.h"
@@ -809,27 +1871,131 @@ index 05449e2..f7b90f2 100644
  #include "mod_savestate.h"
  #include <string.h>
  #define R(a) cyc_mod_peek((uint16_t)(a))
-@@ -46,7 +47,9 @@ int mm5_hud_capture(void) {
+ #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
+-enum { METER_PIXELS=8*56 };
++enum { METER_PIXELS=8*56,SEATS=MM5_SEATS };
+ typedef struct {
+-    char magic[4];uint8_t valid,boss,character[2];
+-    uint8_t meters[2][2][METER_PIXELS],boss_meter[METER_PIXELS];
+-    uint8_t palette[2][8],boss_palette[4];
++    char magic[4];uint8_t valid,boss,shown[SEATS],character[SEATS];
++    uint8_t meters[SEATS][2][METER_PIXELS],boss_meter[METER_PIXELS];
++    uint8_t palette[SEATS][8],boss_palette[4];
+ } Hud;
+ static Hud s_build,s_frame;
+ static uint8_t pattern(const uint8_t banks[6],int address) {
+@@ -46,8 +47,11 @@ int mm5_hud_capture(void) {
      /* The native script clears the meter-enable bit for story/ending scenes.
       * Do not manufacture personal meters when the game hides its own HUD. */
      if(!mm5_coop_enabled() || cyc_mod_isolated() || !(R(0x2D)&128))return 1;
 -    Hud next={0};int boss=(R(0x2F)&128) && R(0x56)<24 && R(0x450+R(0x56));
+-    for(int seat=0;seat<2;seat++) {
 +    /* MMMulti: $2F bit 7 alone switches the bar on, as in the cartridge. The
 +     * boss's own health is still 0 while it fills up, which hid the filling. */
-+    Hud next={0};int boss=(R(0x2F)&128)!=0;
-     for(int seat=0;seat<2;seat++) {
++    static Hud next;memset(&next,0,sizeof next);int boss=(R(0x2F)&128)!=0;
++    for(int seat=0;seat<SEATS;seat++) {
++        next.shown[seat]=(uint8_t)nes_seat_playing(seat);if(!next.shown[seat])continue;
          uint8_t inventory[13],banks[6];
          for(int i=0;i<13;i++)inventory[i]=(uint8_t)mm5_coop_read(seat,(uint16_t)(0xB0+i));
-@@ -97,6 +100,7 @@ void mm5_hud_draw(uint32_t *out,int width,int height,int own) {
-         uint8_t palette[16]={0};for(int i=0;i<4;i++)palette[8+i]=s_frame.boss_palette[i];
-         draw_meter(out,width,height,width-16,20,s_frame.boss_meter,palette,0);
-     }
-+    int waiting=own<0?mm5_coop_pod_waiter():-1;if(waiting>=0)coop_cue_draw(out,width,height,mm5_coop_character_at(waiting));
+         for(int i=0;i<8;i++)next.palette[seat][i]=(uint8_t)(mm5_coop_read(seat,(uint16_t)(0x610+i))&63);
+@@ -59,7 +63,7 @@ int mm5_hud_capture(void) {
+         P(0x2D,128);P(0x2E,weapon?128|weapon:0);
+         int ok=meter(next.meters[seat][0],0,banks);
+         if(ok && weapon)ok=meter(next.meters[seat][1],1,banks);
+-        if(ok && !seat && boss) {
++        if(ok && !next.boss && boss) {
+             ok=meter(next.boss_meter,2,banks);next.boss=1;
+             for(int i=0;i<4;i++)next.boss_palette[i]=R(0x618+i)&63;
+         }
+@@ -73,42 +77,58 @@ int mm5_hud_native_meter(const uint8_t *o) {
+     return o[0]>=24 && o[0]<=72 && !(o[0]&7) && o[1]>=0x60 && o[1]<=0x64 &&
+         ((o[3]==24 && o[2]==1) || (o[3]==16 && o[2]==0) || (o[3]==40 && o[2]==2));
  }
+-static void draw_meter(uint32_t *out,int width,int height,int left,int top,const uint8_t *pixels,const uint8_t *palette,int tint) {
++static void draw_meter(uint32_t *out,int width,int height,int left,int top,const uint8_t *pixels,const uint8_t *palette) {
+     for(int y=0;y<56;y++)for(int x=0;x<8;x++) {
+         int v=pixels[y*8+x],px=left+x,py=top+y;
+         if(!v || px<0 || px>=width || py<0 || py>=height)continue;
+-        uint32_t color=cyc_render_color_value(palette[v]);
+-        if(tint && (color&0xFFFFFF)) {
+-            unsigned r=color>>16&255,g=color>>8&255,b=color&255;
+-            color=0xFF000000u|((r*3+255)/4<<16)|((g*3+64)/4<<8)|(b*3+64)/4;
++        out[py*width+px]=cyc_render_color_value(palette[v]);
++    }
++}
++static void player_bar(uint32_t *out,int width,int height,int place,int seat,int meter) {
++    uint32_t pixels[METER_PIXELS];
++    for(int i=0;i<METER_PIXELS;i++) {
++        int v=s_frame.meters[seat][meter][i];pixels[i]=0;if(!v)continue;
++        uint32_t c=cyc_render_color_value(s_frame.palette[seat][v]);
++        if(!meter && s_frame.character[seat] && (c&0xFFFFFF)) {
++            unsigned r=c>>16&255,g=c>>8&255,b=c&255;
++            c=0xFF000000u|((r*3+255)/4<<16)|((g*3+64)/4<<8)|(b*3+64)/4;
+         }
+-        out[py*width+px]=color;
++        pixels[i]=c;
+     }
++    coop_bar_draw(out,width,height,place,meter,pixels);
+ }
+-void mm5_hud_draw(uint32_t *out,int width,int height,int own) {
++/* MMMulti: everybody's bars and the boss's, in the places all games use
++ * (coop_cue.h). Drawn before the sprites, which stay in front. own: one
++ * player's separate view, or -1. */
++void mm5_hud_back(uint32_t *out,int width,int height,int own) {
+     if(!mm5_coop_enabled() || !s_frame.valid)return;
+-    for(int seat=0;seat<2;seat++) {
+-        if(own>=0 && own!=seat)continue;
+-        int top=20+(own<0?seat*76:0);
+-        draw_meter(out,width,height,8,top,s_frame.meters[seat][0],s_frame.palette[seat],s_frame.character[seat]);
+-        draw_meter(out,width,height,24,top,s_frame.meters[seat][1],s_frame.palette[seat],0);
++    for(int seat=0;seat<SEATS;seat++) {
++        if(!s_frame.shown[seat] || (own>=0 && own!=seat))continue;
++        for(int meter=0;meter<2;meter++)player_bar(out,width,height,own<0?seat:0,seat,meter);
++        if(own<0)coop_bar_label(out,width,height,seat);
+     }
+     if(s_frame.boss) {
+         uint8_t palette[16]={0};for(int i=0;i<4;i++)palette[8+i]=s_frame.boss_palette[i];
+-        draw_meter(out,width,height,width-16,20,s_frame.boss_meter,palette,0);
++        draw_meter(out,width,height,width-16,20,s_frame.boss_meter,palette);
+     }
+ }
++/* In front of everything: who a teleporter waits for. */
++void mm5_hud_cue(uint32_t *out,int width,int height) {
++    unsigned missing=0;int waiting=mm5_coop_enabled() && s_frame.valid?mm5_coop_pod_waiter(&missing):-1;if(waiting<0)return;
++    if(coop_labels())coop_cue_wait(out,width,height,missing);else coop_cue_draw(out,width,height,mm5_coop_character_at(waiting));
++}
  static int get(uint8_t *out,int cap) {
      if(cap<sizeof s_build+sizeof s_frame)return -1;
+-    memcpy(s_build.magic,"MH01",4);memcpy(s_frame.magic,"MH01",4);
++    memcpy(s_build.magic,"MH08",4);memcpy(s_frame.magic,"MH08",4);
+     memcpy(out,&s_build,sizeof s_build);memcpy(out+sizeof s_build,&s_frame,sizeof s_frame);return sizeof s_build+sizeof s_frame;
+ }
+ static int valid(const uint8_t *in,int len) {
+     if(!len)return !mm5_coop_enabled();if(!in || len!=sizeof s_build+sizeof s_frame)return 0;
+-    Hud h[2];memcpy(h,in,sizeof h);
++    static Hud h[2];memcpy(h,in,sizeof h);
+     for(int f=0;f<2;f++) {
+-        if(memcmp(h[f].magic,"MH01",4) || h[f].valid>1 || h[f].boss>1 || h[f].character[0]>1 || h[f].character[1]>1)return 0;
+-        for(int seat=0;seat<2;seat++) {
++        if(memcmp(h[f].magic,"MH08",4) || h[f].valid>1 || h[f].boss>1)return 0;
++        for(int seat=0;seat<SEATS;seat++) {
++            if(h[f].character[seat]>1 || h[f].shown[seat]>1)return 0;
+             for(int i=0;i<8;i++)if(h[f].palette[seat][i]>63)return 0;
+             for(int m=0;m<2;m++)for(int i=0;i<METER_PIXELS;i++)if(h[f].meters[seat][m][i]>7)return 0;
+         }
+diff --git a/src/mm5_hud.h b/src/mm5_hud.h
+index 9e93524..74b3a10 100644
+--- a/src/mm5_hud.h
++++ b/src/mm5_hud.h
+@@ -5,4 +5,5 @@ void mm5_hud_reset(void);
+ int mm5_hud_capture(void);
+ void mm5_hud_latch(void);
+ int mm5_hud_native_meter(const uint8_t *oam);
+-void mm5_hud_draw(uint32_t *out,int width,int height,int own);
++void mm5_hud_back(uint32_t *out,int width,int height,int own);
++void mm5_hud_cue(uint32_t *out,int width,int height);
 diff --git a/src/mm5_net.c b/src/mm5_net.c
-index 2cf986b..cc012a5 100644
+index 2cf986b..5d387f1 100644
 --- a/src/mm5_net.c
 +++ b/src/mm5_net.c
 @@ -14,7 +14,7 @@ static unsigned s_cli;
@@ -837,7 +2003,7 @@ index 2cf986b..cc012a5 100644
  int mm5_net_simulation_width(int local) {return s_sealed?s_width:local;}
  void mm5_net_note_option(const char *name) {
 -    if(!strcmp(name,"--coop") || !strcmp(name,"--coop-view") || !strcmp(name,"--coop-roster") || !strcmp(name,"--coop-wait-both"))s_cli|=1;
-+    if(!strcmp(name,"--coop") || !strcmp(name,"--coop-view") || !strcmp(name,"--coop-roster") || !strcmp(name,"--coop-wait-both") || !strcmp(name,"--coop-checkpoint-respawn"))s_cli|=1;
++    if(!strcmp(name,"--coop") || !strcmp(name,"--coop-view") || !strcmp(name,"--coop-separate-etanks") || !strcmp(name,"--coop-wait-both") || !strcmp(name,"--coop-checkpoint-respawn"))s_cli|=1;
      if(!strcmp(name,"--protoman") || !strcmp(name,"--proto-mode"))s_cli|=2;
      if(!strcmp(name,"--weapon-cycle"))s_cli|=4;
      if(!strcmp(name,"--widescreen"))s_cli|=8;
@@ -846,7 +2012,7 @@ index 2cf986b..cc012a5 100644
      Mm5Settings c=mm5_host_settings();if(!cyc_session_mods_enabled())return c;
      const char *proto="mega-man-5-usa.character.protoman",*coop="mega-man-5-usa.coop";
 -    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=!option_is(coop,"coop","coop-view","shared","shared");c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");}
-+    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=0;c.roster=option_is(coop,"coop","player-one","protoman","megaman");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");}
++    if(!(s_cli&1)){c.coop=selected(coop,"coop");c.independent=0;c.tanks=option_is(coop,"coop","separate-etanks","true","true");c.wait_both=option_is(coop,"coop","wait-for-both","on","off");c.respawn=option_is(coop,"coop","checkpoint-respawn","true","true");}
      if(!(s_cli&2)){c.proto=selected(proto,"protoman") || c.coop;c.mode=option_is(proto,"protoman","mode","protoman","protoman");}
      if(!(s_cli&4))c.weapons=selected("mega-man-5-usa.enhancement.weapons","weapons");
      if(!(s_cli&8))c.wide=selected(CYC_WIDESCREEN_PACKAGE,"widescreen");
@@ -855,7 +2021,7 @@ index 2cf986b..cc012a5 100644
  }
  static int describe(Mm5Settings c,char *out,int cap) {
 -    return snprintf(out,cap,"2:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.mode,c.weapons,c.wide,c.flicker,c.lines,c.wait_both);
-+    return snprintf(out,cap,"3:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.roster,c.proto,c.mode,c.weapons,c.wide,c.flicker,c.lines,c.wait_both,c.respawn);
++    return snprintf(out,cap,"4:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",c.coop,c.independent,c.tanks,c.proto,c.mode,c.weapons,c.wide,c.flicker,c.lines,c.wait_both,c.respawn);
  }
  static int settings_get(char *out,int cap) {return describe(mm5_host_settings(),out,cap);}
  static int settings_offer(char *out,int cap) {s_offer=offer();return describe(s_offer,out,cap);}
@@ -863,12 +2029,15 @@ index 2cf986b..cc012a5 100644
      Mm5Settings c;int version,n=0;
      if((s_cli&64))return 0;
 -    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.mode,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait_both,&n)!=11 || value[n] || version!=2)return 0;
-+    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.roster,&c.proto,&c.mode,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait_both,&c.respawn,&n)!=12 || value[n] || version!=3)return 0;
-     if(c.coop!=1 || c.proto!=1 || c.independent<0 || c.independent>1 || c.roster<0 || c.roster>1 || c.mode<0 || c.mode>1 ||
+-    if(c.coop!=1 || c.proto!=1 || c.independent<0 || c.independent>1 || c.roster<0 || c.roster>1 || c.mode<0 || c.mode>1 ||
 -        c.weapons<0 || c.weapons>1 || c.wide<0 || c.wide>1 || c.flicker<0 || c.flicker>1 || c.wait_both<0 || c.wait_both>1 || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
+-    /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
+-    if(!nes_netplay_seat_point_enter("mega-man-5-usa.coop","coop",2))return 0;
++    if(sscanf(value,"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d%n",&version,&c.coop,&c.independent,&c.tanks,&c.proto,&c.mode,&c.weapons,&c.wide,&c.flicker,&c.lines,&c.wait_both,&c.respawn,&n)!=12 || value[n] || version!=4)return 0;
++    if(c.coop!=1 || c.proto!=1 || c.independent<0 || c.independent>1 || c.tanks<0 || c.tanks>1 || c.mode<0 || c.mode>1 ||
 +        c.weapons<0 || c.weapons>1 || c.wide<0 || c.wide>1 || c.flicker<0 || c.flicker>1 || c.wait_both<0 || c.wait_both>1 || c.respawn<0 || c.respawn>1 || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
-     /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
-     if(!nes_netplay_seat_point_enter("mega-man-5-usa.coop","coop",2))return 0;
++    /* Co-op seats all players and picks this peer's binding row (nes_netplay_seat.h). */
++    if(!nes_netplay_seat_point_enter("mega-man-5-usa.coop","coop",0))return 0;
      if(!s_saved){s_offline=mm5_host_settings();s_offline_offer=offer();s_offline_view=mm5_coop_view_mode();s_offline_video=cyc_video_mode();s_offline_width=cyc_video_width();s_saved=1;}
      s_applying=1;int ok=mm5_host_apply_settings(c,nes_netplay_local_slot());
 -    /* The online catalog defers activation plugins. Keep its local view
@@ -883,21 +2052,30 @@ index 2cf986b..cc012a5 100644
      s_sealed=1;
      if(!c.independent)cyc_video_request_width(s_width);
 diff --git a/src/mm5_net.h b/src/mm5_net.h
-index 9207bfa..ff95072 100644
+index 9207bfa..66e486f 100644
 --- a/src/mm5_net.h
 +++ b/src/mm5_net.h
 @@ -1,6 +1,6 @@
  #pragma once
  #include <stdint.h>
 -typedef struct {int coop,independent,roster,proto,mode,weapons,wide,flicker,lines,wait_both;} Mm5Settings;
-+typedef struct {int coop,independent,roster,proto,mode,weapons,wide,flicker,lines,wait_both,respawn;} Mm5Settings;
++typedef struct {int coop,independent,tanks,proto,mode,weapons,wide,flicker,lines,wait_both,respawn;} Mm5Settings;
  int mm5_net_locked(void);
  int mm5_net_simulation_width(int local_width);
  void mm5_net_note_option(const char *name);
 diff --git a/src/mm5_proto.c b/src/mm5_proto.c
-index b32f83c..94ccbc7 100644
+index b32f83c..233a7d5 100644
 --- a/src/mm5_proto.c
 +++ b/src/mm5_proto.c
+@@ -34,7 +34,7 @@ typedef struct {
+     uint8_t extent_active, extent_weapon, extent_charge;
+     uint64_t switches, blocks, reflections, limited;
+ } ProtoState;
+-static ProtoState s_players[2];
++static ProtoState s_players[MM5_SEATS];
+ #define S (s_players[mm5_coop_seat()])
+ 
+ static uint8_t animation_byte(int bank, int address) {
 @@ -209,6 +209,9 @@ void mm5_proto_body(Mm5ProtoBody *body) {
      if (S.teleport) {
          body->pose = CYC_PROTO_TELEPORT;
@@ -908,7 +2086,7 @@ index b32f83c..94ccbc7 100644
      } else if (state == 8 || state == 0x10 || state == 0x15 || state == 0x16) {
          body->pose = (uint8_t)(native_frame == 11 ? CYC_PROTO_TELEPORT_PARTIAL : native_frame == 12 ? CYC_PROTO_TELEPORT_FULL : CYC_PROTO_TELEPORT);
      } else if (state == 6) {
-@@ -221,7 +224,9 @@ void mm5_proto_body(Mm5ProtoBody *body) {
+@@ -221,18 +224,20 @@ void mm5_proto_body(Mm5ProtoBody *body) {
      else if (state == 3) {
          body->pose = firing ? CYC_PROTO_LADDER_FIRE0 : base == 0x14 ? CYC_PROTO_LADDER_TOP0 : CYC_PROTO_LADDER0;
          if (!firing) body->right = (uint8_t)(phase & 1);
@@ -919,11 +2097,58 @@ index b32f83c..94ccbc7 100644
          shield_up() ? CYC_PROTO_JUMP_GUARD : CYC_PROTO_JUMP_OPEN;
      else if (base == 4) body->pose = (uint8_t)((throwing ? CYC_PROTO_THROW_RUN0 : firing ? CYC_PROTO_FIRE_RUN0 : CYC_PROTO_RUN0) + run[phase]);
      else if (base == 0x0D) body->pose = (uint8_t)(CYC_PROTO_STEP0 + (phase & 1));
+     else body->pose = (uint8_t)(throwing ? CYC_PROTO_THROW_IDLE : firing ? CYC_PROTO_FIRE_IDLE0 : CYC_PROTO_IDLE0 + ((R(0x92) >> 3) & 3));
+ }
+ void mm5_proto_power(void) {
+-    memset(s_players, 0, sizeof s_players); s_players[0].selected = (uint8_t)s_start;s_players[1].selected=(uint8_t)!s_start;
++    memset(s_players, 0, sizeof s_players); for(int i=0;i<MM5_SEATS;i++)s_players[i].selected=(uint8_t)(i&1?!s_start:s_start);
+     mm5_view_power();
+ }
+ void mm5_proto_end(void) {
+-    for(int seat=0;seat<(mm5_coop_enabled()?2:1);seat++)for(int slot=1;slot<=3;slot++)
++    for(int seat=0;seat<(mm5_coop_enabled()?MM5_SEATS:1);seat++)for(int slot=1;slot<=3;slot++)
+         if(mm5_coop_read(seat,(uint16_t)(0x300+slot))!=0x70)s_players[seat].reflected[slot-1]=0;
+     if(mm5_coop_enabled())return;
+     if (!s_on || !S.teleport) return;
+@@ -267,14 +272,14 @@ bool mm5_proto_set(int enabled, int mode, int start) {
+ }
+ static int get(uint8_t *out, int cap) {
+     if (cap < sizeof s_players) return -1;
+-    for(int i=0;i<2;i++){memcpy(s_players[i].magic,"MP02",4);s_players[i].enabled=(uint8_t)s_on;s_players[i].mode=(uint8_t)s_mode;}
++    for(int i=0;i<MM5_SEATS;i++){memcpy(s_players[i].magic,"MP08",4);s_players[i].enabled=(uint8_t)s_on;s_players[i].mode=(uint8_t)s_mode;}
+     memcpy(out,s_players,sizeof s_players);return sizeof s_players;
+ }
+ static int valid(const uint8_t *in, int len) {
+     if (!len) return !s_on;
+     if (!in || len != sizeof s_players) return 0;
+-    ProtoState p[2];memcpy(p,in,sizeof p);
+-    for(int i=0;i<2;i++)if(memcmp(p[i].magic,"MP02",4)||p[i].enabled!=s_on||p[i].mode!=s_mode||p[i].selected>1||p[i].teleport>32||
++    ProtoState p[MM5_SEATS];memcpy(p,in,sizeof p);
++    for(int i=0;i<MM5_SEATS;i++)if(memcmp(p[i].magic,"MP08",4)||p[i].enabled!=s_on||p[i].mode!=s_mode||p[i].selected>1||p[i].teleport>32||
+         p[i].damage_active>1||p[i].extent_active>1||p[i].damage_weapon>12||p[i].extent_weapon>12||p[i].reflected[0]>1||p[i].reflected[1]>1||p[i].reflected[2]>1)return 0;
+     return 1;
+ }
 diff --git a/src/mm5_view.c b/src/mm5_view.c
-index 77ffb1d..c1dd350 100644
+index 77ffb1d..9ed3058 100644
 --- a/src/mm5_view.c
 +++ b/src/mm5_view.c
-@@ -87,6 +87,9 @@ static uint32_t color(int index, const Mm5ProtoBody *body) {
+@@ -6,6 +6,7 @@
+ #include "mm5_hud.h"
+ #include "mm5_pool.h"
+ #include "mm5_menu.h"
++#include "coop_cue.h"
+ #include "cyc_mod.h"
+ #include "cyc_render.h"
+ #include "mod_function_hooks.h"
+@@ -22,6 +23,7 @@ typedef struct {
+ } ViewFrame;
+ static ViewFrame s_build, s_frame;
+ static int s_enabled, s_wide, s_coop, s_no_flicker;
++static int no_flicker(void) {return s_no_flicker || s_coop;} /* MMMulti: co-op always draws every sprite */
+ static uint32_t s_bg[256 * 240];
+ static uint8_t s_opaque[864 * 240], s_allowed[64][240];
+ static uint8_t s_claimed[864 * 240];
+@@ -87,6 +89,9 @@ static uint32_t color(int index, const Mm5ProtoBody *body) {
          return 0xFF000000u;
      return c;
  }
@@ -933,7 +2158,7 @@ index 77ffb1d..c1dd350 100644
  static void character_body(uint32_t *out, int W, int origin, const Mm5ProtoBody *b) {
      const CycProtoAtlas *atlas = mm5_proto_atlas();
      if (!atlas || b->pose >= CYC_PROTO_POSE_COUNT) return;
-@@ -97,7 +100,7 @@ static void character_body(uint32_t *out, int W, int origin, const Mm5ProtoBody
+@@ -97,7 +102,7 @@ static void character_body(uint32_t *out, int W, int origin, const Mm5ProtoBody
          int dx = x - p->origin_x, dy = y + p->top_y;
          int px = b->x + (b->right ? -dx - 1 : dx), py = b->y + (b->flipped ? -dy : dy + 1);
          if (origin + px < 0 || origin + px >= W || py < 0 || py >= 240 ||
@@ -942,7 +2167,24 @@ index 77ffb1d..c1dd350 100644
              s_claimed[py * W + origin + px]) continue;
          int at = py * W + origin + px;
          s_claimed[at] = 1;
-@@ -161,7 +164,7 @@ static void sprite(uint32_t *out, int W, int origin, int slot, const uint8_t *oa
+@@ -139,12 +144,14 @@ void mm5_view_menu_character(uint32_t *out,int W,int origin,int cursor,int chara
+     }
+ }
+ static int inventory(uint32_t *out, int W, int H, const uint32_t *native) {
+-    if(!mm5_proto_atlas() || !mm5_proto_selected() || W<256 || H!=240 || !native)return 0;
++    int named=mm5_coop_menu_active() && coop_labels(),proto=mm5_proto_atlas() && mm5_proto_selected();
++    if((!proto && !named) || W<256 || H!=240 || !native)return 0;
+     int origin=(W-256)/2;
+     for(int i=0;i<W*H;i++)out[i]=0xFF000000u;
+     for(int y=0;y<H;y++)memcpy(out+y*W+origin,native+y*256,256*sizeof *out);
++    if(named){char text[3]={'P',(char)('1'+mm5_coop_seat()),0};coop_text(out,W,H,origin+12,12,text);}
+     uint8_t palette[8];for(int i=0;i<8;i++)palette[i]=cyc_mod_peek((uint16_t)(0x610+i));
+-    mm5_view_menu_character(out,W,origin,cyc_mod_peek(0x50),1,palette);
++    if(proto)mm5_view_menu_character(out,W,origin,cyc_mod_peek(0x50),1,palette);
+     cyc_render_set_native_origin(origin);return 1;
+ }
+ static void sprite(uint32_t *out, int W, int origin, int slot, const uint8_t *oam) {
+@@ -161,7 +168,7 @@ static void sprite(uint32_t *out, int W, int origin, int slot, const uint8_t *oa
          for (int x = 0; x < 8; ++x) {
              int px = o[3] + x, bit = (o[2] & 64) ? x : 7 - x;
              int v = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
@@ -951,13 +2193,126 @@ index 77ffb1d..c1dd350 100644
              int at = py * W + origin + px;
              if (s_claimed[at]) continue;
              s_claimed[at] = 1;
+@@ -184,12 +191,12 @@ static void panel_scene(uint32_t *out,int seat) {
+         }
+         out[at]=cyc_render_color(v?s_frame.palettes[seat][y/8][cell]*4+v:0);s_opaque[at]=(uint8_t)(v!=0);
+     }
++    mm5_hud_back(out,256,240,seat);
+     int native_camera=mm5_wide_camera(),origin=native_camera-left;
+     for(int rank=0;rank<MM5_RENDER_OWNERS;rank++) {
+         mm5_wide_draw(out,256,origin,s_opaque,s_claimed,rank);
+         if(!rank)mm5_coop_draw(out,256,origin,s_opaque,s_claimed);
+     }
+-    mm5_hud_draw(out,256,240,seat);
+ }
+ static int panels(uint32_t *out,int width,int height) {
+     int mode=mm5_coop_view_mode();
+@@ -236,19 +243,20 @@ static int render(uint32_t *out, int W, int H, int native_x0, const uint32_t *na
+     int first = 64;
+     for (int slot = 0; slot < 64; ++slot) {
+         int top = oam[slot * 4] + 1, height = cyc_render_line_sprite16(top < 240 ? top : 239) ? 16 : 8;
+-        for (int y = top; y < top + height && y < 240; ++y) s_allowed[slot][y] = s_no_flicker || counts[y]++ < 8;
++        for (int y = top; y < top + height && y < 240; ++y) s_allowed[slot][y] = no_flicker() || counts[y]++ < 8;
+         if (s_frame.owners[slot] == 0 && slot < first) first = slot;
+     }
+     cyc_render_set_native_origin(origin);
+     memset(s_claimed, 0, (size_t)W * H);
++    mm5_hud_back(out,W,H,-1);mm5_coop_labels(out,W,origin);
+     int partner=0;
+     /* An opaque higher-priority sprite claims its pixel even behind terrain.
+      * Otherwise a lower-priority foreground sprite can leak through it. */
+-    for (int rank = 0; rank <= ((wide || s_no_flicker) ? 255 : 0); ++rank) {
++    for (int rank = 0; rank <= ((wide || no_flicker()) ? 255 : 0); ++rank) {
+         for (int slot = 0; slot < 64; ++slot) {
+             int owner = s_frame.owners[slot];
+-            if(s_no_flicker && owner<24)continue;
+-            if ((wide || s_no_flicker) && (owner == 255 ? 0 : mm5_wide_rank(owner)) != rank) continue;
++            if(no_flicker() && owner<24)continue;
++            if ((wide || no_flicker()) && (owner == 255 ? 0 : mm5_wide_rank(owner)) != rank) continue;
+             if (replace && owner == 0) {
+                 if (slot == first) character_body(out, W, origin, &s_frame.body);
+                 if(mm5_proto_native_part(&s_frame.body,oam[slot*4+2]))sprite(out,W,origin,slot,oam);
+@@ -256,11 +264,11 @@ static int render(uint32_t *out, int W, int H, int native_x0, const uint32_t *na
+             else sprite(out, W, origin, slot, oam);
+             if(owner==0 && slot==first) {mm5_coop_draw(out,W,origin,s_opaque,s_claimed);partner=1;}
+         }
+-        if (wide || s_no_flicker) mm5_wide_draw(out, W, origin, s_opaque, s_claimed, rank);
+-        if(s_no_flicker && !rank && !partner){mm5_coop_draw(out,W,origin,s_opaque,s_claimed);partner=1;}
++        if (wide || no_flicker()) mm5_wide_draw(out, W, origin, s_opaque, s_claimed, rank);
++        if(no_flicker() && !rank && !partner){mm5_coop_draw(out,W,origin,s_opaque,s_claimed);partner=1;}
+     }
+     if(!partner)mm5_coop_draw(out,W,origin,s_opaque,s_claimed);
+-    mm5_hud_draw(out,W,H,-1);
++    mm5_hud_cue(out,W,H);
+     cyc_render_set_native_origin(origin); return 1;
+ }
+ void mm5_view_power(void) {
+diff --git a/src/mm5_weapons.c b/src/mm5_weapons.c
+index 23cfaba..6b53843 100644
+--- a/src/mm5_weapons.c
++++ b/src/mm5_weapons.c
+@@ -19,7 +19,7 @@ typedef struct {
+     uint8_t enabled, previous, pending, reserved;
+     uint64_t changes;
+ } WeaponState;
+-static WeaponState s_players[2];
++static WeaponState s_players[MM5_SEATS];
+ #define W (s_players[mm5_coop_seat()])
+ #define READ(a) cyc_mod_peek((uint16_t)(a))
+ #define WRITE(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
+@@ -42,7 +42,7 @@ static int owned(int id) { return !id || (READ(0xB0 + id) & 128); }
+ int mm5_weapons_enabled(void) {return s_on;}
+ void mm5_weapons_set(int enabled) {
+     s_on = enabled != 0;
+-    for(int i=0;i<2;i++)s_players[i].previous=s_players[i].pending=0;
++    for(int i=0;i<MM5_SEATS;i++)s_players[i].previous=s_players[i].pending=0;
+     nes_mod_set_function_hook_enabled("mm5.player", s_on);
+ }
+ void mm5_weapons_power(void) {
+@@ -50,14 +50,14 @@ void mm5_weapons_power(void) {
+ }
+ void mm5_weapons_input(void) {
+     int allowed=mm5_coop_enabled()?(READ(0x26)<16 && !READ(0x54) && !READ(0x59) && !READ(0x1B) && !READ(0xFA) && !READ(0x5A)):safe();
+-    for(int seat=0;seat<2;seat++) {
++    for(int seat=0;seat<MM5_SEATS;seat++) {
+         unsigned held=seat && !mm5_coop_enabled()?0:nes_input_game_buttons(seat+1)&(CYC_GAME_L|CYC_GAME_R);
+         unsigned fresh=held&~s_players[seat].previous;
+         s_players[seat].pending=(uint8_t)((s_on && allowed && held!=(CYC_GAME_L|CYC_GAME_R))?fresh:0);
+         s_players[seat].previous=(uint8_t)held;
+     }
+ }
+-void mm5_weapons_end(void) { s_players[0].pending=s_players[1].pending=0; }
++void mm5_weapons_end(void) { for(int i=0;i<MM5_SEATS;i++)s_players[i].pending=0; }
+ 
+ int mm5_weapons_dispatch(uint16_t address) {
+     (void)address;
+@@ -109,14 +109,14 @@ int mm5_weapons_equip_cursor(int cursor) {
+ 
+ static int get(uint8_t *out, int cap) {
+     if (cap < sizeof s_players) return -1;
+-    for(int i=0;i<2;i++){memcpy(s_players[i].magic,"MW02",4);s_players[i].enabled=(uint8_t)s_on;}
++    for(int i=0;i<MM5_SEATS;i++){memcpy(s_players[i].magic,"MW08",4);s_players[i].enabled=(uint8_t)s_on;}
+     memcpy(out,s_players,sizeof s_players);return sizeof s_players;
+ }
+ static int valid(const uint8_t *in, int len) {
+     if (!len) return !s_on;
+     if (!in || len != sizeof s_players) return 0;
+-    WeaponState next[2];memcpy(next,in,sizeof next);
+-    for(int i=0;i<2;i++)if(memcmp(next[i].magic,"MW02",4)||next[i].enabled!=s_on||next[i].previous>3||next[i].pending>3)return 0;
++    WeaponState next[MM5_SEATS];memcpy(next,in,sizeof next);
++    for(int i=0;i<MM5_SEATS;i++)if(memcmp(next[i].magic,"MW08",4)||next[i].enabled!=s_on||next[i].previous>3||next[i].pending>3)return 0;
+     return 1;
+ }
+ static int set(const uint8_t *in, int len) {
 diff --git a/src/mm5_wide.c b/src/mm5_wide.c
-index 0a479f2..55b89a4 100644
+index 0a479f2..00b1318 100644
 --- a/src/mm5_wide.c
 +++ b/src/mm5_wide.c
-@@ -37,6 +37,9 @@ typedef struct {
+@@ -36,7 +36,11 @@ typedef struct {
+ } WideState;
  static WideState S;
  static int s_on,s_no_flicker;
++static int no_flicker(void) {return s_no_flicker || mm5_coop_enabled();} /* MMMulti: co-op always draws every sprite */
  
 +/* MMMulti: the shared screen starts actors at its very edge, as the cartridge
 + * does. Started further out, those that first drift away were deleted unseen. */
@@ -965,7 +2320,7 @@ index 0a479f2..55b89a4 100644
  static int in_views(int x,int radius) {
      int left[2];if(!mm5_coop_independent() || !mm5_coop_view_rects(left))return 0;
      return (x+radius>=left[0] && x-radius<left[0]+256) || (x+radius>=left[1] && x-radius<left[1]+256);
-@@ -46,6 +49,9 @@ static int geometry(int width, int *camera, int *left, int *lo, int *hi) {
+@@ -46,6 +50,9 @@ static int geometry(int width, int *camera, int *left, int *lo, int *hi) {
      int independent=mm5_coop_independent(),coop=mm5_coop_enabled();
      if ((!s_on && !coop) || (!coop && width<=256) || width > CYC_VIDEO_MAX_WIDTH || R(0x26) >= 16 || R(0x59) || R(0x1B) ||
          !(R(0x29) & 32) || R(0xFA)) return 0;
@@ -975,7 +2330,25 @@ index 0a479f2..55b89a4 100644
      int page = R(0xF9), start = page - R(0x2B);
      if (page>=0x4F || start < 0 || R(0x2A) > 31) return 0;
      *camera = page * 256 + R(0xFC); *lo = start * 256; *hi = (start + R(0x2A) + 1) * 256;
-@@ -105,6 +111,10 @@ static int capture_actor(int slot,int owner,int extra) {
+@@ -62,7 +69,7 @@ void mm5_wide_begin(void) {
+     int camera,left,lo,hi,width = mm5_coop_independent()?256:mm5_net_simulation_width(cyc_video_width());
+     int extended=geometry(width,&camera,&left,&lo,&hi);
+     if(!extended) {
+-        if((!s_no_flicker && !mm5_coop_independent()) || width<256 || width>CYC_VIDEO_MAX_WIDTH || R(0x26)>=16 || R(0x59) || R(0x1B))return;
++        if(!no_flicker() || width<256 || width>CYC_VIDEO_MAX_WIDTH || R(0x26)>=16 || R(0x59) || R(0x1B))return;
+         camera=(R(0xF9)<<8)|R(0xFC);left=camera;lo=camera;hi=camera+256;
+     }
+     S.build.valid=1; S.build.width=(uint16_t)width; S.build.camera=(uint16_t)camera;
+@@ -87,7 +94,7 @@ static int capture_actor(int slot,int owner,int extra) {
+     if (!S.build.valid || cyc_mod_isolated()) return 0;
+     CycModRegs regs; cyc_mod_regs(&regs);
+     if (slot>=24) return 0;
+-    int complete=s_no_flicker || mm5_coop_independent();
++    int complete=no_flicker();
+     S.build.rank[owner]=extra?(uint8_t)owner:complete?(uint8_t)slot:S.build.next_rank++;
+     int wx=(R(0x348+slot)<<8)|R(0x330+slot), dx=wx-S.build.camera;
+     int visible=mm5_coop_independent()?in_views(wx,32):(wx+32>=S.build.left && wx-32<S.build.left+S.build.width);
+@@ -105,6 +112,10 @@ static int capture_actor(int slot,int owner,int extra) {
      uint8_t fields[30],banks[6];
      for (int base=0x300;base<=0x5B8;base+=0x18) fields[n++]=R(base+slot);
      for (int i=0;i<6;i++) banks[i]=R(0xEA+i);
@@ -986,7 +2359,7 @@ index 0a479f2..55b89a4 100644
      if(complete && !slot) {
          mm5_proto_body(&S.build.body);S.build.body.x+=(int16_t)(camera-S.build.camera);
      }
-@@ -143,7 +153,7 @@ static int authored(uint16_t address) {
+@@ -143,7 +154,7 @@ static int authored(uint16_t address) {
      if(!geometry(width,&camera,&left,&lo,&hi) || !mm5_cart_ready())return 0;
      int index=R(6);if(index>=128)return 0;seen_stage(R(0x26));
      int wx=mm5_cart_prg(R(0x26),0xAA00+index)*256+mm5_cart_prg(R(0x26),0xAA80+index);
@@ -995,7 +2368,7 @@ index 0a479f2..55b89a4 100644
      if(!visible){S.seen[index]=0;return 0;}if(!S.seen[index])return 0;
      CycModRegs r;cyc_mod_regs(&r);r.a=(uint8_t)index;r.x=23;r.p=(uint8_t)((r.p&~0x82)|3);cyc_mod_set_regs(&r);return 1;
  }
-@@ -161,19 +171,22 @@ static int spawn(uint16_t address) {
+@@ -161,19 +172,22 @@ static int spawn(uint16_t address) {
      int camera,left,lo,hi;
      int width=mm5_net_simulation_width(cyc_video_width());
      if (!geometry(width,&camera,&left,&lo,&hi) || !mm5_cart_ready()) return 0;
@@ -1021,7 +2394,7 @@ index 0a479f2..55b89a4 100644
          if (S.seen[index] || (R(0x100+(index>>3))&(1<<(index&7)))) continue;
          if (!free_slot && !mm5_pool_make_room()) { S.full++; continue; }
          if (!cyc_mod_isolate_begin()) { S.failed++; continue; }
-@@ -200,8 +213,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -200,8 +214,12 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
      uint8_t valid_tiles[CYC_VIDEO_MAX_WIDTH/8+2];
      int cache_x=-100000,cache_y=-1,tile_count=width/8+2;
      for (int y=0;y<240;y++) {
@@ -1036,7 +2409,7 @@ index 0a479f2..55b89a4 100644
          int first_world=actual-*origin,first_tile=first_world>=0?first_world/8:(first_world-7)/8;
          if (cache_x!=first_tile || cache_y!=sy/8) {
              cache_x=first_tile;cache_y=sy/8;
-@@ -217,7 +234,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+@@ -217,7 +235,11 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
          }
          for (int x=0;x<width;x++) {
              int nx=x-*origin,wx=actual+nx,value=0;
@@ -1049,6 +2422,15 @@ index 0a479f2..55b89a4 100644
              uint32_t color=0xFF000000u;
              int cell=wx/8-first_tile;
              if (wx>=S.frame.room_left && wx<S.frame.room_right && cell>=0 && cell<tile_count && valid_tiles[cell]) {
+@@ -234,7 +256,7 @@ int mm5_wide_background(uint32_t *out,int width,int height,const uint32_t *nativ
+ int mm5_wide_rank(int owner) { return owner>=0 && owner<MM5_RENDER_OWNERS && S.frame.valid?S.frame.rank[owner]:255; }
+ int mm5_wide_camera(void) {return S.frame.camera;}
+ void mm5_wide_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint8_t *claimed,int rank) {
+-    int complete=s_no_flicker || mm5_coop_independent();
++    int complete=no_flicker();
+     if (!(s_on || complete || mm5_coop_enabled()) || !S.frame.valid || (!complete && width<=256 && !mm5_coop_enabled())) return;
+     int left=S.frame.camera-origin;
+     if(complete && !rank && S.frame.body.active)mm5_view_draw_character(out,width,origin,&S.frame.body);
 diff --git a/src/mm5_world.c b/src/mm5_world.c
 index bbda0ba..0e564a4 100644
 --- a/src/mm5_world.c

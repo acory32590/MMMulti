@@ -158,13 +158,14 @@ class MM5Hall(Hall):
     """Stage 14's hall, screen 3, reached through its checkpoint. The pod at the bottom left leads to screen 10."""
     log, poke, hall, room, respawns = '--mm5-log', '--coop-test-poke', 3, 10, True
     set, go, there, fight, back = 2900, 2950, 3340, (3350, 4000), {0x330: 53, 0x378: 180}
-    flags = [x for s in (0, 1) for a, v in {0x378: 240, 0x390: 0, 0x30: 1, 0x3F0: 0xFC, 0xB0: 0x80}.items()
+    flags = [x for s in range(8) for a, v in {0x378: 240, 0x390: 0, 0x30: 1, 0x3F0: 0xFC, 0xB0: 0x80}.items()
              for x in ('--coop-test-poke', f'2400:{s}:{a:X}:{v:X}')]
     health = staticmethod(lambda n: {0xB0: 0x80 | n})
     tube = {0x330: 32, 0x378: 168, 0x390: 0, 0x30: 0}
     out = {0x378: 240, 0x390: 0, 0x30: 1, 0x3F0: 0xFC}
     away = {0x330: 200}
     shield, boss = {0x5B8: 0x7F}, ('0458',)
+    back_many = ({0x330: 149, 0x378: 180}, {0x330: 174, 0x378: 180})    # the way back is where the boss died
     see = staticmethod(later)
 
     @staticmethod
@@ -225,6 +226,7 @@ def play(a, game, case, seat):
     for s in (seat,) if game == 'mm1' and case.startswith('dead') else everyone:
         poke(g.set, s, g.health(OWN[s]) | ({0x689: 0x80 | AMMO[s]} if game == 'mm6' else {}))
     end, joins = g.there, None
+    back = g.back_many[seat] if a.players > 2 and hasattr(g, 'back_many') else getattr(g, 'back', None)
     if case == 'final':     # all eight bosses beaten: the middle tube, x 128
         lines.append(f'{g.go} HOLD 0348-034C FF')
         poke(g.go - 10, seat, {0x486: 190, 0x4CB: 148})
@@ -273,11 +275,11 @@ def play(a, game, case, seat):
                 for s in (other, *extra):
                     poke(f, s, g.away)
             poke(last + 20, other, g.away)
-            poke(joins, other, g.back)
+            poke(joins, other, back)
             for s in extra:
-                poke(last + 20, s, g.back)
+                poke(last + 20, s, back)
         if g.away:
-            poke(last + 20, seat, g.back)
+            poke(last + 20, seat, back)
         elif a.players > 2:     # somebody walks to the item the boss left
             lines += [f'{last + 10} {seat + 1}:RIGHT', f'{last + 130} {seat + 1}:-']
         for f in range(g.there - 60, last, 50):

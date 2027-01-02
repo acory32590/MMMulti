@@ -84,6 +84,33 @@ come from the seeds.
 | **Proto Man disappears when he is the last to be defeated,** or plays solo (2026-12-31). Before, his body stayed on screen until the stage restarted. | `mm5_proto_body` in `mm5_proto.c` | State 7, defeated, had no case of its own, so the standing body was drawn. |
 | **A player returning above a ladder lands** (2026-12-31). | `safe_position` in `mm5_coop.c` | As in MM4 (`patches/mm4/README.md`), where it was found. |
 
+## Up to eight players
+
+Plan 9, 2027-01-02. Every list of two players now has eight places, and every
+"the other player" goes over all others, as in the games before it.
+
+- **Who plays** comes from the engine's list of players (`g_nes_seats`). The
+  co-op mod's "Player one character" option is gone; a saved one is ignored.
+- **Bars and labels** are drawn between the background and the sprites. Places
+  and labels are shared by all games: `coop_cue.h` in the nesrecomp patch.
+- **Camera:** the middle between the two outermost players.
+- **"Wait for everyone"** and the teleporters need every living player who hasn't
+  withdrawn. The hint at a teleporter names who is missing ("WAIT FOR P2 P4").
+- **Separate E-tanks** (new option, on by default): each player has their own
+  E-tanks (`$BD`) and M-tanks (`$BE`). After a password or a new game everybody
+  starts with the game's number.
+- **Helpers:** everybody can ride a player's Super Arrow, Rush Coil or Rush Jet.
+- **Title, stage select and menus:** two players both steer, where only player 1
+  did before; with three or more only the first does.
+- **Pause menu:** only its owner's, marked "P3" and so on with three or more.
+- **No sprite flicker** is always on in co-op.
+- **Rematch bosses:** with three or more, players arrive on the leader's side of
+  the room; the boss lands on the other side (`initialize_moved`).
+- **A player who left** an online match beams out and doesn't return.
+- Versions: netplay settings 4, co-op save-state records `MC08`, `MHp8`, `MH08`,
+  `MP08` and `MW08`. Older co-op save states are refused.
+- The tests are in `tools/many_players_check.py`.
+
 ## Co-op options
 
 Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
