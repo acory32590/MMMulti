@@ -31,6 +31,12 @@ not sent upstream. Apply them in this order:
   its games and a ROM folder instead of a file button. Mods then show whether
   their file was found instead of asking for it. Script commands
   `library-folder:`, `library-game:` and `library-print`.
+- **Characters** (2027-01-02): with `character_icon` set, every player button and
+  lobby row has a button with the character's picture. The choices are
+  `player_character` (one computer) and `online_character`; automatic means odd
+  players are the first character and even ones the second. LAN rooms carry the
+  choice in each member; internet lobbies as one more row of the mod offer
+  (`mmmulti.character.N`).
 - **Lobby controls** (2027-01-01): with `online_controls` set, every lobby row
   has a Controls button; your own opens the controller page for that slot's
   online set (`launcher_model_open_online_controls`). Script commands

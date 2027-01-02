@@ -140,6 +140,15 @@ ${rows}};
 const unsigned cyc_title_count = ${count};
 " @ONLY)
 
+    # Proto Man's sheet, the same in every game, for the launcher's picture.
+    list(GET games 0 sheet)
+    string(TOUPPER "${sheet}" upper)
+    file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/characters_sheet.h" CONTENT
+"#include \"${sheet}_proto_sheet.h\"
+#define PROTO_SHEET ${upper}_PROTO_PNG
+#define PROTO_JUMP ${upper}_PROTO_JUMP_PNG
+" @ONLY)
+
     set(NESRECOMP_CYC_TITLES ON)
     include("${ENGINE}/runner/cyc/project.cmake")
     list(POP_FRONT games primary)
@@ -177,7 +186,7 @@ const unsigned cyc_title_count = ${count};
         ROM "${rom}" GAME_CONFIG "${config}" ${seed_args}
         GAME_ID "${id}" PLAYERS 8 REGION NTSC ${no_rom_art}
         ${option_args}
-        HOST_EXTRAS ${all_sources} "${CMAKE_BINARY_DIR}/generated/titles.c")
+        HOST_EXTRAS ${all_sources} "${CMAKE_BINARY_DIR}/generated/titles.c" "${CMAKE_SOURCE_DIR}/games/characters.c")
     target_include_directories(${target} PRIVATE ${includes} "${CMAKE_BINARY_DIR}/generated"
         "${ENGINE}/runner/src" "${ENGINE}/runner/include" "${ENGINE}/runner/cyc")
     target_compile_definitions(${target} PRIVATE CYC_TITLES_NO_ROM_NAME="Mega Man")

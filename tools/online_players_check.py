@@ -4,7 +4,8 @@ usage: python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --ou
            [--players 8] [--net PROFILE] [--leave SEAT ...] [--vanish SEAT ...] [--freeze SEAT ...]
 
 The host opens a local room, the others join, everyone sets their controls and
-is ready, and the match starts with co-op on. The first player enters a stage,
+is ready, and the match starts with co-op on. Player 1 chooses Proto Man and
+player 2 Mega Man, which is not what they would be; the others see it in the room. The first player enters a stage,
 then every player presses different buttons. All players must be in the same
 state after the same frame, and the game must run at full speed.
 --net simulates a connection (recomp-net's RNET_SIM_PROFILE), such as
@@ -60,11 +61,12 @@ def check(exe, out, game, a, port):
         (here[role] / 'presses.txt').write_text(presses(i + 1, a.seed))
         script = ['wait:20', f'rom:{rom}', 'wait:20']
         if i == 0:
-            script += [f'netplay:host={room}', f'netplay:wait-players={a.players}', *controls,
+            script += [f'netplay:host={room}', 'netplay:character=2', f'netplay:wait-players={a.players}', 'netplay:see-character=2,1', *controls,
                        'netplay:wait-rtt=0', 'netplay:hint=', 'netplay:play']
         else:
             script += [f'wait:{150 + 30 * i}', f'netplay:join={room},0.0.0.0:{port + i}',
-                       f'netplay:slot={i + 1}', *controls, 'netplay:ready']
+                       f'netplay:slot={i + 1}', *(['netplay:character=1'] if i == 1 else []), 'netplay:see-character=1,2',
+                       *controls, *([f'shot:{here[role] / "room.png"}', 'wait:3'] if a.keep else []), 'netplay:ready']
         script += ['netplay:wait-start', 'wait:30', 'quit']
         procs[role] = start(here[role], script, None, TICKS, {
             **({'NESRECOMP_REPLAY_RECORD': '1'} if a.keep and i == 0 else {}),
@@ -84,7 +86,7 @@ def check(exe, out, game, a, port):
                 if last and int(last[-1]) >= LEAVE_AT:
                     procs[role].kill()
         time.sleep(0.05)
-    states, seen = {}, []
+    states, seen, seats = {}, [], ('pm' + 'mp' * 3)[:a.players]
     stay = [r for r in roles if r not in leavers]
     end = ('peer_disconnected' if leavers and a.players == 2 else 'host_left' if 'host' in leavers
            else 'everyone_left' if len(stay) == 1 else None)
@@ -105,6 +107,8 @@ def check(exe, out, game, a, port):
             problems.append(f'{role} did not play to frame {DIGEST}')
             continue
         states[role] = found[-1]
+        if not re.search(rf'nes_netplay: players {seats}-*\s', log):
+            problems.append(f'{role} did not play as {seats}')
         ran, _ = frames(here[role])
         if PLAY in ran and DIGEST in ran:
             rate = (DIGEST - PLAY) / (ran[DIGEST] - ran[PLAY])

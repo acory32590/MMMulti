@@ -26,7 +26,7 @@ index 0f684a0..0eda470 100644
          tests/launcher_option_extensions_test.cpp
          src/common/launcher_launch_options.c src/common/launcher_mod_text_path.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index cde406a..441da17 100644
+index cde406a..8a270cd 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
 @@ -1,4 +1,5 @@
@@ -138,7 +138,100 @@ index cde406a..441da17 100644
      const int disc_no = launcher_model_disc_count(m) > 1
                              ? launcher_model_disc_number(
                                    m, launcher_model_disc_selected(m))
-@@ -6465,8 +6539,7 @@ static void content_pick(LauncherModel* m, const RecompLauncherCCustomContentTyp
+@@ -5303,6 +5377,77 @@ static void draw_player_card(LauncherModel* m, const LauncherTheme& th, int p, f
+     end_panel();
+ }
+ 
++static void np_pump(const LauncherModel* m, const RecompLauncherCNetplayCallbacks* np) {
++    if (np->character_set) np->character_set(np->ctx, m->s.online_character);   // MMMulti
++    if (np->pump) np->pump(np->ctx);
++}
++
++// MMMulti: a player's character, as a square button with its 1-up picture.
++// Automatic is the first character for odd players and the second for even
++// ones; a press chooses the other one.
++static int character_shown(int chosen, int seat) {
++    return chosen == 1 || chosen == 2 ? chosen : (seat & 1) + 1;
++}
++
++static const uint32_t* character_pixels(const LauncherModel* m, int character) {
++    static uint32_t pixels[2][256];
++    static std::string rom;
++    static bool known = false, ok = false;
++    const char* now = launcher_model_rom_verified(m) ? m->rom_full : "";
++    if (!m->character_icon || !now[0]) return nullptr;
++    if (!known || rom != now) {
++        known = true;
++        rom = now;
++        ok = m->character_icon(now, 0, pixels[0]) && m->character_icon(now, 1, pixels[1]);
++    }
++    return ok ? pixels[character == 2] : nullptr;
++}
++
++static const char* character_name(int character) { return character == 2 ? "Proto Man" : "Mega Man"; }
++
++static bool character_button(const LauncherModel* m, const char* id, int character, float w, float h,
++                             bool enabled, const char* tip) {
++    const uint32_t* art = character_pixels(m, character);
++    if (!art) return false;
++    ImGui::BeginDisabled(!enabled);
++    const ImVec2 at = ImGui::GetCursorScreenPos();
++    const bool pressed = ImGui::Button(id, ImVec2(w, h));
++    ImGui::EndDisabled();
++    const float unit = std::max(1.0f, std::floor((std::min(w, h) - 4.0f) / 16.0f));
++    const float x0 = std::floor(at.x + (w - unit * 16.0f) * 0.5f);
++    const float y0 = std::floor(at.y + (h - unit * 16.0f) * 0.5f);
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16;) {
++        const uint32_t c = art[y * 16 + x];
++        int end = x + 1;
++        while (end < 16 && art[y * 16 + end] == c) ++end;
++        if (c) dl->AddRectFilled(ImVec2(x0 + x * unit, y0 + y * unit), ImVec2(x0 + end * unit, y0 + (y + 1) * unit),
++                                 IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, enabled ? 255 : 130));
++        x = end;
++    }
++    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s%s", character_name(character), tip);
++    return pressed;
++}
++
++static bool coop_on(const LauncherModel* m) {
++    const auto* mods = m->mods;
++    const int count = mods && mods->feature_count && mods->feature_get ? mods->feature_count(mods->ctx) : 0;
++    for (int i = 0; i < count; ++i) {
++        RecompLauncherCModFeature f{};
++        if (mods->feature_get(mods->ctx, i, &f) && f.enabled && !std::strcmp(f.id, "coop")) return true;
++    }
++    return false;
++}
++
++struct CharacterSide { LauncherModel* m; const int* ports; bool coop; };
++static void character_side(void* ctx, int tab, float w, float h) {
++    auto* side = (CharacterSide*)ctx;
++    const int p = side->ports[tab], shown = character_shown(side->m->s.player_character[p], p);
++    if (character_button(side->m, "##character", shown, w, h, side->coop,
++                         side->coop ? ". Press to change." : ". Turn on co-op on the Mods page to choose."))
++        side->m->s.player_character[p] = 3 - shown;
++}
++
+ // The player strip over the controller card, on every console: from two
+ // players on, one tab per player (players 5 to 8 in a second row), opened by a
+ // click, by activate on the focused tab, or by L1 / R1. A tab carries the
+@@ -5319,8 +5464,13 @@ static int draw_player_strip(LauncherModel* m, const LauncherTheme& th) {
+         assigned[t] = launcher_model_fixed_controller(m, port) || m->s.player_src[port] != 0;
+     }
+     const int was = launcher_model_player_tab(m);
++    CharacterSide characters{m, ports, false};
++    const RuiPlayerTabsLook look = dash_tabs_look(th);
++    const RuiTabSide side{look.height, &characters, character_side};
++    const bool choose = character_pixels(m, 1) != nullptr;
++    if (choose) characters.coop = coop_on(m);
+     const int open = rui_player_tabs(n, was, assigned, ImGui::GetContentRegionAvail().x,
+-                                     dash_tabs_look(th), ui_text("Player"), ports);
++                                     look, ui_text("Player"), ports, choose ? &side : nullptr);
+     if (open != was) launcher_model_set_player_tab(m, open);
+     return ports[open];
+ }
+@@ -6465,8 +6615,7 @@ static void content_pick(LauncherModel* m, const RecompLauncherCCustomContentTyp
  void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
      eyebrow("AUDIO");
      // Labels at the card's left edge, controls at its right (row_label_right),
@@ -148,7 +241,7 @@ index cde406a..441da17 100644
      // column is flush on both sides.
      const float cb = ImGui::GetFrameHeight();   // a checkbox is square
      // Sample rate: hidden for consoles whose runtime has no audio-frequency
-@@ -6487,10 +6560,16 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -6487,10 +6636,16 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
              launcher_model_cycle_freq(m);
          if (ImGui::IsItemHovered()) ImGui::SetTooltip("Choose the host audio output sample rate. Game and music speed stay unchanged.");
      }
@@ -169,7 +262,7 @@ index cde406a..441da17 100644
  
      // Output-device pick (host-enumerated names; N64/RT64 hosts) — "(system
      // default)" first, committing "" so an unplugged device degrades sanely.
-@@ -7545,6 +7624,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+@@ -7545,6 +7700,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
          int count = m->assist_binding_count;
          if (action_limit > 0 && count > action_limit) count = action_limit;
          for (int action = 0; action < count; ++action) {
@@ -177,7 +270,7 @@ index cde406a..441da17 100644
              ImGui::PushID(action);
              ImGui::TableNextRow();
              ImGui::TableSetColumnIndex(0);
-@@ -7639,7 +7719,8 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
+@@ -7639,7 +7795,8 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
          return;
      }
      ImGui::PushStyleColor(ImGuiCol_Text, col(th.accent2));
@@ -187,7 +280,7 @@ index cde406a..441da17 100644
      ImGui::PopStyleColor();
      ImGui::SameLine();
      ImGui::TextColored(col(th.text_muted),
-@@ -7660,6 +7741,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
+@@ -7660,6 +7817,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
                                      1.0f);
          ImGui::TableHeadersRow();
          for (int action = 0; action < m->assist_binding_count; ++action) {
@@ -195,7 +288,7 @@ index cde406a..441da17 100644
              ImGui::PushID(action);
              ImGui::TableNextRow();
              ImGui::TableSetColumnIndex(0);
-@@ -8096,7 +8178,19 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -8096,7 +8254,19 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
  
      if (begin_panel("cfg_src", 0)) {
          ImGui::PushStyleColor(ImGuiCol_Text, col(th.accent2));
@@ -216,7 +309,7 @@ index cde406a..441da17 100644
          // The emulated device first, then the physical one, as on the card.
          // Only a console with pointer devices gets the extra row here; the
          // others keep the page exactly as it was.
-@@ -9181,7 +9275,8 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -9181,7 +9351,8 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
  
      /* Named host actions stand on their own; see the note in
       * draw_assist_binding_editor. */
@@ -226,7 +319,7 @@ index cde406a..441da17 100644
          if (begin_panel("cfg_assist_binds", 0)) {
              draw_controller_assist_shortcuts(m, th);
          } end_panel();
-@@ -9369,6 +9464,7 @@ static void prompt_missing_mod_resources(LauncherModel* m,
+@@ -9369,6 +9540,7 @@ static void prompt_missing_mod_resources(LauncherModel* m,
      if (!mods || !mods->feature_resource_count || !mods->feature_resource_get ||
          (!mods->feature_resource_set_path && !mods->feature_resource_import))
          return;
@@ -234,7 +327,7 @@ index cde406a..441da17 100644
      const int count = mods->feature_resource_count(
          mods->ctx, package_id.c_str(), feature_id.c_str());
      for (int index = first_index; index < count; ++index) {
-@@ -9397,6 +9493,49 @@ static void prompt_missing_mod_resources(LauncherModel* m,
+@@ -9397,6 +9569,49 @@ static void prompt_missing_mod_resources(LauncherModel* m,
      }
  }
  
@@ -284,7 +377,7 @@ index cde406a..441da17 100644
  /* One owner file (a source ROM, say) the lobby's mod plan needs from THIS
   * peer before the match can start. */
  struct LobbyMissingFile {
-@@ -9521,11 +9660,24 @@ static bool mod_commit_netplay_launch(LauncherModel* m) {
+@@ -9521,11 +9736,24 @@ static bool mod_commit_netplay_launch(LauncherModel* m) {
      return true;
  }
  
@@ -309,7 +402,7 @@ index cde406a..441da17 100644
      /* The host hands the game a ROM path from this model and nothing else.
       * Arming a launch without one sent the game to its console fallback --
       * an OS file dialog after the match had already started. The lobby holds
-@@ -9546,6 +9698,12 @@ void np_try_launch(LauncherModel* m) {
+@@ -9546,6 +9774,12 @@ void np_try_launch(LauncherModel* m) {
              std::fprintf(stderr, "[dbg] netplay-launch delay=%d slot=%d enabled=%d\n",
                           launch.input_delay, launch.local_slot, launch.enabled);
          if (np->clear_launch_pending) np->clear_launch_pending(np->ctx);
@@ -322,7 +415,7 @@ index cde406a..441da17 100644
          m->action = LNG_ACTION_LAUNCH;
      }
  }
-@@ -10850,6 +11008,11 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
+@@ -10850,6 +11084,11 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
      if (!m || !np || !np->last_error) return;
      const char* err = np->last_error(np->ctx);
      if (!err || !err[0]) return;
@@ -334,7 +427,7 @@ index cde406a..441da17 100644
      if (std::strcmp(err, "name_rejected") == 0) {
          /* The server refused the display name, and it is the authority here:
           * a modified or older client can send what the local check stops, and
-@@ -10922,6 +11085,16 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
+@@ -10922,6 +11161,16 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
      else if (std::strcmp(err, "peer_disconnected") == 0)
          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
                        "The other player stopped responding. Rejoin to retry.");
@@ -351,7 +444,7 @@ index cde406a..441da17 100644
      else if (std::strcmp(err, "transport_unavailable") == 0)
          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
                        "Online transport could not start. This build must "
-@@ -10949,8 +11122,24 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
+@@ -10949,8 +11198,24 @@ static void np_ingest_last_error(LauncherModel* m, const RecompLauncherCNetplayC
                        "uses. Open Mods to see who, or turn the mod off.");
      else if (std::strcmp(err, "peer_not_ready") == 0)
          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
@@ -378,7 +471,7 @@ index cde406a..441da17 100644
      else if (std::strcmp(err, "local_not_ready") == 0)
          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
                        "Cannot start yet: select your copy of the game first.");
-@@ -11358,14 +11547,15 @@ static void draw_lobby_seat_row(LauncherModel* m,
+@@ -11358,14 +11623,15 @@ static void draw_lobby_seat_row(LauncherModel* m,
              /* Held back by its own launch gate: no verified game image. */
              ImGui::TextColored(col(th.warn), "Not ready");
          else if (occ)
@@ -396,7 +489,7 @@ index cde406a..441da17 100644
          else if (occ && !row.is_host && !view.spectator &&
              row.mod_readiness_valid && row.mods_missing == 0 &&
              row.mod_files_missing > 0 && ImGui::IsItemHovered())
-@@ -11388,7 +11578,21 @@ static void draw_lobby_seat_row(LauncherModel* m,
+@@ -11388,7 +11654,36 @@ static void draw_lobby_seat_row(LauncherModel* m,
          } else {
              ImGui::TextColored(col(th.text_muted), "—");
          }
@@ -415,11 +508,26 @@ index cde406a..441da17 100644
 +                                       : occ ? "Only this player can set their controls"
 +                                             : "Open slot");
 +        }
-+        ImGui::TableSetColumnIndex(m->has_online_controls ? 6 : 5);
++        int column = m->has_online_controls ? 6 : 5;
++        if (np->character_set && character_pixels(m, 1)) {
++            ImGui::TableSetColumnIndex(column++);
++            if (occ && !view.spectator) {
++                const float size = px(36);
++                const ImVec2 cell = ImGui::GetCursorScreenPos();
++                ImGui::SetCursorScreenPos(ImVec2(cell.x + (ImGui::GetContentRegionAvail().x - size) * 0.5f,
++                                                 cell.y + (member_row_h - size) * 0.5f));
++                /* Your own press shows at once; the others' come with the room. */
++                const int shown = character_shown(self_row ? m->s.online_character : row.character, pos);
++                if (character_button(m, "##character", shown, size, size, self_row,
++                                     self_row ? ". Press to change." : ""))
++                    m->s.online_character = 3 - shown;
++            }
++        }
++        ImGui::TableSetColumnIndex(column);
          {
              const float kick_btn = px(34);
              const bool can_kick = is_host && occ &&
-@@ -11488,6 +11692,11 @@ struct LobbySnapshot {
+@@ -11488,6 +11783,11 @@ struct LobbySnapshot {
      bool local_rom_missing;
      bool is_host;
      bool link_kind;
@@ -431,7 +539,7 @@ index cde406a..441da17 100644
  };
  
  /* Prefer the backend seat; sticky local_room alone kept kicked LAN joiners in
-@@ -11511,10 +11720,19 @@ static bool s_lobby_rom_dismissed = false;
+@@ -11511,10 +11811,19 @@ static bool s_lobby_rom_dismissed = false;
  static bool s_lobby_files_open = false;
  static std::string s_lobby_files_seen;
  
@@ -451,7 +559,7 @@ index cde406a..441da17 100644
      s->is_host = np->is_host && np->is_host(np->ctx);
      const int count = np->member_count ? np->member_count(np->ctx) : 0;
      /* Prefer backend room ceiling, then sticky create/join value, then game max. */
-@@ -11560,6 +11778,7 @@ static void np_lobby_snapshot(LauncherModel* m,
+@@ -11560,6 +11869,7 @@ static void np_lobby_snapshot(LauncherModel* m,
          }
          if (mem.slot < 0 || mem.slot >= RECOMP_LAUNCHER_NETPLAY_MAX_MEMBERS) continue;
          s->slots[mem.slot] = mem;
@@ -459,7 +567,7 @@ index cde406a..441da17 100644
          s->occupied[mem.slot] = mem.display_name[0] != '\0';
      }
      for (int slot = 0; slot < max_slots; ++slot)
-@@ -11605,6 +11824,12 @@ static void np_lobby_snapshot(LauncherModel* m,
+@@ -11605,6 +11915,12 @@ static void np_lobby_snapshot(LauncherModel* m,
          }
      }
      s->local_rom_missing = !launcher_model_can_launch(m);
@@ -472,7 +580,7 @@ index cde406a..441da17 100644
      s->link_kind =
          max_slots >= 4 &&
          (((np->lobby_kind_get && np->lobby_kind_get(np->ctx) == 1)) ||
-@@ -11614,7 +11839,64 @@ static void np_lobby_snapshot(LauncherModel* m,
+@@ -11614,7 +11930,64 @@ static void np_lobby_snapshot(LauncherModel* m,
  static bool np_lobby_can_start(const LobbySnapshot& s) {
      return s.seated_players >= 2 && !s.local_rom_missing &&
             s.peers_not_ready == 0 && s.peers_missing_files == 0 &&
@@ -538,7 +646,7 @@ index cde406a..441da17 100644
  }
  
  /* Host pressed Play. */
-@@ -12003,6 +12285,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+@@ -12003,6 +12376,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
  /* The dashboard's Browse For ROM, from the lobby: same filter, same picker,
   * same verification (launcher_model_set_rom). */
  static void lobby_pick_game_rom(LauncherModel* m) {
@@ -546,7 +654,7 @@ index cde406a..441da17 100644
      const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
      char title[64];
      std::snprintf(title, sizeof(title), "Select %s", noun);
-@@ -12044,7 +12327,8 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12044,7 +12418,8 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
          return;
      }
      const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
@@ -556,7 +664,7 @@ index cde406a..441da17 100644
      ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + px(520));
      ImGui::Text("Every player runs the match from their own copy of %s. "
                  "Select your %s so the match can start.", game, noun);
-@@ -12056,7 +12340,7 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12056,7 +12431,7 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
      ImGui::PopTextWrapPos();
      ImGui::Spacing();
      char label[64];
@@ -565,7 +673,7 @@ index cde406a..441da17 100644
      if (ImGui::Button(label, ImVec2(px(180), 0)))
          lobby_pick_game_rom(m);
      ImGui::SameLine();
-@@ -12102,10 +12386,12 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -12102,10 +12477,12 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
      const float wrap = px(520);
      ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
      ImGui::TextUnformatted(
@@ -582,7 +690,7 @@ index cde406a..441da17 100644
      ImGui::PopTextWrapPos();
      ImGui::Spacing();
      for (const LobbyMissingFile& file : missing) {
-@@ -12122,11 +12408,17 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -12122,11 +12499,17 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
              ImGui::PopTextWrapPos();
          }
          ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
@@ -603,7 +711,7 @@ index cde406a..441da17 100644
                                                  : "Select file"))
              pick_mod_feature_resource(m, file.package_id.c_str(),
                                        file.feature_id.c_str(), file.resource);
-@@ -12134,6 +12426,13 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -12134,6 +12517,13 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
      }
      ImGui::Separator();
      ImGui::Spacing();
@@ -617,7 +725,7 @@ index cde406a..441da17 100644
      if (ImGui::Button("Later", ImVec2(px(120), 0))) {
          s_lobby_files_open = false;
          ImGui::CloseCurrentPopup();
-@@ -12448,13 +12747,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12448,13 +12838,15 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
  
                  bool enabled = f.enabled != 0;
                  if (ImGui::Checkbox("##en", &enabled)) {
@@ -639,7 +747,7 @@ index cde406a..441da17 100644
                      } else {
                          mod_note_error(m);
                      }
-@@ -12475,6 +12776,41 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12475,6 +12867,41 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                         f.package_version);
                  }
  
@@ -681,7 +789,7 @@ index cde406a..441da17 100644
                  /* Options of an ENABLED feature are part of the plan, so they
                   * belong here — a divergent option value is exactly the kind
                   * of mismatch that only shows up as a mid-race desync. */
-@@ -12587,10 +12923,12 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -12587,10 +13014,12 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                     s.missing_files_names);
              if (s.local_missing_files > 0) {
                  ImGui::TextColored(col(th.warn),
@@ -697,25 +805,40 @@ index cde406a..441da17 100644
                      s_lobby_files_open = true;
              }
          }
-@@ -12630,7 +12968,7 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
+@@ -12627,10 +13056,11 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
+     if (s.spectator_seats > 0)
+         views[nviews++] = LobbySeatView{s.specs, s.spec_occupied, s.spectator_seats,
+                                         s.spectator_base, true, "S"};
++    const bool characters = np->character_set && character_pixels(m, 1);
      auto seat_table = [&](const char* id, const char* title, int vi, int lo,
                            int hi) {
          if (title) ImGui::TextColored(col(th.text_muted), "%s", title);
 -        if (ImGui::BeginTable(id, 6,
-+        if (ImGui::BeginTable(id, m->has_online_controls ? 7 : 6,
++        if (ImGui::BeginTable(id, (m->has_online_controls ? 7 : 6) + (characters ? 1 : 0),
                                ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                ImGuiTableFlags_SizingStretchProp)) {
              ImGui::TableSetupColumn("##move", ImGuiTableColumnFlags_WidthFixed, px(32));
-@@ -12639,6 +12977,8 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
+@@ -12639,6 +13069,10 @@ static void draw_lobby_seats(LauncherModel* m, const LauncherTheme& th,
                                      ImGuiTableColumnFlags_WidthStretch);
              ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, px(100));
              ImGui::TableSetupColumn("Latency", ImGuiTableColumnFlags_WidthFixed, px(72));
 +            if (m->has_online_controls)
 +                ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, px(92));
++            if (characters)
++                ImGui::TableSetupColumn("Character", ImGuiTableColumnFlags_WidthFixed, px(76));
              ImGui::TableSetupColumn("Kick", ImGuiTableColumnFlags_WidthFixed, px(56));
              ImGui::TableHeadersRow();
              for (int pos = lo; pos < hi; ++pos)
-@@ -13061,10 +13401,7 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -13051,7 +13485,7 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+     if (!np) return;
+     draw_netplay_view(m);
+     /* Keep membership live while the room is up (join/leave/move/kick). */
+-    if (np->pump) np->pump(np->ctx);
++    np_pump(m, np);
+     np_ingest_last_error(m, np);
+     /* Bring-your-own memory card: keep the backend's view of THIS peer's
+      * slot-1 card current (the dashboard can change it while the room is
+@@ -13061,10 +13495,7 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
          if (has_card >= 0) (void)np->memcard_offer_set(np->ctx, has_card, -1);
      }
      /* Before the launch check: PLAY's own gate, announced to the room. */
@@ -727,7 +850,7 @@ index cde406a..441da17 100644
      if (np->launch_pending && np->launch_pending(np->ctx))
          np_try_launch(m);
      if (!np_lobby_seated(m, np)) {
-@@ -13077,6 +13414,17 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -13077,6 +13508,17 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
      LobbySnapshot s;
      np_lobby_snapshot(m, np, &s);
  
@@ -745,7 +868,7 @@ index cde406a..441da17 100644
      const float avail_w = ImGui::GetContentRegionAvail().x;
      const float gap = px(20);
      const float side_w = px(380);
-@@ -13168,6 +13516,11 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -13168,6 +13610,11 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
  
  /* The lobby view's footer band: Leave (left), Mods (beside it), Play (right,
   * host only). Drawn by draw_footer in the fixed band every view shares. */
@@ -757,7 +880,7 @@ index cde406a..441da17 100644
  static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
                                ImVec2 origin, float cta_y, float play_h,
                                float fullw) {
-@@ -13180,6 +13533,13 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13180,6 +13627,13 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
      const float play_w = px(210);
      const float gap = px(10);
  
@@ -771,7 +894,7 @@ index cde406a..441da17 100644
      /* Leave — red, pinned left. */
      const LngColor leave_bg = {0.72f, 0.20f, 0.24f, 1.0f};
      const LngColor leave_hov = {0.84f, 0.28f, 0.32f, 1.0f};
-@@ -13224,7 +13584,22 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13224,7 +13678,22 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
  #else
      (void)mods_w;
  #endif
@@ -795,7 +918,7 @@ index cde406a..441da17 100644
  
      if (s.is_host) {
          /* Require two seated players, without waiting for every open seat.
-@@ -13235,7 +13610,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13235,7 +13704,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
              s.seated_players < 2
                  ? "Waiting for another player to join"
              : s.local_rom_missing
@@ -804,7 +927,7 @@ index cde406a..441da17 100644
              : s.local_missing_files > 0
                  ? "Select the files this lobby's mods need first"
              : s.peers_not_ready > 0
-@@ -13250,7 +13625,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13250,7 +13719,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
                       can_start))
              np_lobby_start(m, np);
          /* Tooltips do not fire on a disabled item unless we allow it. */
@@ -813,7 +936,7 @@ index cde406a..441da17 100644
                   ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
              ImGui::SetTooltip("%s", blocked_why);
      } else if (s.local_rom_missing) {
-@@ -13258,13 +13633,19 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -13258,13 +13727,19 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
           * host's PLAY would be, not after the match has started. */
          const char* noun = (m->rom_noun && m->rom_noun[0]) ? m->rom_noun : "ROM";
          char label[64];
@@ -834,7 +957,16 @@ index cde406a..441da17 100644
      } else {
          ImGui::SetCursorScreenPos(ImVec2(
              origin.x + fullw - play_w,
-@@ -13298,6 +13679,90 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13280,7 +13755,7 @@ static void np_enter_netplay(LauncherModel* m, int mode);
+ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+     const auto* np = np_cb(m);
+     if (!np || !command) return -1;
+-    if (np->pump) np->pump(np->ctx);
++    np_pump(m, np);
+     if (!std::strncmp(command, "panel=", 6)) {
+         if (!m->cartridge_library || !m->cartridge_library->tabbed_room) return -1;
+         if (!std::strcmp(command + 6, "cartridges")) m->netplay_room_tab = 0;
+@@ -13298,6 +13773,101 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
          if (!end || *end || end == command + 10 || count < 1 || count > 64 || !np->chat_count) return -1;
          return np->chat_count(np->ctx) >= count ? 1 : 0;
      }
@@ -900,6 +1032,17 @@ index cde406a..441da17 100644
 +        if (std::sscanf(command + 5, "%d,%d", &from, &to) != 2 || !np->move_member) return -1;
 +        return np->move_member(np->ctx, from, to) == 0 ? 1 : -1;
 +    }
++    if (!std::strncmp(command, "character=", 10)) {   /* 0 automatic, 1, 2 */
++        m->s.online_character = std::atoi(command + 10);
++        return 1;
++    }
++    if (!std::strncmp(command, "see-character=", 14)) {   /* SEAT,CHARACTER: until that player's choice arrived */
++        int seat = 0, want = 0;
++        LobbySnapshot room;
++        if (std::sscanf(command + 14, "%d,%d", &seat, &want) != 2 || seat < 1) return -1;
++        np_lobby_snapshot(m, np, &room);
++        return seat <= room.max_slots && room.occupied[seat - 1] && room.slots[seat - 1].character == want ? 1 : 0;
++    }
 +    if (!std::strncmp(command, "controls", 8)) {
 +        /* controls: open your own slot's; controls-pad=BUTTON,BINDING and
 +         * controls-source=N edit it; controls-done closes it. */
@@ -925,7 +1068,7 @@ index cde406a..441da17 100644
      if (!std::strcmp(command, "leave")) {
          if (!np_lobby_seated(m, np)) return -1;
          np_lobby_leave(m, np);
-@@ -13315,7 +13780,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13315,7 +13885,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
          if (np->input_delay_set)
              (void)np->input_delay_set(np->ctx, m->netplay_lobby_input_delay);
          const int max_slots = np_clamp_host_max_players(m);
@@ -934,7 +1077,7 @@ index cde406a..441da17 100644
          np_enter_netplay(m, 1);
          m->netplay_lan_only = m->netplay_local_room = true;
          m->netplay_lobby_max_slots = max_slots;
-@@ -13332,7 +13797,10 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13332,7 +13902,10 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
              std::strlen(split + 1) >= sizeof(bind)) return -1;
          std::snprintf(room, sizeof(room), "lan:%.*s", (int)(split - (command + 5)), command + 5);
          std::snprintf(bind, sizeof(bind), "%s", split + 1);
@@ -946,7 +1089,7 @@ index cde406a..441da17 100644
          np_enter_netplay(m, 1);
          m->netplay_lan_only = m->netplay_local_room = true;
          m->netplay_lobby_max_slots = np_game_max_players(m, true);
-@@ -13342,7 +13810,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+@@ -13342,7 +13915,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
      if (!std::strncmp(command, "wait-players=", 13)) {
          char* end = nullptr;
          const long count = std::strtol(command + 13, &end, 10);
@@ -955,7 +1098,25 @@ index cde406a..441da17 100644
          return np_lobby_seated(m, np) && np->member_count &&
                 np->member_count(np->ctx) == count ? 1 : 0;
      }
-@@ -14733,10 +15201,10 @@ struct ModFeatureListItem {
+@@ -13741,7 +14314,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+     const auto* np = np_cb(m);
+     /* Same reason as the chooser, plus this page needs the backend live to
+      * notice the sign-in completing. */
+-    if (np && np->pump) np->pump(np->ctx);
++    if (np) np_pump(m, np);
+     const int st = (np && np->account_state) ? np->account_state(np->ctx)
+                                              : RECOMP_LAUNCHER_ACCOUNT_GUEST;
+     const float wrap = px(640);
+@@ -13846,7 +14419,7 @@ void draw_netplay(LauncherModel* m, const LauncherTheme& th) {
+     }
+     if (!m->netplay_list_fresh)
+         np_refresh_lobby_list(m);
+-    if (np->pump) np->pump(np->ctx);
++    np_pump(m, np);
+     np_ingest_last_error(m, np);
+     if (np->launch_pending && np->launch_pending(np->ctx))
+         np_try_launch(m);
+@@ -14733,10 +15306,10 @@ struct ModFeatureListItem {
  // One feature switch for the Mods page and the dashboard's Quick Mods card.
  static void change_mod_feature(LauncherModel* m, const RecompLauncherCModFeature& feature,
                                 bool enabled) {
@@ -969,7 +1130,7 @@ index cde406a..441da17 100644
      if (m->has_bios && m->bios_verify_for_rom_cb)
          launcher_model_refresh_bios_status(m);
  }
-@@ -15370,6 +15838,22 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -15370,6 +15943,22 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                              ImGui::Text("%s %s", resource.label,
                                          ui_text("(optional)"));
                          }
@@ -992,7 +1153,7 @@ index cde406a..441da17 100644
                          if (resource.description[0])
                              ImGui::TextWrapped("%s", resource.description);
                          if (!mod_resource_is_directory(resource)) {
-@@ -16367,7 +16851,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -16367,7 +16956,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
          } else if (m->has_bios && !m->setup_bios_ok) {
              ImGui::SetTooltip("Select a valid BIOS first.");
          } else if (!m->rom_present || strcmp(m->rom_size, "--") == 0) {
@@ -1002,7 +1163,7 @@ index cde406a..441da17 100644
          } else if (m->profile && m->profile->verify.mode == 1 &&
                     (m->verify.verdict == 0 || m->verify.verdict == 3)) {
              ImGui::SetTooltip("Select a verified %s first", noun);
-@@ -16394,7 +16879,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -16394,7 +16984,8 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
              ImGui::PopTextWrapPos();
              ImGui::EndTooltip();
          } else {
@@ -1012,7 +1173,7 @@ index cde406a..441da17 100644
          }
      }
      if (!play_enabled && !launching && ImGui::IsItemClicked() &&
-@@ -17523,16 +18009,22 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+@@ -17523,16 +18114,22 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
      if (m->netplay_supported) {
          const auto* np = np_cb(m);
          const bool seated = np_lobby_seated(m, np);
@@ -1036,7 +1197,7 @@ index cde406a..441da17 100644
          }
      }
  
-@@ -18331,6 +18823,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18331,6 +18928,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
      g_boxart = launcher_texture_load(
          asset(m->boxart_path && m->boxart_path[0] ? m->boxart_path
                                                    : "assets/img/boxart.tga").c_str());
@@ -1045,7 +1206,7 @@ index cde406a..441da17 100644
      g_source_boxart_path.clear();
      if (m->fixed_controller && m->fixed_controller->image_path && m->fixed_controller->image_path[0])
          g_fixed_controller = launcher_texture_load(asset(m->fixed_controller->image_path).c_str());
-@@ -18567,6 +19061,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+@@ -18567,6 +19166,19 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
              card_manager_ui::request_close(true);
          }
  
@@ -1065,6 +1226,76 @@ index cde406a..441da17 100644
          launcher_platform_refresh_metrics(p);
          /* Also when a never-seen emoji was registered last frame: the atlas
           * is static, so it is rebuilt once here, before NewFrame. */
+diff --git a/src/common/backends/imgui/launcher_player_tabs.h b/src/common/backends/imgui/launcher_player_tabs.h
+index 884516c..1209247 100644
+--- a/src/common/backends/imgui/launcher_player_tabs.h
++++ b/src/common/backends/imgui/launcher_player_tabs.h
+@@ -99,6 +99,13 @@ inline int rui_tabs_per_row(int count, int row_len, float width, float gap,
+     return n;
+ }
+ 
++// MMMulti: a control of its own beside every tab, in the same row.
++struct RuiTabSide {
++    float width;
++    void* ctx;
++    void (*draw)(void* ctx, int tab, float width, float height);
++};
++
+ // Draws `count` tabs in rows across `width` at the cursor and returns the
+ // selected tab (0-based) after this frame's input.
+ //
+@@ -113,7 +120,8 @@ inline int rui_tab_rows(const char* id, int count, int selected,
+                         const char* const* labels, const bool* dots,
+                         float width, const RuiPlayerTabsLook& look, int row_len,
+                         int step, const RuiTabIcon* icons = nullptr,
+-                        const ImU32* dot_colours = nullptr) {
++                        const ImU32* dot_colours = nullptr,
++                        const RuiTabSide* side = nullptr) {
+     if (count < 1) return 0;
+     if (count > kRuiTabsMax) count = kRuiTabsMax;
+     if (selected < 0) selected = 0;
+@@ -127,8 +135,10 @@ inline int rui_tab_rows(const char* id, int count, int selected,
+         const float w = rui_tab_label_width(labels[i], icons ? icons[i] : RuiTabIcon::StatusDot);
+         if (w > widest) widest = w;
+     }
+-    const int per_row = rui_tabs_per_row(count, row_len, width, look.gap, widest);
+-    const float tab_w = (width - look.gap * (float)(per_row - 1)) / (float)per_row;
++    const int per_row = rui_tabs_per_row(count, row_len, width, look.gap,
++                                         widest + (side ? side->width + 3.0f : 0.0f));
++    const float tab_w = (width - look.gap * (float)(per_row - 1)) / (float)per_row -
++                        (side ? side->width + 3.0f : 0.0f);
+     const float dot_r = 5.0f, dot_gap = 6.0f;
+     const float text_h = ImGui::GetTextLineHeight();
+ 
+@@ -176,6 +186,10 @@ inline int rui_tab_rows(const char* id, int count, int selected,
+         dl->AddText(ImVec2(x + icon_w + icon_gap,
+                            mn.y + (look.height - text_h) * 0.5f),
+                     sel ? look.text_selected : look.text, labels[i]);
++        if (side) {
++            ImGui::SameLine(0, 3.0f);
++            side->draw(side->ctx, i, side->width, look.height);
++        }
+         ImGui::PopID();
+     }
+     ImGui::PopID();
+@@ -186,7 +200,8 @@ inline int rui_tab_rows(const char* id, int count, int selected,
+ // L1 / R1. Without a map the ports are consecutive. Dots are indexed by tab.
+ inline int rui_player_tabs(int count, int selected, const bool* assigned,
+                            float width, const RuiPlayerTabsLook& look,
+-                           const char* word, const int* ports = nullptr) {
++                           const char* word, const int* ports = nullptr,
++                           const RuiTabSide* side = nullptr) {
+     if (count > kRuiTabsMax) count = kRuiTabsMax;
+     char text[kRuiTabsMax][48];
+     const char* labels[kRuiTabsMax];
+@@ -195,5 +210,6 @@ inline int rui_player_tabs(int count, int selected, const bool* assigned,
+         labels[p] = text[p];
+     }
+     return rui_tab_rows("player_tabs", count, selected, labels, assigned, width,
+-                        look, kRuiPlayerTabsRow, rui_player_tabs_shoulder_step());
++                        look, kRuiPlayerTabsRow, rui_player_tabs_shoulder_step(),
++                        nullptr, nullptr, side);
+ }
 diff --git a/src/common/backends/imgui/launcher_volume.h b/src/common/backends/imgui/launcher_volume.h
 new file mode 100644
 index 0000000..5b6e6bd
@@ -1360,22 +1591,23 @@ index a5485a5..4e1baba 100644
  //   play                                  press PLAY through its normal launch gate
  //   import-save:PATH                      preview selected game's native save (legacy: import SRAM)
 diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
-index 65599cd..d2b824b 100644
+index 65599cd..10a879a 100644
 --- a/src/common/launcher_model.c
 +++ b/src/common/launcher_model.c
-@@ -785,6 +785,11 @@ void launcher_model_init(LauncherModel* m,
+@@ -785,6 +785,12 @@ void launcher_model_init(LauncherModel* m,
          m->custom_content       = game->custom_content;
          m->content_status.progress = -1;
          launcher_model_custom_content_poll(m);
 +        m->rom_card_cb          = game->rom_card_cb;
 +        m->library              = game->game_library;
++        m->character_icon       = game->character_icon;
 +        m->has_online_controls  = game->online_controls && game->settings_bindings;
 +        m->online_extra_first   = game->online_extra_first;
 +        m->online_extra_count   = clampi(game->online_extra_count, 0, RECOMP_LAUNCHER_MAX_ONLINE_EXTRA);
          m->rom_patch_supported  = game->rom_patch_supported != 0;
          m->rom_patch_note       = game->rom_patch_note;
          m->rom_patch_cache_dir  = game->rom_patch_cache_dir;
-@@ -1178,7 +1183,7 @@ void launcher_model_init(LauncherModel* m,
+@@ -1178,7 +1184,7 @@ void launcher_model_init(LauncherModel* m,
                  break;
              }
          }
@@ -1384,7 +1616,7 @@ index 65599cd..d2b824b 100644
                                      sizeof(cached_rom)))
              seeded_rom = cached_rom;
          launcher_model_set_rom(m, seeded_rom);
-@@ -1586,6 +1591,10 @@ static bool lm_has_supported_revision(const LauncherModel* m) {
+@@ -1586,6 +1592,10 @@ static bool lm_has_supported_revision(const LauncherModel* m) {
   * digest, else the legacy fingerprint the game was built from. */
  static void lm_rom_requirement(const LauncherModel* m, char* out, size_t cap) {
      out[0] = '\0';
@@ -1395,7 +1627,7 @@ index 65599cd..d2b824b 100644
      int listed = 0;
      for (int i = 0; i < m->num_rom_revisions; ++i) {
          const RecompLauncherCRomRevision* r = &m->rom_revisions[i];
-@@ -1694,6 +1703,7 @@ static void lm_identify_rom(LauncherModel* m, const uint8_t* buf, size_t n) {
+@@ -1694,6 +1704,7 @@ static void lm_identify_rom(LauncherModel* m, const uint8_t* buf, size_t n) {
      char need[640];
      lm_rom_requirement(m, need, sizeof(need));
      const char* game = m->game_name && m->game_name[0] ? m->game_name : "This game";
@@ -1403,7 +1635,7 @@ index 65599cd..d2b824b 100644
      if (hit) {
          m->rom_verdict = LNG_ROM_WRONG;
          snprintf(m->rom_detail, sizeof(m->rom_detail), "This is %s. %s needs %s.",
-@@ -1892,6 +1902,9 @@ static void lm_adopt_rom(LauncherModel* m, const char* path) {
+@@ -1892,6 +1903,9 @@ static void lm_adopt_rom(LauncherModel* m, const char* path) {
              m->verified_rom_changed_cb(NULL);
          }
      }
@@ -1413,7 +1645,7 @@ index 65599cd..d2b824b 100644
      update_msu1_patch_available(m);
      /* A host whose BIOS lookup sees the image answers again for this one. */
      if (m->has_bios && m->bios_verify_for_rom_cb) launcher_model_refresh_bios_status(m);
-@@ -2271,6 +2284,52 @@ float launcher_model_scroll_into_view(float item_top, float item_bottom,
+@@ -2271,6 +2285,52 @@ float launcher_model_scroll_into_view(float item_top, float item_bottom,
      return 0.0f;
  }
  
@@ -1466,7 +1698,7 @@ index 65599cd..d2b824b 100644
  const char* launcher_model_rom_path(const LauncherModel* m) {
      return m->rom_full;
  }
-@@ -2601,6 +2660,94 @@ void launcher_model_open_config(LauncherModel* m, int player) {
+@@ -2601,6 +2661,94 @@ void launcher_model_open_config(LauncherModel* m, int player) {
      m->view = LNG_VIEW_CONTROLLER;
  }
  
@@ -1561,7 +1793,7 @@ index 65599cd..d2b824b 100644
  bool launcher_model_can_restore_defaults(const LauncherModel* m) {
      return m && m->has_default_settings;
  }
-@@ -6888,10 +7035,11 @@ void launcher_model_reset_assist_bindings(LauncherModel* m) {
+@@ -6888,10 +7036,11 @@ void launcher_model_reset_assist_bindings(LauncherModel* m) {
      if (!m) return;
      if (!m->assist_pad_only)
          for (int i = 0; i < m->assist_binding_count; ++i)
@@ -1577,7 +1809,7 @@ index 65599cd..d2b824b 100644
  void launcher_model_cancel_capture(LauncherModel* m) {
      m->capturing      = false;
 diff --git a/src/common/launcher_model.h b/src/common/launcher_model.h
-index dbda9c4..cb9cd63 100644
+index dbda9c4..949ab06 100644
 --- a/src/common/launcher_model.h
 +++ b/src/common/launcher_model.h
 @@ -520,6 +520,9 @@ typedef struct {
@@ -1590,7 +1822,7 @@ index dbda9c4..cb9cd63 100644
      const RecompLauncherCCustomContentProvider* custom_content;
      char      content_pending_type[RECOMP_LAUNCHER_CONTENT_ID_MAX];
      char      content_pending_source[RECOMP_LAUNCHER_CONTENT_PATH_MAX];
-@@ -904,6 +907,21 @@ typedef struct {
+@@ -904,6 +907,22 @@ typedef struct {
      // Session state: a saved None seat has nothing in its port.
      int       port_pointer_type[LNG_MAX_PLAYERS];
  
@@ -1599,6 +1831,7 @@ index dbda9c4..cb9cd63 100644
 +     * one waits in online_local. launcher_model_close_online_controls stores
 +     * the edit and puts the local row back; it runs before every commit. */
 +    bool      has_online_controls;
++    int     (*character_icon)(const char* rom, int character, uint32_t pixels[256]); /* MMMulti */
 +    int       online_extra_first, online_extra_count;
 +    bool      online_edit;
 +    int       online_edit_slot;
@@ -1612,7 +1845,7 @@ index dbda9c4..cb9cd63 100644
      // rebind capture state machine
      bool      capturing;         // capturing a player button
      int       capture_btn;       // generic index into the active profile's ControllerSpec.buttons[] (0..button_count-1)
-@@ -1032,6 +1050,17 @@ int  launcher_model_autofill_sibling_discs(LauncherModel* m);
+@@ -1032,6 +1051,17 @@ int  launcher_model_autofill_sibling_discs(LauncherModel* m);
  
  // Full path of the currently selected ROM ("" when none).
  const char* launcher_model_rom_path(const LauncherModel* m);
@@ -1630,7 +1863,7 @@ index dbda9c4..cb9cd63 100644
  
  // Effective path returned to the host after a patch was prepared; otherwise
  // the selected stock-ROM path.
-@@ -1093,6 +1122,11 @@ bool launcher_model_custom_content_option_get(const LauncherModel* m,
+@@ -1093,6 +1123,11 @@ bool launcher_model_custom_content_option_get(const LauncherModel* m,
  bool launcher_model_music_choice_get(const LauncherModel* m, int index,
                                       RecompLauncherCMusicChoice* out);
  void launcher_model_open_config(LauncherModel* m, int player);  // -> Controller view
@@ -1770,7 +2003,7 @@ index 9944dc6..2e89657 100644
      // Battery SRAM, one slot, folded into the GAME card like SNES. Shown only
      // for games that pass sram_path (battery-backed titles, e.g. Zelda/Kirby);
 diff --git a/src/netplay/recomp_netplay_host.c b/src/netplay/recomp_netplay_host.c
-index 5ae20d3..e9c62d6 100644
+index 5ae20d3..c27a8a7 100644
 --- a/src/netplay/recomp_netplay_host.c
 +++ b/src/netplay/recomp_netplay_host.c
 @@ -41,6 +41,8 @@
@@ -1884,7 +2117,55 @@ index 5ae20d3..e9c62d6 100644
    (void)rnet_lan_beacon_publish_tick(g_beacon_pub);
  }
  
-@@ -764,9 +831,22 @@ static const RNetLobbyMatchCaps *room_caps(void)
+@@ -600,6 +667,11 @@ static void fill_caps_mods(RNetLobbyMatchCaps *caps)
+  * server asks is possession. Which of them actually RUN is the host's plan to
+  * decide, and a peer that owns a mod it has switched off can still play in a
+  * lobby that requires it. */
++/* MMMulti: the chosen character travels as one more row of the offer, which the
++ * server passes to everybody in the room. No plan asks for it. */
++#define CHARACTER_ROW "mmmulti.character."
++static int g_character;
++
+ static int mod_offer_rows(RNetLobbyModPkg *out, int max, void *ctx)
+ {
+   RNetLobbyModPkg rows[RNET_LOBBY_MAX_MODS];
+@@ -636,6 +708,12 @@ static int mod_offer_rows(RNetLobbyModPkg *out, int max, void *ctx)
+                                   (uint32_t)sizeof(out[o].nf));
+     o++;
+   }
++  if (g_character && o < max) {
++    memset(&out[o], 0, sizeof(out[o]));
++    snprintf(out[o].id, sizeof(out[o].id), CHARACTER_ROW "%d", g_character);
++    snprintf(out[o].ver, sizeof(out[o].ver), "1");
++    o++;
++  }
+   return o;
+ }
+ 
+@@ -652,6 +730,7 @@ static void reannounce_offer_on_change(void)
+ {
+   static unsigned s_tick;
+   static int s_primed;
++  static int s_character;
+   static char s_last[RNET_LOBBY_MAX_MODS * (RNET_LOBBY_MOD_ID_LEN +
+                                             RNET_LOBBY_MOD_FEATS_LEN + 2)];
+   char now[sizeof(s_last)];
+@@ -662,8 +741,14 @@ static void reannounce_offer_on_change(void)
+ 
+   if (!rnet_lobby_in_lobby()) {
+     s_primed = 0;
++    s_character = 0;
+     return;
+   }
++  /* MMMulti: a newly chosen character, the host's too. */
++  if (s_character != g_character && !rnet_lobby_local_is_spectator()) {
++    (void)rnet_lobby_set_ready(rnet_lobby_local_ready() ? 1 : 0);
++    s_character = g_character;
++  }
+   /* The host checks its own files locally; only a guest's offer is read. */
+   if (!g_mods || !g_mods->missing_files || rnet_lobby_is_host() ||
+       rnet_lobby_local_is_spectator())
+@@ -764,9 +849,22 @@ static const RNetLobbyMatchCaps *room_caps(void)
  {
    static RNetLobbyMatchCaps caps;
    RNetLanLobby state;
@@ -1908,7 +2189,7 @@ index 5ae20d3..e9c62d6 100644
      if (!g_hosting_lan && !g_joined_direct) (void)read_lan(&state);
      caps.valid = 1;
      caps.rollback = state.rollback;
-@@ -1217,6 +1297,11 @@ static void arm_lan_launch(const RNetLanLobby *state)
+@@ -1217,6 +1315,11 @@ static void arm_lan_launch(const RNetLanLobby *state)
    }
  }
  
@@ -1920,7 +2201,7 @@ index 5ae20d3..e9c62d6 100644
  int recomp_netplay_host_init(const RecompNetplayHostHooks *hooks)
  {
    RNetLobbyConfig cfg;
-@@ -1224,7 +1309,7 @@ int recomp_netplay_host_init(const RecompNetplayHostHooks *hooks)
+@@ -1224,7 +1327,7 @@ int recomp_netplay_host_init(const RecompNetplayHostHooks *hooks)
      return -1;
    memset(&g_h, 0, sizeof(g_h));
    g_h = *hooks;
@@ -1929,7 +2210,7 @@ index 5ae20d3..e9c62d6 100644
  #if !defined(RUI_HAVE_LAN_ROOM)
    if(g_h.lan_max_players)return -1;
  #endif
-@@ -1308,6 +1393,9 @@ void recomp_netplay_host_shutdown(void)
+@@ -1308,6 +1411,9 @@ void recomp_netplay_host_shutdown(void)
  
  void recomp_netplay_host_prepare_rematch(void)
  {
@@ -1939,7 +2220,7 @@ index 5ae20d3..e9c62d6 100644
  #if defined(RUI_HAVE_LAN_ROOM)
    if(room4_active()){room4_rematch();return;}
  #endif
-@@ -1355,6 +1443,25 @@ void recomp_netplay_host_begin_soft_return(RecompLauncherCGameInfo *gi,
+@@ -1355,6 +1461,25 @@ void recomp_netplay_host_begin_soft_return(RecompLauncherCGameInfo *gi,
    }
  }
  
@@ -1965,7 +2246,19 @@ index 5ae20d3..e9c62d6 100644
  int recomp_netplay_host_leave(void)
  {
    int rc;
-@@ -3381,10 +3488,11 @@ static void host_caps_watch_step(void)
+@@ -1992,6 +2117,11 @@ static int cb_member_get(void *ctx, int index,
+   }
+   snprintf(out->display_name, sizeof(out->display_name), "%s",
+            member.display_name);
++  {
++    char chosen[8];
++    if (rnet_lobby_member_offer_find(index, CHARACTER_ROW, chosen, sizeof(chosen)))
++      out->character = atoi(chosen);
++  }
+   out->latency_ms = rnet_lobby_member_latency_ms(member.slot);
+   out->mod_readiness_valid =
+       rnet_lobby_member_mod_readiness(index, &out->mods_missing,
+@@ -3381,10 +3511,11 @@ static void host_caps_watch_step(void)
   *
   * Only ever toward the host's set, only for a guest, and only when it
   * actually differs. */
@@ -1978,7 +2271,7 @@ index 5ae20d3..e9c62d6 100644
    const RNetLobbyMatchCaps *caps;
    char want[1024];
    char reason[160];
-@@ -3411,8 +3519,11 @@ static void mod_set_sync_step(void)
+@@ -3411,8 +3542,11 @@ static void mod_set_sync_step(void)
    mods_set_cosmetic_allow(caps->mod_cosmetic_allow);
    if (!caps->mod_set[0])
      return;
@@ -1991,7 +2284,7 @@ index 5ae20d3..e9c62d6 100644
  
    /* Back to the canonical newline form the runtime speaks. */
    if (mod_set_from_wire(caps->mod_set, want, sizeof(want)) != 0)
-@@ -3430,8 +3541,11 @@ static void mod_set_sync_step(void)
+@@ -3430,8 +3564,11 @@ static void mod_set_sync_step(void)
      /* The set changed, so what we announce has changed with it. */
      if (!g_joined_lan) (void)rnet_lobby_set_ready(1);
    } else {
@@ -2006,7 +2299,7 @@ index 5ae20d3..e9c62d6 100644
  }
  
 diff --git a/src/netplay/recomp_netplay_lan_room.inc b/src/netplay/recomp_netplay_lan_room.inc
-index 894422d..a90329e 100644
+index 894422d..436249b 100644
 --- a/src/netplay/recomp_netplay_lan_room.inc
 +++ b/src/netplay/recomp_netplay_lan_room.inc
 @@ -18,17 +18,31 @@ static unsigned r4_chat_head,r4_chat_count,r4_chat_sequence;
@@ -2224,7 +2517,7 @@ index 894422d..a90329e 100644
    snprintf(r4_adopted_set,sizeof(r4_adopted_set),"%s",room->mod_set);r4_adopt_failed=0;
    if(mod_set_from_wire(room->mod_set,want,sizeof(want))!=0){r4_adopt_failed=1;return;}
    reason[0]=0;
-@@ -150,20 +257,35 @@ static void room4_mod_sync(void) {
+@@ -150,20 +257,36 @@ static void room4_mod_sync(void) {
      fprintf(stderr,"netplay: matched the host's mod configuration:\n%s",want);
    } else {
      r4_adopt_failed=1;
@@ -2260,11 +2553,12 @@ index 894422d..a90329e 100644
 +  }
 +  if(status<0){room4_lost(status);return;}
 +  r4_reopen=0;
++  rnet_lan_room_set_character(r4_peer,g_character);
 +  room4_swap_step();
    r4_last=*rnet_lan_room_state(r4_peer);room4_publish();room4_mod_sync();
    if(r4_start_configuration) {
      if(r4_last.configuration!=r4_start_configuration || host_now_ms()>=r4_start_deadline) {
-@@ -206,15 +328,25 @@ static int room4_member_get(void* ctx,int index,RecompLauncherCNetplayMember* ou
+@@ -206,15 +329,26 @@ static int room4_member_get(void* ctx,int index,RecompLauncherCNetplayMember* ou
    const RNetLanRoom* room;int i,local;
    if(!r4_active)return cb_member_get(ctx,index,out);if(!out||index<0)return 0;room=room4_state();
    local=r4_peer?rnet_lan_room_local_slot(r4_peer):-1;
@@ -2273,6 +2567,7 @@ index 894422d..a90329e 100644
 +  for(i=0;i<room->max_slots;++i)if(room->member[i].id && room4_seat(room,i)>=0 && index--==0) {
 +    memset(out,0,sizeof(*out));out->slot=room4_seat(room,i);out->ready=(room->ready_mask&(1u<<i))!=0;
      out->is_host=i==room->host_slot;out->is_local=i==local;out->latency_ms=rnet_lan_room_member_rtt(r4_peer,i);
++    out->character=(int)room->member[i].character;
      snprintf(out->display_name,sizeof(out->display_name),"%s",room->member[i].name);return 1;
    }
    return 0;
@@ -2294,7 +2589,7 @@ index 894422d..a90329e 100644
  static int room4_kick(void* ctx,int slot){return r4_active?rnet_lan_room_kick(r4_peer,slot):cb_kick_member(ctx,slot);}
  static int room4_local_ready(void* ctx) {
    int local;if(!r4_active)return cb_local_ready(ctx);local=rnet_lan_room_local_slot(r4_peer);
-@@ -235,7 +367,7 @@ static void room4_launch_gate(void* ctx,int can_launch) {
+@@ -235,7 +369,7 @@ static void room4_launch_gate(void* ctx,int can_launch) {
    if(g_mods && g_mods->check_set)ready=ready && g_mods->check_set(g_mods->ctx,want,reason,sizeof(reason))==0;
    else if(room->mod_set[0])ready=0;
    /* The host's set could not be taken (a dependency this peer lacks): say so. */
@@ -2303,7 +2598,7 @@ index 894422d..a90329e 100644
    /* One reliable request per policy/configuration change: repeated frames
     * must not replace a pending seat-move request or flood the room. */
    if(ready!=r4_gate_ready || room->configuration!=r4_gate_configuration) {
-@@ -247,6 +379,7 @@ static void room4_launch_gate(void* ctx,int can_launch) {
+@@ -247,6 +381,7 @@ static void room4_launch_gate(void* ctx,int can_launch) {
  static int room4_start(void* ctx,const RecompLauncherCSettings* settings) {
    int status;
    if(!r4_active)return cb_request_start(ctx,settings);
@@ -2311,7 +2606,7 @@ index 894422d..a90329e 100644
    status=rnet_lan_room_start(r4_peer);
    /* PLAY may just have settled Auto D/P, invalidating the old ready mask.
     * Finish this click after every peer verifies that exact new configuration.
-@@ -264,7 +397,7 @@ static int room4_launch_pending(void* ctx) {
+@@ -264,7 +399,7 @@ static int room4_launch_pending(void* ctx) {
  }
  static void room4_clear_launch(void* ctx){if(!r4_active)cb_clear_launch_pending(ctx);}
  static int room4_fill_launch(void* ctx,RecompLauncherCNetplayLaunch* out) {
@@ -2320,7 +2615,7 @@ index 894422d..a90329e 100644
    if(!r4_active)return cb_fill_launch(ctx,out);if(!out)return 0;
    if(r4_launch.enabled){*out=r4_launch;return !g_h.launch_prepare || g_h.launch_prepare(g_h.ctx,out);}
    if(!rnet_lan_room_launch_ready(r4_peer))return 0;
-@@ -273,14 +406,14 @@ static int room4_fill_launch(void* ctx,RecompLauncherCNetplayLaunch* out) {
+@@ -273,14 +408,14 @@ static int room4_fill_launch(void* ctx,RecompLauncherCNetplayLaunch* out) {
    for(i=0;i<room->max_slots;++i)if(room->member[i].id)seats[count++]=i;
    plan_session_slots(seats,count,room->host_slot,local,r4_host,&plan);
    memset(&r4_launch,0,sizeof(r4_launch));r4_launch.enabled=1;r4_launch.local_slot=plan.local_slot;
@@ -2337,7 +2632,7 @@ index 894422d..a90329e 100644
  static int room4_create_max(void* ctx,int lan){return lan?g_h.lan_max_players:cb_create_max_slots(ctx,lan);}
  static int room4_caps(int delay,int rollback,int prediction,int variant) {
    return rnet_lan_room_set_caps(r4_peer,delay,rollback,prediction,variant,room4_state()->mod_set);
-@@ -302,18 +435,39 @@ static int room4_chat_get(void* ctx,int index,RecompLauncherCNetplayChatMessage*
+@@ -302,18 +437,41 @@ static int room4_chat_get(void* ctx,int index,RecompLauncherCNetplayChatMessage*
    if(!out || index<0 || (unsigned)index>=r4_chat_count)return 0;
    *out=r4_chat[(r4_chat_head+(unsigned)index)%64];return 1;
  }
@@ -2367,6 +2662,7 @@ index 894422d..a90329e 100644
 +static int room4_swap_respond(void* ctx,int accept){return r4_active?(r4_host?room4_swap_answer(accept):-1):cb_seat_swap_respond(ctx,accept);}
 +static int room4_swap_outgoing(void* ctx){return r4_active?r4_swap_state:cb_seat_swap_outgoing(ctx);}
 +static void room4_swap_clear(void* ctx){if(!r4_active)cb_seat_swap_clear(ctx);else if(r4_swap_state!=1)r4_swap_state=0;}
++static void room4_character(void* ctx,int character){(void)ctx;g_character=character;}
 +static const char* room4_plan(void* ctx) {
 +  const RNetLobbyMatchCaps* caps;(void)ctx;
 +  if(r4_active)return room4_state()->mod_set;
@@ -2380,10 +2676,11 @@ index 894422d..a90329e 100644
    callbacks.kick_member=room4_kick;callbacks.local_ready=room4_local_ready;callbacks.all_ready=room4_all_ready;callbacks.set_ready=room4_ready;
 -  callbacks.local_launch_gate_set=room4_launch_gate;
 +  callbacks.local_launch_gate_set=room4_launch_gate;callbacks.room_plan=g_h.ready_button?room4_plan:NULL;
++  callbacks.character_set=room4_character;
    callbacks.request_start=room4_start;callbacks.launch_pending=room4_launch_pending;callbacks.clear_launch_pending=room4_clear_launch;
    callbacks.fill_launch=room4_fill_launch;callbacks.lobby_max_slots=room4_max_slots;callbacks.create_max_slots=room4_create_max;
    callbacks.input_delay_get=room4_delay_get;callbacks.input_delay_set=room4_delay_set;
-@@ -322,7 +476,8 @@ static const RecompLauncherCNetplayCallbacks* room4_callbacks(void) {
+@@ -322,7 +480,8 @@ static const RecompLauncherCNetplayCallbacks* room4_callbacks(void) {
    callbacks.session_variant_get=room4_variant_get;callbacks.session_variant_set=room4_variant_set;
    callbacks.lobby_allow_spectators=room4_no_gallery;callbacks.host_can_spectate=room4_no_host_gallery;
    callbacks.chat_count=room4_chat_count;callbacks.chat_send=room4_chat_send;callbacks.chat_get=room4_chat_get;
@@ -2395,7 +2692,7 @@ index 894422d..a90329e 100644
    callbacks.seat_swap_outgoing=room4_swap_outgoing;callbacks.seat_swap_clear=room4_swap_clear;return &callbacks;
  }
 diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
-index 7315463..cf72de2 100644
+index 7315463..b56e8ba 100644
 --- a/src/recomp_launcher.h
 +++ b/src/recomp_launcher.h
 @@ -77,7 +77,7 @@ extern "C" {
@@ -2425,7 +2722,15 @@ index 7315463..cf72de2 100644
  typedef struct RecompLauncherCNetplayLobby {
      char lobby_id[40];
      char name[64];
-@@ -907,6 +918,11 @@ typedef struct RecompLauncherCNetplayCallbacks {
+@@ -157,6 +168,7 @@ typedef struct RecompLauncherCNetplayOnlinePlayer {
+ 
+ typedef struct RecompLauncherCNetplayMember {
+     int  slot;
++    int  character;      /* MMMulti: Settings.online_character of this player */
+     char display_name[64];
+     /* Opaque, stable id for the ACCOUNT behind this player; "" for a guest.
+      *
+@@ -907,6 +919,14 @@ typedef struct RecompLauncherCNetplayCallbacks {
      /* Optional (append-only): the caption of the session-variant selector;
       * NULL or "" = "Connection type". */
      const char* (*session_variant_title)(void* ctx);
@@ -2434,19 +2739,26 @@ index 7315463..cf72de2 100644
 +     * press it (local_launch_gate_set), and a change of this text takes every
 +     * Ready back. NULL = guests are ready on their own, as before. */
 +    const char* (*room_plan)(void* ctx);
++    /* Optional (append-only), MMMulti: this player's Settings.online_character,
++     * repeated while in a room. Members then carry theirs. */
++    void (*character_set)(void* ctx, int character);
  } RecompLauncherCNetplayCallbacks;
  
  /* recomp_launcher_run_window honours RECOMP_NETPLAY_LAUNCH through
-@@ -1871,6 +1887,8 @@ struct RecompLauncherCSettings {
+@@ -1871,6 +1891,12 @@ struct RecompLauncherCSettings {
      /* Host-defined bundled MSU pack ID; empty means the custom path above.
       * Only used by hosts supplying GameInfo.msu1_packs. */
      char msu1_pack[64];
 +    /* MMMulti: see RecompLauncherCOnlineControls. */
 +    RecompLauncherCOnlineControls online_controls[RECOMP_LAUNCHER_MAX_PLAYERS];
++    /* MMMulti (GameInfo.character_icon): 0 automatic (odd players the first
++     * character, even ones the second), 1 the first, 2 the second. */
++    int player_character[RECOMP_LAUNCHER_MAX_PLAYERS];
++    int online_character;
  };
  #define RECOMP_LAUNCHER_HAS_PLAYER_GAMEPAD_IDENTITY 1
  #define RECOMP_LAUNCHER_HAS_ZAPPER_SETTINGS 1
-@@ -3190,7 +3208,40 @@ typedef struct RecompLauncherCGameInfo {
+@@ -3190,7 +3216,44 @@ typedef struct RecompLauncherCGameInfo {
      /* PSX: the host implements pad_mode 4 (RECOMP_LAUNCHER_PAD_MODE_ANALOG_HOLD,
       * a DualShock held in analog mode). 0 hides that Type. Appended. */
      int has_analog_hold_mode;
@@ -2463,6 +2775,10 @@ index 7315463..cf72de2 100644
 +     * online_extra_first + slot * online_extra_count ... belong to one player
 +     * and are part of that slot's set. Needs settings_bindings. */
 +    int online_controls, online_extra_first, online_extra_count;
++    /* MMMulti: two characters to choose from. Fills 16x16 pixels (0xAARRGGBB)
++     * of character 0 or 1 for the verified ROM; 0 = no picture, then nothing is
++     * offered. NULL = no choice of character. */
++    int (*character_icon)(const char* verified_path, int character, uint32_t pixels[256]);
  } RecompLauncherCGameInfo;
 +
 +enum {

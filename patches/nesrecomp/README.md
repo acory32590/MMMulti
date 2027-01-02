@@ -113,6 +113,11 @@ ones who play Proto Man, and a bit for the ones who left. Everything reads it.
   `g_nes_seats.left` on the same frame on every computer. Five seconds of silence
   count as leaving. The match ends when the host leaves or one player remains, and
   always with the relay server. Offline, `--player-left FRAME:PLAYER` does the same.
+- **Characters** (2027-01-02): `PlayerNCharacter` and `OnlineCharacter` in
+  `config.ini` (`auto`, `megaman`, `protoman`), set in the launcher. The program
+  draws the pictures itself: `cyc_title_character_icon`, in
+  `games/characters.c`. In LAN rooms, `rnet_lan_room_set_character` takes
+  nobody's Ready back.
 - **LAN rooms** hold eight players. One seat more stays hidden, as before: two
   taken seats trade through it.
 

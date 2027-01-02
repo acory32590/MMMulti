@@ -77,7 +77,8 @@ Only these versions of the games work. The CRC32 is of the ROM without its
 **Playing online:** everyone needs the same MMMulti release and their own ROM of
 the game. Internet lobbies may ask you to sign in with Discord; local network
 play doesn't. In the lobby, open **Controls** in your row and press Done; then
-guests press **Ready**, and the host can press Play. With three or more players,
+guests press **Ready**, and the host can press Play. The button under **Character**
+switches you between Mega Man and Proto Man. With three or more players,
 the others play on when a guest leaves. The match ends when the host leaves.
 
 **Changing games:** open the in-game menu, choose System, then **Return to
