@@ -175,7 +175,7 @@ const unsigned cyc_title_count = ${count};
     set(NESRECOMP_CYC_MODS_SUBDIR "/${primary}")
     nesrecomp_add_cycle_game(${target}
         ROM "${rom}" GAME_CONFIG "${config}" ${seed_args}
-        GAME_ID "${id}" PLAYERS 2 REGION NTSC ${no_rom_art}
+        GAME_ID "${id}" PLAYERS 8 REGION NTSC ${no_rom_art}
         ${option_args}
         HOST_EXTRAS ${all_sources} "${CMAKE_BINARY_DIR}/generated/titles.c")
     target_include_directories(${target} PRIVATE ${includes} "${CMAKE_BINARY_DIR}/generated"

@@ -30,6 +30,7 @@ git -C nesrecomp checkout 5f75feebe70be032e3f6f6a9c5824dbf70c65560
 git -C nesrecomp submodule update --init --recursive
 git -C nesrecomp apply "$PWD/patches/nesrecomp/mm2-coop.patch"
 git -C nesrecomp apply "$PWD/patches/nesrecomp/titles.patch"
+git -C nesrecomp/lib/recomp-net apply "$PWD/patches/nesrecomp/recomp-net.patch"
 
 git clone https://github.com/RetroPortingToolKit/recomp-ui recomp-ui
 git -C recomp-ui checkout cd56e05b7fc41c590b3fc583800bcbc881ae7f74

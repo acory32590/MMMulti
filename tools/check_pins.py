@@ -85,7 +85,7 @@ def check(name, pin):
     _, head = git(path, 'rev-parse', 'HEAD')
     if head != pin['commit']:
         problems.append(f'at {head[:12]}, pinned {pin["commit"][:12]}')
-    _, tree = git(path, 'ls-tree', pin['commit'])
+    _, tree = git(path, 'ls-tree', '-r', pin['commit'])
     links = {line.split('\t')[1]: line.split()[2] for line in tree.splitlines() if line.split()[1] == 'commit'}
     for sub, want in pin.get('submodules', {}).items():
         if links.get(sub) != want:
