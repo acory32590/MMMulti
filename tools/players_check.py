@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROMS = {f'mm{n}': ROOT / 'base roms' / f'Mega Man{"" if n == 1 else f" {n}"} (USA).nes' for n in range(1, 7)}
 PACKAGE = {f'mm{n}': f'mega-man-{"" if n == 1 else f"{n}-"}usa.coop' for n in range(1, 7)}
-LOG = {'mm2': ['--mm2bp-log']}
+LOG = {'mm2': ['--mm2bp-log'], 'mm3': ['--mm3-coop-log']}
 # First frame of random play, a little after every player has landed.
 PLAY = 2300
 
@@ -89,7 +89,8 @@ def main():
             (one, c1, ms), (two, c2, _) = [j.result() for j in pair]
             rams = [(f / 'mem.txt').read_bytes() if (f / 'mem.txt').exists() else None for f in (one, two)]
             state = (one / 'state.json').read_text(errors='replace').strip().splitlines()[-1:] if (one / 'state.json').exists() else []
-            state = json.loads(state[0]).get('coop', {}) if state else {}
+            state = json.loads(state[0]) if state else {}
+            state = state.get('coop', state)
             notes = []
             if c1 or c2:
                 notes.append(f'exit codes {c1}, {c2}')

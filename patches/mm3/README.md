@@ -38,6 +38,34 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 `mm3_coop.c`, `cycle_extras.c`, `mm3_net.c` and the co-op `manifest.toml`. Checked by
 `tools/shared_view_check.py`.
 
+**Up to eight players** (plan 9, 2027-01-02). Every list of two players now has
+eight places, and every "the other player" goes over all others, as in Mega
+Man 2. With two players the stage plays as before, frame by frame.
+
+- **Who plays** comes from the engine's list of players (`g_nes_seats`). The
+  co-op mod's "Player one character" option is gone; a saved one is ignored.
+- **A stage starts** with three or more players side by side, on solid ground.
+- **Bars and labels** are drawn between the background and the sprites. Places
+  and labels are shared by all games: `coop_cue.h` in the nesrecomp patch.
+- **Camera:** the middle between the two outermost players.
+- **"Wait for everyone"** and the teleporters need every living player who hasn't
+  withdrawn. The first to reach an exit waits out of sight, and so does everyone
+  who follows to the same one; at another exit they are only held.
+- **Enemies** test every player in turn with the original's own collision code.
+  A player can ride any other player's Rush; the nearest one counts.
+- **Separate E-tanks** (new option, on by default, `--coop-separate-etanks`):
+  a tank goes to who picks it up. Everybody keeps their own from stage to stage;
+  after a password or a new game all start with the game's own number.
+- **Pause menu:** only its owner's, marked "P3" and so on with three or more.
+- **No sprite flicker** is always on in co-op.
+- **A player who left** an online match beams out and doesn't return. If everyone
+  else is defeated at that moment, the stage starts again for them.
+- **Title and menus:** both of two players steer them, as before; with more, the
+  first one does.
+- Versions: netplay settings 4, co-op save-state records `CP03`, `CL02`, `HP02`,
+  `EW02`, `CM03` and `VP03`. Older co-op save states are refused.
+- The tests are in `tests/coop/many.py`.
+
 ## Co-op fixes
 
 | Fix | Where | Cause |

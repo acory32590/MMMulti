@@ -113,7 +113,7 @@ class MM3Hall(Hall):
     """Wily 4, screen 8. The teleporter at the bottom left leads to screen 14."""
     log, poke, hall, room, first = '--mm3-coop-log', '--coop-test-poke', 8, 14, 1
     set, go, there, fight, back = 7440, 7450, 7760, (7840, 8600), {0x360: 32, 0x3C0: 180, 0x3E0: 0}
-    flags = [x for s, px in ((1, 100), (2, 140)) for a, v in {0x360: px, 0x380: 8, 0x3C0: 180, 0x3E0: 0, 0x300: 0x80}.items()
+    flags = [x for s, px in ((1, 100), *((s, 140) for s in range(2, 9))) for a, v in {0x360: px, 0x380: 8, 0x3C0: 180, 0x3E0: 0, 0x300: 0x80}.items()
              for x in ('--coop-test-poke', f'7347:{s}:{a:X}:{v:X}')]
     health = staticmethod(lambda n: {0xA2: 0x80 | n})
     tube, out = {0x360: 48, 0x3C0: 180}, {0xA2: 0x80}
