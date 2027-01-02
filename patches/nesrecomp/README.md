@@ -120,6 +120,20 @@ ones who play Proto Man, and a bit for the ones who left. Everything reads it.
   nobody's Ready back.
 - **LAN rooms** hold eight players. One seat more stays hidden, as before: two
   taken seats trade through it.
+- **More processor time for a game:** `cyc_set_extra_scanlines` takes up to 786
+  lines a frame (was 262). Mega Man 6 needs it with five or more players.
+- **Online players drifting apart** (2027-01-02), found by making every copy guess
+  wrong on purpose. Two causes, both fixed:
+  - The rollback driver corrects one wrong guess at a time. While one
+    correction waited, the game could run so far that the next one was no longer
+    possible, and it was dropped. Now the game waits for the correction, two
+    seconds at most (`rb_owed_guard` in `rnet_rb_driver.c`).
+  - The captured background picture (`cyc.background`, Mega Man 3 to 6)
+    counted as part of the game's state. Replayed frames aren't drawn, so the picture
+    differed and a good correction was refused. It is a presentation record now.
+- **`--replay-test EVERY:LENGTH[:DIR]`** goes back and replays frames all the
+  time, offline. `tools/replay_check.py` uses it to compare every saved part
+  with a run that never went back.
 
 ## Refresh a patch
 

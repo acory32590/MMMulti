@@ -12,6 +12,35 @@ MMMulti's own and are not sent upstream.
 game. "L/R weapon
 switching" is now "Quick weapon switching", as in the other games.
 
+## Up to eight players
+
+Plan 9, 2027-01-02. Every list of two players now has eight places, and every
+"the other player" goes over all others, as in Mega Man 1 to 3.
+
+- **Who plays** comes from the engine's list of players (`g_nes_seats`). The
+  co-op mod's "Player one character" option is gone; a saved one is ignored.
+- **Bars and labels** are drawn between the background and the sprites. Places
+  and labels are shared by all games: `coop_cue.h` in the nesrecomp patch.
+- **Camera:** the middle between the two outermost players.
+- **"Wait for everyone"** and the teleporters need every living player who hasn't
+  withdrawn. The hint at a teleporter names who is missing ("WAIT FOR P2 P4").
+- **Separate E-tanks** (new option, on by default): each player has their own
+  number (`$6A1`). After a password or a new game everybody starts with the
+  game's number.
+- **Pause menu:** only its owner's, marked "P3" and so on with three or more.
+- **No sprite flicker** is always on in co-op.
+- **More processor time:** with three or more players the game always gets the
+  extra time that "Slowdown reduction" gives, and with five or more three
+  times as much during a stage (`mm6_host_lines` in `mm6_host.c`). Without it,
+  eight players cost the game one frame in eight.
+- **A player who left** an online match beams out and doesn't return.
+- **Rematch bosses:** everybody is shown during a boss's entrance. Before, also
+  with two players, only one was. Players arrive away from the spot where the
+  boss lands (`safe_arrival_at` in `mm6_coop.c`).
+- Versions: netplay settings 4, co-op save-state records `M6C8`, `M6N8` and
+  `M6H8`. Older co-op save states are refused.
+- The tests are in `tools/many_players_check.py`.
+
 ## Co-op options
 
 Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).

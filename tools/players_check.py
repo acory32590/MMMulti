@@ -23,7 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROMS = {f'mm{n}': ROOT / 'base roms' / f'Mega Man{"" if n == 1 else f" {n}"} (USA).nes' for n in range(1, 7)}
 PACKAGE = {f'mm{n}': f'mega-man-{"" if n == 1 else f"{n}-"}usa.coop' for n in range(1, 7)}
-LOG = {'mm2': ['--mm2bp-log'], 'mm3': ['--mm3-coop-log'], 'mm1': ['--coop-report']}
+LOG = {'mm2': ['--mm2bp-log'], 'mm3': ['--mm3-coop-log'], 'mm1': ['--coop-report'], 'mm6': ['--mm6-controls-log'],
+       'mm4': ['--mm4-controls-log'], 'mm5': ['--mm5-log']}
 # First frame of random play, a little after every player has landed.
 PLAY = 2300
 

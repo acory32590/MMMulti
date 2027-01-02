@@ -117,6 +117,8 @@ python tools/players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/play
 python tools/many_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/many-players
 python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-players --games mm2
 python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-leave --games mm2 --players 4 --leave 3
+python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-replay --players 4 --guess-wrong 15
+python tools/replay_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/replay
 ```
 
 The first runs a game's own automated checks, the second compares two runs

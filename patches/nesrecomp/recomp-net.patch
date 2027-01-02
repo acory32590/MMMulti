@@ -97,6 +97,1179 @@ index 3e2723c..18612c7 100644
  /* Bit i = rnet_session_peer_slot_disconnected(s, i, timeout_ms). */
  rnet_u32 rnet_session_disconnected_peers(const RNetSession *s, rnet_u64 timeout_ms);
  
+diff --git a/rb_driver_test_3seat-behind_seat0.log b/rb_driver_test_3seat-behind_seat0.log
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/rb_driver_test_3seat-behind_seat1.log b/rb_driver_test_3seat-behind_seat1.log
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/rb_driver_test_3seat-behind_seat2.log b/rb_driver_test_3seat-behind_seat2.log
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/rb_driver_test_3seat-loopback_seat0.log b/rb_driver_test_3seat-loopback_seat0.log
+deleted file mode 100644
+index 68587a6..0000000
+--- a/rb_driver_test_3seat-loopback_seat0.log
++++ /dev/null
+@@ -1,78 +0,0 @@
+-rbe: FORCE MISPREDICT every 45 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=3 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: peer identity matches (seat 1: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: peer identity matches (seat 2: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: peer confirmed the mod set (seat 1)
+-rb_test: peer confirmed the mod set (seat 2)
+-rb_test: RB boot digest agreed (16f1963a) with every peer
+-rbe: forced late row slot=1 sim=23 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=23 load=23 target=23 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=23..23 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=2 sim=45 (invent + corrupt)
+-rbe: RESIM episode #2 initiator slot=2 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=68 (invent + corrupt)
+-rbe: forced late row slot=2 sim=90 (invent + corrupt)
+-rbe: RESIM episode #3 initiator slot=2 mismatch=90 load=90 target=90 (rewind 1 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=113 (invent + corrupt)
+-rbe: RESIM episode #4 initiator slot=1 mismatch=113 load=113 target=113 (rewind 1 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=113..113 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=2 sim=135 (invent + corrupt)
+-rbe: RESIM episode #5 initiator slot=2 mismatch=135 load=135 target=135 (rewind 1 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=158 (invent + corrupt)
+-rbe: RESIM episode #6 initiator slot=1 mismatch=158 load=158 target=158 (rewind 1 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=158..158 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=2 sim=180 (invent + corrupt)
+-rbe: RESIM episode #7 initiator slot=2 mismatch=180 load=180 target=180 (rewind 1 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=203 (invent + corrupt)
+-rbe: forced late row slot=2 sim=225 (invent + corrupt)
+-rbe: RESIM episode #8 initiator slot=2 mismatch=225 load=225 target=225 (rewind 1 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=248 (invent + corrupt)
+-rbe: RESIM episode #9 initiator slot=1 mismatch=248 load=248 target=248 (rewind 1 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=248..248 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=2 sim=270 (invent + corrupt)
+-rbe: RESIM episode #10 initiator slot=2 mismatch=270 load=270 target=270 (rewind 1 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=293 (invent + corrupt)
+-rbe: RESIM episode #11 initiator slot=1 mismatch=293 load=293 target=293 (rewind 1 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=293..293 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=2 sim=315 (invent + corrupt)
+-rbe: RESIM episode #12 initiator slot=2 mismatch=315 load=315 target=315 (rewind 1 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=338 (invent + corrupt)
+-rbe: RESIM episode #13 initiator slot=1 mismatch=338 load=338 target=338 (rewind 1 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=338..338 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=2 sim=360 (invent + corrupt)
+-rbe: RESIM episode #14 initiator slot=2 mismatch=360 load=360 target=360 (rewind 1 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=383 (invent + corrupt)
+-rbe: RESIM episode #15 initiator slot=1 mismatch=383 load=383 target=383 (rewind 1 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=383..383 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=2 sim=405 (invent + corrupt)
+-rbe: RESIM episode #16 initiator slot=2 mismatch=405 load=405 target=405 (rewind 1 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB quiesce requested at sim=421 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=422, ours=421)
+-rb_test: RB quiesce: seat 2 will open no more episodes (its sim=423, ours=422)
+-rb_test: RB quiesced at sim=424 after 50 ms (requested at sim=421: host request) — no episode open here and every peer has promised to open none. Opened here: 16 as initiator, 0 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 6 of 6; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 24, BEGINs re-sent: 0
+diff --git a/rb_driver_test_3seat-loopback_seat1.log b/rb_driver_test_3seat-loopback_seat1.log
+deleted file mode 100644
+index 0fe5908..0000000
+--- a/rb_driver_test_3seat-loopback_seat1.log
++++ /dev/null
+@@ -1,59 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=3 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: peer identity matches (seat 0: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: host mod set accepted:
+-mods none
+-rb_test: peer identity matches (seat 2: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: RB boot digest agreed (16f1963a) with every peer
+-rbe: RESIM episode #1 follower slot=1 mismatch=23 load=23 target=23 (rewind 2 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=23..23 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #2 follower slot=2 mismatch=45 load=45 target=45 (rewind 4 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #3 follower slot=2 mismatch=90 load=90 target=90 (rewind 5 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #4 follower slot=1 mismatch=113 load=113 target=113 (rewind 5 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=113..113 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #5 follower slot=2 mismatch=135 load=135 target=135 (rewind 5 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #6 follower slot=1 mismatch=158 load=158 target=158 (rewind 4 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=158..158 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #7 follower slot=2 mismatch=180 load=180 target=180 (rewind 5 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #8 follower slot=2 mismatch=225 load=225 target=225 (rewind 6 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #9 follower slot=1 mismatch=248 load=248 target=248 (rewind 6 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=248..248 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=2 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #10 follower slot=2 mismatch=270 load=270 target=270 (rewind 6 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #11 follower slot=1 mismatch=293 load=293 target=293 (rewind 5 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=293..293 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #12 follower slot=2 mismatch=315 load=315 target=315 (rewind 5 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #13 follower slot=1 mismatch=338 load=338 target=338 (rewind 5 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=338..338 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=3 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #14 follower slot=2 mismatch=360 load=360 target=360 (rewind 5 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #15 follower slot=1 mismatch=383 load=383 target=383 (rewind 4 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=383..383 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #16 follower slot=2 mismatch=405 load=405 target=405 (rewind 3 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesce requested at sim=422 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=421, ours=424)
+-rb_test: RB quiesce: seat 2 will open no more episodes (its sim=423, ours=424)
+-rb_test: RB quiesced at sim=427 after 79 ms (requested at sim=422: host request) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 16 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 5 of 5; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 42, BEGINs re-sent: 0
+diff --git a/rb_driver_test_3seat-loopback_seat2.log b/rb_driver_test_3seat-loopback_seat2.log
+deleted file mode 100644
+index fc8ff97..0000000
+--- a/rb_driver_test_3seat-loopback_seat2.log
++++ /dev/null
+@@ -1,59 +0,0 @@
+-rb_test: ROLLBACK start slot=2 slots=3 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: peer identity matches (seat 1: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: peer identity matches (seat 0: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: host mod set accepted:
+-mods none
+-rb_test: RB boot digest agreed (16f1963a) with every peer
+-rbe: RESIM episode #1 follower slot=1 mismatch=23 load=23 target=23 (rewind 4 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=23..23 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #2 follower slot=2 mismatch=45 load=45 target=45 (rewind 5 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #3 follower slot=2 mismatch=90 load=90 target=90 (rewind 6 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=2 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #4 follower slot=1 mismatch=113 load=113 target=113 (rewind 6 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=113..113 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #5 follower slot=2 mismatch=135 load=135 target=135 (rewind 6 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #6 follower slot=1 mismatch=158 load=158 target=158 (rewind 5 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=158..158 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #7 follower slot=2 mismatch=180 load=180 target=180 (rewind 5 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #8 follower slot=2 mismatch=225 load=225 target=225 (rewind 6 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=3 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #9 follower slot=1 mismatch=248 load=248 target=248 (rewind 7 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=248..248 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #10 follower slot=2 mismatch=270 load=270 target=270 (rewind 5 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=2 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #11 follower slot=1 mismatch=293 load=293 target=293 (rewind 6 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=293..293 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #12 follower slot=2 mismatch=315 load=315 target=315 (rewind 5 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #13 follower slot=1 mismatch=338 load=338 target=338 (rewind 4 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=338..338 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #14 follower slot=2 mismatch=360 load=360 target=360 (rewind 5 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=3 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #15 follower slot=1 mismatch=383 load=383 target=383 (rewind 6 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=383..383 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #16 follower slot=2 mismatch=405 load=405 target=405 (rewind 3 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesce requested at sim=423 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=422, ours=423)
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=421, ours=423)
+-rb_test: RB quiesced at sim=427 after 62 ms (requested at sim=423: host request) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 16 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 3 of 3; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 36, BEGINs re-sent: 0
+diff --git a/rb_driver_test_drain-one-side-rtt200_follower.log b/rb_driver_test_drain-one-side-rtt200_follower.log
+deleted file mode 100644
+index 508848d..0000000
+--- a/rb_driver_test_drain-one-side-rtt200_follower.log
++++ /dev/null
+@@ -1,40 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest wait — ours=a4a1963a, peer tick 0 not in yet
+-rb_test: RB boot digest agreed (a4a1963a)
+-rb_test: RB POST epoch=8 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=8 taken from the early buffer
+-rbe: RESIM episode #1 follower slot=1 mismatch=45 load=45 target=45 (rewind 9 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=8 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #2 follower slot=1 mismatch=90 load=90 target=90 (rewind 7 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=9 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #3 follower slot=1 mismatch=135 load=135 target=135 (rewind 7 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=8 ticks (runway 12) — every peer committed
+-rb_test: RB SEAL_ROWS epoch=32: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #4 follower slot=1 mismatch=180 load=180 target=180 (rewind 9 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=9 ticks (runway 12) — every peer committed
+-rb_test: RB BASELINE epoch=40 arrived before its BEGIN — held for it
+-rb_test: RB BASELINE epoch=40 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=40: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #5 follower slot=1 mismatch=225 load=225 target=225 (rewind 9 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=10 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #6 follower slot=1 mismatch=270 load=270 target=270 (rewind 8 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=10 ticks (runway 12) — every peer committed
+-rb_test: RB BASELINE epoch=56 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=56 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=56 taken from the early buffer
+-rb_test: RB BASELINE epoch=56 taken from the early buffer
+-rbe: RESIM episode #7 follower slot=1 mismatch=360 load=360 target=360 (rewind 9 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=11 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #8 follower slot=1 mismatch=405 load=405 target=405 (rewind 9 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=10 ticks (runway 12) — every peer committed
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=421, ours=428)
+-rb_test: RB quiesce requested at sim=428 (the peer is draining) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesced at sim=442 after 239 ms (requested at sim=428: the peer is draining) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 8 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 1 of 1; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 24, BEGINs re-sent: 0
+diff --git a/rb_driver_test_drain-one-side-rtt200_initiator.log b/rb_driver_test_drain-one-side-rtt200_initiator.log
+deleted file mode 100644
+index 392d4f2..0000000
+--- a/rb_driver_test_drain-one-side-rtt200_initiator.log
++++ /dev/null
+@@ -1,39 +0,0 @@
+-rbe: FORCE MISPREDICT every 45 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: forced late row slot=1 sim=45 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=90 (invent + corrupt)
+-rbe: RESIM episode #2 initiator slot=1 mismatch=90 load=90 target=90 (rewind 1 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=2 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=135 (invent + corrupt)
+-rbe: RESIM episode #3 initiator slot=1 mismatch=135 load=135 target=135 (rewind 1 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=180 (invent + corrupt)
+-rbe: RESIM episode #4 initiator slot=1 mismatch=180 load=180 target=180 (rewind 1 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=225 (invent + corrupt)
+-rbe: RESIM episode #5 initiator slot=1 mismatch=225 load=225 target=225 (rewind 1 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=270 (invent + corrupt)
+-rbe: RESIM episode #6 initiator slot=1 mismatch=270 load=270 target=270 (rewind 1 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=315 (invent + corrupt)
+-rbe: forced late row slot=1 sim=360 (invent + corrupt)
+-rbe: RESIM episode #7 initiator slot=1 mismatch=360 load=360 target=360 (rewind 1 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=405 (invent + corrupt)
+-rbe: RESIM episode #8 initiator slot=1 mismatch=405 load=405 target=405 (rewind 1 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesce requested at sim=421 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=428, ours=434)
+-rb_test: RB quiesced at sim=434 after 206 ms (requested at sim=421: host request) — no episode open here and every peer has promised to open none. Opened here: 8 as initiator, 0 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 2 of 2; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 10, BEGINs re-sent: 3
+diff --git a/rb_driver_test_follower-behind-0ms_follower.log b/rb_driver_test_follower-behind-0ms_follower.log
+deleted file mode 100644
+index 5694249..0000000
+--- a/rb_driver_test_follower-behind-0ms_follower.log
++++ /dev/null
+@@ -1,170 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: RESIM episode #1 follower slot=1 mismatch=15 load=15 target=15 (rewind 2 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=15..15 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #2 follower slot=1 mismatch=30 load=30 target=30 (rewind 3 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=30..30 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=2 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #3 follower slot=1 mismatch=45 load=45 target=45 (rewind 3 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=32 load=60 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=60 (our tip=59) slot=1 buttons=0200
+-rbe: RESIM episode #4 follower slot=1 mismatch=60 load=60 target=60 (rewind 0 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=60..60 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #5 follower slot=1 mismatch=75 load=75 target=75 (rewind 4 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=75..75 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=48 load=90 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=90 (our tip=89) slot=1 buttons=0280
+-rbe: RESIM episode #6 follower slot=1 mismatch=90 load=90 target=90 (rewind 0 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #7 follower slot=1 mismatch=105 load=105 target=105 (rewind 4 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=105..105 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=64 load=120 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=120 (our tip=119) slot=1 buttons=0200
+-rbe: RESIM episode #8 follower slot=1 mismatch=120 load=120 target=120 (rewind 0 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=120..120 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #9 follower slot=1 mismatch=135 load=135 target=135 (rewind 4 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=80 load=150 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=150 (our tip=149) slot=1 buttons=0200
+-rbe: RESIM episode #10 follower slot=1 mismatch=150 load=150 target=150 (rewind 0 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=150..150 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #11 follower slot=1 mismatch=165 load=165 target=165 (rewind 4 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=165..165 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=2 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=96 load=180 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=180 (our tip=179) slot=1 buttons=0280
+-rbe: RESIM episode #12 follower slot=1 mismatch=180 load=180 target=180 (rewind 0 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #13 follower slot=1 mismatch=195 load=195 target=195 (rewind 4 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=195..195 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=112 load=210 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=210 (our tip=209) slot=1 buttons=0200
+-rbe: RESIM episode #14 follower slot=1 mismatch=210 load=210 target=210 (rewind 0 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=210..210 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #15 follower slot=1 mismatch=225 load=225 target=225 (rewind 4 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=128 span=240..240 — our sim=238 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=128 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=128 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=128 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=128 after 81 ms — our sim=240 reached load=240
+-rb_test: RB follow at our live tip epoch=128 load=240 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=240 (our tip=239) slot=1 buttons=02c0
+-rb_test: RB POST epoch=128 taken from the early buffer
+-rb_test: RB BASELINE epoch=128 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=128: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #16 follower slot=1 mismatch=240 load=240 target=240 (rewind 0 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=240..240 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #17 follower slot=1 mismatch=255 load=255 target=255 (rewind 3 frames, replay 1) epoch=136
+-rb_test: RB committed epoch=136 span=255..255 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=136 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=144 span=270..270 — our sim=269 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=144 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=144 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=144 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=144 after 63 ms — our sim=270 reached load=270
+-rb_test: RB follow at our live tip epoch=144 load=270 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=270 (our tip=269) slot=1 buttons=0280
+-rb_test: RB POST epoch=144 taken from the early buffer
+-rb_test: RB BASELINE epoch=144 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=144: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #18 follower slot=1 mismatch=270 load=270 target=270 (rewind 0 frames, replay 1) epoch=144
+-rb_test: RB committed epoch=144 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=144 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=152 span=285..285 — our sim=284 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=152 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=152 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=152 after 15 ms — our sim=285 reached load=285
+-rb_test: RB follow at our live tip epoch=152 load=285 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=285 (our tip=284) slot=1 buttons=0280
+-rb_test: RB POST epoch=152 taken from the early buffer
+-rb_test: RB BASELINE epoch=152 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=152: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #19 follower slot=1 mismatch=285 load=285 target=285 (rewind 0 frames, replay 1) epoch=152
+-rb_test: RB committed epoch=152 span=285..285 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=152 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #20 follower slot=1 mismatch=300 load=300 target=300 (rewind 3 frames, replay 1) epoch=160
+-rb_test: RB committed epoch=160 span=300..300 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=160 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=168 span=315..315 — our sim=313 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=168 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=168 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=168 after 32 ms — our sim=315 reached load=315
+-rb_test: RB follow at our live tip epoch=168 load=315 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=315 (our tip=314) slot=1 buttons=0280
+-rb_test: RB POST epoch=168 taken from the early buffer
+-rb_test: RB BASELINE epoch=168 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=168: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #21 follower slot=1 mismatch=315 load=315 target=315 (rewind 0 frames, replay 1) epoch=168
+-rb_test: RB committed epoch=168 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=168 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #22 follower slot=1 mismatch=330 load=330 target=330 (rewind 3 frames, replay 1) epoch=176
+-rb_test: RB committed epoch=176 span=330..330 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=176 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=184 span=345..345 — our sim=343 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=184 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=184 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=184 after 31 ms — our sim=345 reached load=345
+-rb_test: RB follow at our live tip epoch=184 load=345 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=345 (our tip=344) slot=1 buttons=0240
+-rb_test: RB POST epoch=184 taken from the early buffer
+-rb_test: RB BASELINE epoch=184 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=184: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #23 follower slot=1 mismatch=345 load=345 target=345 (rewind 0 frames, replay 1) epoch=184
+-rb_test: RB committed epoch=184 span=345..345 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=184 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #24 follower slot=1 mismatch=360 load=360 target=360 (rewind 3 frames, replay 1) epoch=192
+-rb_test: RB committed epoch=192 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=192 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=200 span=375..375 — our sim=374 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=200 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=200 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=200 after 15 ms — our sim=375 reached load=375
+-rb_test: RB follow at our live tip epoch=200 load=375 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=375 (our tip=374) slot=1 buttons=0280
+-rb_test: RB POST epoch=200 taken from the early buffer
+-rb_test: RB BASELINE epoch=200 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=200: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #25 follower slot=1 mismatch=375 load=375 target=375 (rewind 0 frames, replay 1) epoch=200
+-rb_test: RB committed epoch=200 span=375..375 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=200 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #26 follower slot=1 mismatch=390 load=390 target=390 (rewind 3 frames, replay 1) epoch=208
+-rb_test: RB committed epoch=208 span=390..390 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=208 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB follow at our live tip epoch=216 load=405 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=405 (our tip=404) slot=1 buttons=0200
+-rbe: RESIM episode #27 follower slot=1 mismatch=405 load=405 target=405 (rewind 0 frames, replay 1) epoch=216
+-rb_test: RB committed epoch=216 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=216 held=2 ticks (runway 12) — every peer committed
+-rb_test: RB follow deferred epoch=224 span=420..420 — our sim=418 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=224 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=224 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=224 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=224 after 100 ms — our sim=420 reached load=420
+-rb_test: RB follow at our live tip epoch=224 load=420 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=420 (our tip=419) slot=1 buttons=0280
+-rb_test: RB POST epoch=224 taken from the early buffer
+-rb_test: RB BASELINE epoch=224 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=224: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #28 follower slot=1 mismatch=420 load=420 target=420 (rewind 0 frames, replay 1) epoch=224
+-rb_test: RB committed epoch=224 span=420..420 — tip-hold for 12 ticks
+-rb_test: RB quiesce requested at sim=422 (host request) — stage=tiphold; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB tip-hold ended epoch=224 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=433, ours=430)
+-rb_test: RB quiesced at sim=430 after 177 ms (requested at sim=422: host request) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 28 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 1 of 1; follows that waited for their load tick: 7, that took it at our tip: 14; POSTs re-sent: 0, BEGINs re-sent: 0
+diff --git a/rb_driver_test_follower-behind-0ms_initiator.log b/rb_driver_test_follower-behind-0ms_initiator.log
+deleted file mode 100644
+index 27ad6e9..0000000
+--- a/rb_driver_test_follower-behind-0ms_initiator.log
++++ /dev/null
+@@ -1,119 +0,0 @@
+-rbe: FORCE MISPREDICT every 15 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: forced late row slot=1 sim=15 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=15 load=15 target=15 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=15..15 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=30 (invent + corrupt)
+-rbe: RESIM episode #2 initiator slot=1 mismatch=30 load=30 target=30 (rewind 1 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=30..30 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=45 (invent + corrupt)
+-rbe: RESIM episode #3 initiator slot=1 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=60 (invent + corrupt)
+-rbe: RESIM episode #4 initiator slot=1 mismatch=60 load=60 target=60 (rewind 1 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=60..60 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=75 (invent + corrupt)
+-rbe: RESIM episode #5 initiator slot=1 mismatch=75 load=75 target=75 (rewind 1 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=75..75 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=90 (invent + corrupt)
+-rbe: RESIM episode #6 initiator slot=1 mismatch=90 load=90 target=90 (rewind 1 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=105 (invent + corrupt)
+-rbe: RESIM episode #7 initiator slot=1 mismatch=105 load=105 target=105 (rewind 1 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=105..105 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=120 (invent + corrupt)
+-rbe: RESIM episode #8 initiator slot=1 mismatch=120 load=120 target=120 (rewind 1 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=120..120 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=135 (invent + corrupt)
+-rbe: RESIM episode #9 initiator slot=1 mismatch=135 load=135 target=135 (rewind 1 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=150 (invent + corrupt)
+-rbe: RESIM episode #10 initiator slot=1 mismatch=150 load=150 target=150 (rewind 1 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=150..150 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=165 (invent + corrupt)
+-rbe: RESIM episode #11 initiator slot=1 mismatch=165 load=165 target=165 (rewind 1 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=165..165 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=180 (invent + corrupt)
+-rbe: RESIM episode #12 initiator slot=1 mismatch=180 load=180 target=180 (rewind 1 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=195 (invent + corrupt)
+-rbe: RESIM episode #13 initiator slot=1 mismatch=195 load=195 target=195 (rewind 1 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=195..195 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=210 (invent + corrupt)
+-rbe: RESIM episode #14 initiator slot=1 mismatch=210 load=210 target=210 (rewind 1 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=210..210 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=225 (invent + corrupt)
+-rbe: RESIM episode #15 initiator slot=1 mismatch=225 load=225 target=225 (rewind 1 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=240 (invent + corrupt)
+-rbe: RESIM episode #16 initiator slot=1 mismatch=240 load=240 target=240 (rewind 1 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=240..240 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=255 (invent + corrupt)
+-rbe: RESIM episode #17 initiator slot=1 mismatch=255 load=255 target=255 (rewind 1 frames, replay 1) epoch=136
+-rb_test: RB committed epoch=136 span=255..255 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=136 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=270 (invent + corrupt)
+-rbe: RESIM episode #18 initiator slot=1 mismatch=270 load=270 target=270 (rewind 1 frames, replay 1) epoch=144
+-rb_test: RB committed epoch=144 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=144 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=285 (invent + corrupt)
+-rbe: RESIM episode #19 initiator slot=1 mismatch=285 load=285 target=285 (rewind 1 frames, replay 1) epoch=152
+-rb_test: RB committed epoch=152 span=285..285 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=152 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=300 (invent + corrupt)
+-rbe: RESIM episode #20 initiator slot=1 mismatch=300 load=300 target=300 (rewind 1 frames, replay 1) epoch=160
+-rb_test: RB committed epoch=160 span=300..300 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=160 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=315 (invent + corrupt)
+-rbe: RESIM episode #21 initiator slot=1 mismatch=315 load=315 target=315 (rewind 1 frames, replay 1) epoch=168
+-rb_test: RB committed epoch=168 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=168 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=330 (invent + corrupt)
+-rbe: RESIM episode #22 initiator slot=1 mismatch=330 load=330 target=330 (rewind 1 frames, replay 1) epoch=176
+-rb_test: RB committed epoch=176 span=330..330 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=176 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=345 (invent + corrupt)
+-rbe: RESIM episode #23 initiator slot=1 mismatch=345 load=345 target=345 (rewind 1 frames, replay 1) epoch=184
+-rb_test: RB committed epoch=184 span=345..345 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=184 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=360 (invent + corrupt)
+-rbe: RESIM episode #24 initiator slot=1 mismatch=360 load=360 target=360 (rewind 1 frames, replay 1) epoch=192
+-rb_test: RB committed epoch=192 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=192 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=375 (invent + corrupt)
+-rbe: RESIM episode #25 initiator slot=1 mismatch=375 load=375 target=375 (rewind 1 frames, replay 1) epoch=200
+-rb_test: RB committed epoch=200 span=375..375 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=200 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=390 (invent + corrupt)
+-rbe: RESIM episode #26 initiator slot=1 mismatch=390 load=390 target=390 (rewind 1 frames, replay 1) epoch=208
+-rb_test: RB committed epoch=208 span=390..390 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=208 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=405 (invent + corrupt)
+-rbe: RESIM episode #27 initiator slot=1 mismatch=405 load=405 target=405 (rewind 1 frames, replay 1) epoch=216
+-rb_test: RB committed epoch=216 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=216 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=420 (invent + corrupt)
+-rbe: RESIM episode #28 initiator slot=1 mismatch=420 load=420 target=420 (rewind 1 frames, replay 1) epoch=224
+-rb_test: RB committed epoch=224 span=420..420 — tip-hold for 12 ticks
+-rb_test: RB quiesce requested at sim=422 (host request) — stage=tiphold; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=422, ours=423)
+-rb_test: RB tip-hold ended epoch=224 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesced at sim=435 after 212 ms (requested at sim=422: host request) — no episode open here and every peer has promised to open none. Opened here: 28 as initiator, 0 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 2 of 2; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 89, BEGINs re-sent: 5
+diff --git a/rb_driver_test_follower-behind-inline_follower.log b/rb_driver_test_follower-behind-inline_follower.log
+deleted file mode 100644
+index 50da3c3..0000000
+--- a/rb_driver_test_follower-behind-inline_follower.log
++++ /dev/null
+@@ -1,177 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: RESIM episode #1 follower slot=1 mismatch=15 load=15 target=15 (rewind 2 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=15..15 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #2 follower slot=1 mismatch=30 load=30 target=30 (rewind 2 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=30..30 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #3 follower slot=1 mismatch=45 load=45 target=45 (rewind 3 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow at our live tip epoch=32 load=60 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=60 (our tip=59) slot=1 buttons=0200
+-rbe: RESIM episode #4 follower slot=1 mismatch=60 load=60 target=60 (rewind 0 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=60..60 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #5 follower slot=1 mismatch=75 load=75 target=75 (rewind 5 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=75..75 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow at our live tip epoch=48 load=90 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=90 (our tip=89) slot=1 buttons=0280
+-rbe: RESIM episode #6 follower slot=1 mismatch=90 load=90 target=90 (rewind 0 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #7 follower slot=1 mismatch=105 load=105 target=105 (rewind 4 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=105..105 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow at our live tip epoch=64 load=120 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=120 (our tip=119) slot=1 buttons=0200
+-rbe: RESIM episode #8 follower slot=1 mismatch=120 load=120 target=120 (rewind 0 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=120..120 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #9 follower slot=1 mismatch=135 load=135 target=135 (rewind 5 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow at our live tip epoch=80 load=150 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=150 (our tip=149) slot=1 buttons=0200
+-rbe: RESIM episode #10 follower slot=1 mismatch=150 load=150 target=150 (rewind 0 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=150..150 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #11 follower slot=1 mismatch=165 load=165 target=165 (rewind 4 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=165..165 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow deferred epoch=96 span=180..180 — our sim=179 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=96 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=96 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=96 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=96 after 65 ms — our sim=180 reached load=180
+-rb_test: RB follow at our live tip epoch=96 load=180 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=180 (our tip=179) slot=1 buttons=0280
+-rb_test: RB POST epoch=96 taken from the early buffer
+-rb_test: RB BASELINE epoch=96 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=96: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #12 follower slot=1 mismatch=180 load=180 target=180 (rewind 0 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #13 follower slot=1 mismatch=195 load=195 target=195 (rewind 4 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=195..195 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow at our live tip epoch=112 load=210 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=210 (our tip=209) slot=1 buttons=0200
+-rbe: RESIM episode #14 follower slot=1 mismatch=210 load=210 target=210 (rewind 0 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=210..210 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #15 follower slot=1 mismatch=225 load=225 target=225 (rewind 5 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=12 ticks (runway 12) — runway spent
+-rb_test: RB follow at our live tip epoch=128 load=240 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=240 (our tip=239) slot=1 buttons=02c0
+-rbe: RESIM episode #16 follower slot=1 mismatch=240 load=240 target=240 (rewind 0 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=240..240 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #17 follower slot=1 mismatch=255 load=255 target=255 (rewind 3 frames, replay 1) epoch=136
+-rb_test: RB committed epoch=136 span=255..255 — tip-hold for 12 ticks
+-rb_test: RB follow released epoch=136 in tiphold — seat 0 has opened epoch=144, so it is over there
+-rb_test: RB tip-hold ended epoch=136 held=11 ticks (runway 12) — its initiator opened the next episode
+-rb_test: RB follow deferred epoch=144 span=270..270 — our sim=267 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=144 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=144 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=144 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=144 after 97 ms — our sim=270 reached load=270
+-rb_test: RB follow at our live tip epoch=144 load=270 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=270 (our tip=269) slot=1 buttons=0280
+-rb_test: RB POST epoch=144 taken from the early buffer
+-rb_test: RB BASELINE epoch=144 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=144: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #18 follower slot=1 mismatch=270 load=270 target=270 (rewind 0 frames, replay 1) epoch=144
+-rb_test: RB committed epoch=144 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=144 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #19 follower slot=1 mismatch=285 load=285 target=285 (rewind 3 frames, replay 1) epoch=152
+-rb_test: RB committed epoch=152 span=285..285 — tip-hold for 12 ticks
+-rb_test: RB follow released epoch=152 in tiphold — seat 0 has opened epoch=160, so it is over there
+-rb_test: RB tip-hold ended epoch=152 held=12 ticks (runway 12) — its initiator opened the next episode
+-rb_test: RB follow deferred epoch=160 span=300..300 — our sim=298 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=160 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=160 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=160 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=160 after 81 ms — our sim=300 reached load=300
+-rb_test: RB follow at our live tip epoch=160 load=300 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=300 (our tip=299) slot=1 buttons=0200
+-rb_test: RB POST epoch=160 taken from the early buffer
+-rb_test: RB BASELINE epoch=160 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=160: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #20 follower slot=1 mismatch=300 load=300 target=300 (rewind 0 frames, replay 1) epoch=160
+-rb_test: RB committed epoch=160 span=300..300 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=160 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #21 follower slot=1 mismatch=315 load=315 target=315 (rewind 3 frames, replay 1) epoch=168
+-rb_test: RB committed epoch=168 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB follow released epoch=168 in tiphold — seat 0 has opened epoch=176, so it is over there
+-rb_test: RB tip-hold ended epoch=168 held=12 ticks (runway 12) — its initiator opened the next episode
+-rb_test: RB follow deferred epoch=176 span=330..330 — our sim=328 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=176 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=176 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=176 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=176 after 81 ms — our sim=330 reached load=330
+-rb_test: RB follow at our live tip epoch=176 load=330 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=330 (our tip=329) slot=1 buttons=0280
+-rb_test: RB POST epoch=176 taken from the early buffer
+-rb_test: RB BASELINE epoch=176 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=176: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #22 follower slot=1 mismatch=330 load=330 target=330 (rewind 0 frames, replay 1) epoch=176
+-rb_test: RB committed epoch=176 span=330..330 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=176 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #23 follower slot=1 mismatch=345 load=345 target=345 (rewind 3 frames, replay 1) epoch=184
+-rb_test: RB committed epoch=184 span=345..345 — tip-hold for 12 ticks
+-rb_test: RB follow released epoch=184 in tiphold — seat 0 has opened epoch=192, so it is over there
+-rb_test: RB tip-hold ended epoch=184 held=12 ticks (runway 12) — its initiator opened the next episode
+-rb_test: RB follow deferred epoch=192 span=360..360 — our sim=358 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=192 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=192 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=192 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=192 after 83 ms — our sim=360 reached load=360
+-rb_test: RB follow at our live tip epoch=192 load=360 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=360 (our tip=359) slot=1 buttons=0200
+-rb_test: RB POST epoch=192 taken from the early buffer
+-rb_test: RB BASELINE epoch=192 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=192: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #24 follower slot=1 mismatch=360 load=360 target=360 (rewind 0 frames, replay 1) epoch=192
+-rb_test: RB committed epoch=192 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=192 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #25 follower slot=1 mismatch=375 load=375 target=375 (rewind 4 frames, replay 1) epoch=200
+-rb_test: RB committed epoch=200 span=375..375 — tip-hold for 12 ticks
+-rb_test: RB follow released epoch=200 in tiphold — seat 0 has opened epoch=208, so it is over there
+-rb_test: RB tip-hold ended epoch=200 held=8 ticks (runway 12) — its initiator opened the next episode
+-rb_test: RB follow deferred epoch=208 span=390..390 — our sim=384 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=208 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=208 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=208 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=208 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=208 after 265 ms — our sim=390 reached load=390
+-rb_test: RB follow at our live tip epoch=208 load=390 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=390 (our tip=389) slot=1 buttons=0200
+-rb_test: RB POST epoch=208 taken from the early buffer
+-rb_test: RB BASELINE epoch=208 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=208: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #26 follower slot=1 mismatch=390 load=390 target=390 (rewind 0 frames, replay 1) epoch=208
+-rb_test: RB committed epoch=208 span=390..390 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=208 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #27 follower slot=1 mismatch=405 load=405 target=405 (rewind 3 frames, replay 1) epoch=216
+-rb_test: RB committed epoch=216 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB follow released epoch=216 in tiphold — seat 0 has opened epoch=224, so it is over there
+-rb_test: RB tip-hold ended epoch=216 held=12 ticks (runway 12) — its initiator opened the next episode
+-rb_test: RB follow deferred epoch=224 span=420..420 — our sim=418 has not reached the load tick; following when it does
+-rb_test: RB BASELINE epoch=224 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=224 arrived before its BEGIN — held for it
+-rb_test: RB follow resumed epoch=224 after 79 ms — our sim=420 reached load=420
+-rb_test: RB follow at our live tip epoch=224 load=420 — the load snapshot is the live state; taken now
+-rb_test: RB local row sealed from published input tick=420 (our tip=419) slot=1 buttons=0280
+-rb_test: RB POST epoch=224 taken from the early buffer
+-rb_test: RB BASELINE epoch=224 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=224: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #28 follower slot=1 mismatch=420 load=420 target=420 (rewind 0 frames, replay 1) epoch=224
+-rb_test: RB quiesce requested at sim=421 (host request) — stage=verifying; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB committed epoch=224 span=420..420 — tip-hold for 12 ticks
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=422, ours=422)
+-rb_test: RB tip-hold ended epoch=224 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesced at sim=434 after 258 ms (requested at sim=421: host request) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 28 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 1 of 1; follows that waited for their load tick: 7, that took it at our tip: 13; POSTs re-sent: 81, BEGINs re-sent: 0
+diff --git a/rb_driver_test_follower-behind-inline_initiator.log b/rb_driver_test_follower-behind-inline_initiator.log
+deleted file mode 100644
+index f149af3..0000000
+--- a/rb_driver_test_follower-behind-inline_initiator.log
++++ /dev/null
+@@ -1,118 +0,0 @@
+-rbe: FORCE MISPREDICT every 15 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: forced late row slot=1 sim=15 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=15 load=15 target=15 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=15..15 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=30 (invent + corrupt)
+-rbe: RESIM episode #2 initiator slot=1 mismatch=30 load=30 target=30 (rewind 1 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=30..30 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=45 (invent + corrupt)
+-rbe: RESIM episode #3 initiator slot=1 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=60 (invent + corrupt)
+-rbe: RESIM episode #4 initiator slot=1 mismatch=60 load=60 target=60 (rewind 1 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=60..60 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=75 (invent + corrupt)
+-rbe: RESIM episode #5 initiator slot=1 mismatch=75 load=75 target=75 (rewind 1 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=75..75 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=2 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=90 (invent + corrupt)
+-rbe: RESIM episode #6 initiator slot=1 mismatch=90 load=90 target=90 (rewind 1 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=105 (invent + corrupt)
+-rbe: RESIM episode #7 initiator slot=1 mismatch=105 load=105 target=105 (rewind 1 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=105..105 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=120 (invent + corrupt)
+-rbe: RESIM episode #8 initiator slot=1 mismatch=120 load=120 target=120 (rewind 1 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=120..120 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=135 (invent + corrupt)
+-rbe: RESIM episode #9 initiator slot=1 mismatch=135 load=135 target=135 (rewind 1 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=150 (invent + corrupt)
+-rbe: RESIM episode #10 initiator slot=1 mismatch=150 load=150 target=150 (rewind 1 frames, replay 1) epoch=80
+-rb_test: RB committed epoch=80 span=150..150 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=80 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=165 (invent + corrupt)
+-rbe: RESIM episode #11 initiator slot=1 mismatch=165 load=165 target=165 (rewind 1 frames, replay 1) epoch=88
+-rb_test: RB committed epoch=88 span=165..165 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=88 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=180 (invent + corrupt)
+-rbe: RESIM episode #12 initiator slot=1 mismatch=180 load=180 target=180 (rewind 1 frames, replay 1) epoch=96
+-rb_test: RB committed epoch=96 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=96 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=195 (invent + corrupt)
+-rbe: RESIM episode #13 initiator slot=1 mismatch=195 load=195 target=195 (rewind 1 frames, replay 1) epoch=104
+-rb_test: RB committed epoch=104 span=195..195 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=104 held=2 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=210 (invent + corrupt)
+-rbe: RESIM episode #14 initiator slot=1 mismatch=210 load=210 target=210 (rewind 1 frames, replay 1) epoch=112
+-rb_test: RB committed epoch=112 span=210..210 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=112 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=225 (invent + corrupt)
+-rbe: RESIM episode #15 initiator slot=1 mismatch=225 load=225 target=225 (rewind 1 frames, replay 1) epoch=120
+-rb_test: RB committed epoch=120 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=120 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=240 (invent + corrupt)
+-rbe: RESIM episode #16 initiator slot=1 mismatch=240 load=240 target=240 (rewind 1 frames, replay 1) epoch=128
+-rb_test: RB committed epoch=128 span=240..240 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=128 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=255 (invent + corrupt)
+-rbe: RESIM episode #17 initiator slot=1 mismatch=255 load=255 target=255 (rewind 1 frames, replay 1) epoch=136
+-rb_test: RB committed epoch=136 span=255..255 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=136 held=2 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=270 (invent + corrupt)
+-rbe: RESIM episode #18 initiator slot=1 mismatch=270 load=270 target=270 (rewind 1 frames, replay 1) epoch=144
+-rb_test: RB committed epoch=144 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=144 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=285 (invent + corrupt)
+-rbe: RESIM episode #19 initiator slot=1 mismatch=285 load=285 target=285 (rewind 1 frames, replay 1) epoch=152
+-rb_test: RB committed epoch=152 span=285..285 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=152 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=300 (invent + corrupt)
+-rbe: RESIM episode #20 initiator slot=1 mismatch=300 load=300 target=300 (rewind 1 frames, replay 1) epoch=160
+-rb_test: RB committed epoch=160 span=300..300 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=160 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=315 (invent + corrupt)
+-rbe: RESIM episode #21 initiator slot=1 mismatch=315 load=315 target=315 (rewind 1 frames, replay 1) epoch=168
+-rb_test: RB committed epoch=168 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=168 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=330 (invent + corrupt)
+-rbe: RESIM episode #22 initiator slot=1 mismatch=330 load=330 target=330 (rewind 1 frames, replay 1) epoch=176
+-rb_test: RB committed epoch=176 span=330..330 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=176 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=345 (invent + corrupt)
+-rbe: RESIM episode #23 initiator slot=1 mismatch=345 load=345 target=345 (rewind 1 frames, replay 1) epoch=184
+-rb_test: RB committed epoch=184 span=345..345 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=184 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=360 (invent + corrupt)
+-rbe: RESIM episode #24 initiator slot=1 mismatch=360 load=360 target=360 (rewind 1 frames, replay 1) epoch=192
+-rb_test: RB committed epoch=192 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=192 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=375 (invent + corrupt)
+-rbe: RESIM episode #25 initiator slot=1 mismatch=375 load=375 target=375 (rewind 1 frames, replay 1) epoch=200
+-rb_test: RB committed epoch=200 span=375..375 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=200 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=390 (invent + corrupt)
+-rbe: RESIM episode #26 initiator slot=1 mismatch=390 load=390 target=390 (rewind 1 frames, replay 1) epoch=208
+-rb_test: RB committed epoch=208 span=390..390 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=208 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=405 (invent + corrupt)
+-rbe: RESIM episode #27 initiator slot=1 mismatch=405 load=405 target=405 (rewind 1 frames, replay 1) epoch=216
+-rb_test: RB committed epoch=216 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=216 held=1 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=420 (invent + corrupt)
+-rbe: RESIM episode #28 initiator slot=1 mismatch=420 load=420 target=420 (rewind 1 frames, replay 1) epoch=224
+-rb_test: RB quiesce requested at sim=421 (host request) — stage=verifying; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB committed epoch=224 span=420..420 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=224 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=433, ours=437)
+-rb_test: RB quiesced at sim=437 after 256 ms (requested at sim=421: host request) — no episode open here and every peer has promised to open none. Opened here: 28 as initiator, 0 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 2 of 2; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 12, BEGINs re-sent: 12
+diff --git a/rb_driver_test_incremental-rtt200_follower.log b/rb_driver_test_incremental-rtt200_follower.log
+deleted file mode 100644
+index 66f4292..0000000
+--- a/rb_driver_test_incremental-rtt200_follower.log
++++ /dev/null
+@@ -1,9 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: RB boot digest wait — ours=a4a1963a, peer tick 0 not in yet
+-rb_test: RB boot digest agreed (a4a1963a)
+-rb_test: RB POST epoch=8 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=8 taken from the early buffer
+-rbe: RESIM episode #1 follower slot=1 mismatch=45 load=45 target=45 (rewind 9 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=8 ticks (runway 12) — every peer committed
+diff --git a/rb_driver_test_incremental-rtt200_initiator.log b/rb_driver_test_incremental-rtt200_initiator.log
+deleted file mode 100644
+index ca64264..0000000
+--- a/rb_driver_test_incremental-rtt200_initiator.log
++++ /dev/null
+@@ -1,8 +0,0 @@
+-rbe: FORCE MISPREDICT every 45 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: forced late row slot=1 sim=45 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=1 ticks (runway 12) — every peer committed
+diff --git a/rb_driver_test_inline-loopback_follower.log b/rb_driver_test_inline-loopback_follower.log
+deleted file mode 100644
+index 23e0c6c..0000000
+--- a/rb_driver_test_inline-loopback_follower.log
++++ /dev/null
+@@ -1,32 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: RESIM episode #1 follower slot=1 mismatch=45 load=45 target=45 (rewind 3 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #2 follower slot=1 mismatch=90 load=90 target=90 (rewind 6 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=1 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #3 follower slot=1 mismatch=135 load=135 target=135 (rewind 5 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #4 follower slot=1 mismatch=180 load=180 target=180 (rewind 6 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #5 follower slot=1 mismatch=225 load=225 target=225 (rewind 5 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #6 follower slot=1 mismatch=270 load=270 target=270 (rewind 6 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #7 follower slot=1 mismatch=315 load=315 target=315 (rewind 5 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #8 follower slot=1 mismatch=360 load=360 target=360 (rewind 5 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=12 ticks (runway 12) — runway spent
+-rbe: RESIM episode #9 follower slot=1 mismatch=405 load=405 target=405 (rewind 5 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=1 ticks (runway 12) — every peer committed
+-rb_test: RB quiesce requested at sim=424 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=421, ours=424)
+-rb_test: RB quiesced at sim=426 after 32 ms (requested at sim=424: host request) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 9 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 1 of 1; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 21, BEGINs re-sent: 0
+diff --git a/rb_driver_test_inline-loopback_initiator.log b/rb_driver_test_inline-loopback_initiator.log
+deleted file mode 100644
+index ee3ffba..0000000
+--- a/rb_driver_test_inline-loopback_initiator.log
++++ /dev/null
+@@ -1,42 +0,0 @@
+-rbe: FORCE MISPREDICT every 45 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: forced late row slot=1 sim=45 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=90 (invent + corrupt)
+-rbe: RESIM episode #2 initiator slot=1 mismatch=90 load=90 target=90 (rewind 1 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=135 (invent + corrupt)
+-rbe: RESIM episode #3 initiator slot=1 mismatch=135 load=135 target=135 (rewind 1 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=180 (invent + corrupt)
+-rbe: RESIM episode #4 initiator slot=1 mismatch=180 load=180 target=180 (rewind 1 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=225 (invent + corrupt)
+-rbe: RESIM episode #5 initiator slot=1 mismatch=225 load=225 target=225 (rewind 1 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=270 (invent + corrupt)
+-rbe: RESIM episode #6 initiator slot=1 mismatch=270 load=270 target=270 (rewind 1 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=315 (invent + corrupt)
+-rbe: RESIM episode #7 initiator slot=1 mismatch=315 load=315 target=315 (rewind 1 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=360 (invent + corrupt)
+-rbe: RESIM episode #8 initiator slot=1 mismatch=360 load=360 target=360 (rewind 1 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=405 (invent + corrupt)
+-rbe: RESIM episode #9 initiator slot=1 mismatch=405 load=405 target=405 (rewind 1 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesce requested at sim=421 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=424, ours=422)
+-rb_test: RB quiesced at sim=422 after 17 ms (requested at sim=421: host request) — no episode open here and every peer has promised to open none. Opened here: 9 as initiator, 0 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 2 of 2; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 8, BEGINs re-sent: 0
+diff --git a/rb_driver_test_mixed-rtt60_follower.log b/rb_driver_test_mixed-rtt60_follower.log
+deleted file mode 100644
+index 5117302..0000000
+--- a/rb_driver_test_mixed-rtt60_follower.log
++++ /dev/null
+@@ -1,39 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: RB boot digest wait — ours=a4a1963a, peer tick 0 not in yet
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: RESIM episode #1 follower slot=1 mismatch=45 load=45 target=45 (rewind 3 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=6 ticks (runway 12) — every peer committed
+-rb_test: RB BASELINE epoch=16 arrived before its BEGIN — held for it
+-rb_test: RB BASELINE epoch=16 taken from the early buffer
+-rb_test: RB SEAL_ROWS epoch=16: 1 chunk(s) taken from the early buffer
+-rbe: RESIM episode #2 follower slot=1 mismatch=90 load=90 target=90 (rewind 9 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=6 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #3 follower slot=1 mismatch=135 load=135 target=135 (rewind 7 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=6 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #4 follower slot=1 mismatch=180 load=180 target=180 (rewind 7 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=6 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #5 follower slot=1 mismatch=225 load=225 target=225 (rewind 8 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=7 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #6 follower slot=1 mismatch=270 load=270 target=270 (rewind 8 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=8 ticks (runway 12) — every peer committed
+-rb_test: RB POST epoch=56 arrived before its BEGIN — held for it
+-rb_test: RB POST epoch=56 taken from the early buffer
+-rbe: RESIM episode #7 follower slot=1 mismatch=315 load=315 target=315 (rewind 8 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=6 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #8 follower slot=1 mismatch=360 load=360 target=360 (rewind 7 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=6 ticks (runway 12) — every peer committed
+-rbe: RESIM episode #9 follower slot=1 mismatch=405 load=405 target=405 (rewind 7 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=7 ticks (runway 12) — every peer committed
+-rb_test: RB quiesce requested at sim=423 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 0 will open no more episodes (its sim=421, ours=427)
+-rb_test: RB quiesced at sim=431 after 128 ms (requested at sim=423: host request) — no episode open here and every peer has promised to open none. Opened here: 0 as initiator, 9 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 1 of 1; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 9, BEGINs re-sent: 0
+diff --git a/rb_driver_test_mixed-rtt60_initiator.log b/rb_driver_test_mixed-rtt60_initiator.log
+deleted file mode 100644
+index 12fca7d..0000000
+--- a/rb_driver_test_mixed-rtt60_initiator.log
++++ /dev/null
+@@ -1,42 +0,0 @@
+-rbe: FORCE MISPREDICT every 45 remote row (validation only)
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB boot digest agreed (a4a1963a)
+-rbe: forced late row slot=1 sim=45 (invent + corrupt)
+-rbe: RESIM episode #1 initiator slot=1 mismatch=45 load=45 target=45 (rewind 1 frames, replay 1) epoch=8
+-rb_test: RB committed epoch=8 span=45..45 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=8 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=90 (invent + corrupt)
+-rbe: RESIM episode #2 initiator slot=1 mismatch=90 load=90 target=90 (rewind 1 frames, replay 1) epoch=16
+-rb_test: RB committed epoch=16 span=90..90 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=16 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=135 (invent + corrupt)
+-rbe: RESIM episode #3 initiator slot=1 mismatch=135 load=135 target=135 (rewind 1 frames, replay 1) epoch=24
+-rb_test: RB committed epoch=24 span=135..135 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=24 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=180 (invent + corrupt)
+-rbe: RESIM episode #4 initiator slot=1 mismatch=180 load=180 target=180 (rewind 1 frames, replay 1) epoch=32
+-rb_test: RB committed epoch=32 span=180..180 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=32 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=225 (invent + corrupt)
+-rbe: RESIM episode #5 initiator slot=1 mismatch=225 load=225 target=225 (rewind 1 frames, replay 1) epoch=40
+-rb_test: RB committed epoch=40 span=225..225 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=40 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=270 (invent + corrupt)
+-rbe: RESIM episode #6 initiator slot=1 mismatch=270 load=270 target=270 (rewind 1 frames, replay 1) epoch=48
+-rb_test: RB committed epoch=48 span=270..270 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=48 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=315 (invent + corrupt)
+-rbe: RESIM episode #7 initiator slot=1 mismatch=315 load=315 target=315 (rewind 1 frames, replay 1) epoch=56
+-rb_test: RB committed epoch=56 span=315..315 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=56 held=12 ticks (runway 12) — runway spent
+-rbe: forced late row slot=1 sim=360 (invent + corrupt)
+-rbe: RESIM episode #8 initiator slot=1 mismatch=360 load=360 target=360 (rewind 1 frames, replay 1) epoch=64
+-rb_test: RB committed epoch=64 span=360..360 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=64 held=0 ticks (runway 12) — every peer committed
+-rbe: forced late row slot=1 sim=405 (invent + corrupt)
+-rbe: RESIM episode #9 initiator slot=1 mismatch=405 load=405 target=405 (rewind 1 frames, replay 1) epoch=72
+-rb_test: RB committed epoch=72 span=405..405 — tip-hold for 12 ticks
+-rb_test: RB tip-hold ended epoch=72 held=12 ticks (runway 12) — runway spent
+-rb_test: RB quiesce requested at sim=421 (host request) — stage=idle; no new episode or local tip-extend opens from here, open ones finish, peer BEGINs are still followed
+-rb_test: RB quiesce: seat 1 will open no more episodes (its sim=423, ours=424)
+-rb_test: RB quiesced at sim=427 after 96 ms (requested at sim=421: host request) — no episode open here and every peer has promised to open none. Opened here: 9 as initiator, 0 as follower; corrections not opened while draining: 0; still owed: 0; peers acknowledged 2 of 2; follows that waited for their load tick: 0, that took it at our tip: 0; POSTs re-sent: 13, BEGINs re-sent: 2
+diff --git a/rb_driver_test_refuse-boot-fork_follower.log b/rb_driver_test_refuse-boot-fork_follower.log
+deleted file mode 100644
+index 1b1346c..0000000
+--- a/rb_driver_test_refuse-boot-fork_follower.log
++++ /dev/null
+@@ -1,6 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: peer identity matches (seat 0: build=0b0b0b0b content=0c0c0c0c)
+-rb_test: RB boot digest wait — ours=a4a1963a, peer tick 0 not in yet
+-rb_test: RB BOOT DIGEST MISMATCH ours=a4a1963a peer=0104339f (seat 0) — the two sides did not start from the same state, so this match cannot be played. Rollback corrects inputs, not a divergent start.
+-rb_test:   peer identity (seat 0): build ours=0b0b0b0b peer=0b0b0b0b, content ours=0c0c0c0c peer=0c0c0c0c
+-rb_test: RB match refused (boot_digest_mismatch) at sim=1 — no further tick is admitted; asking the host to return to the lobby
+diff --git a/rb_driver_test_refuse-boot-fork_initiator.log b/rb_driver_test_refuse-boot-fork_initiator.log
+deleted file mode 100644
+index 291556d..0000000
+--- a/rb_driver_test_refuse-boot-fork_initiator.log
++++ /dev/null
+@@ -1,6 +0,0 @@
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: peer identity matches (seat 1: build=0b0b0b0b content=0c0c0c0c)
+-rbe: forced boot fork — publishing 0104339f for tick 0
+-rb_test: RB BOOT DIGEST MISMATCH ours=0104339f peer=a4a1963a (seat 1) — the two sides did not start from the same state, so this match cannot be played. Rollback corrects inputs, not a divergent start.
+-rb_test:   peer identity (seat 1): build ours=0b0b0b0b peer=0b0b0b0b, content ours=0c0c0c0c peer=0c0c0c0c
+-rb_test: RB match refused (boot_digest_mismatch) at sim=1 — no further tick is admitted; asking the host to return to the lobby
+diff --git a/rb_driver_test_refuse-mod-mismatch_follower.log b/rb_driver_test_refuse-mod-mismatch_follower.log
+deleted file mode 100644
+index 6f986bf..0000000
+--- a/rb_driver_test_refuse-mod-mismatch_follower.log
++++ /dev/null
+@@ -1,4 +0,0 @@
+-rb_test: ROLLBACK start slot=1 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: RB replay shape: incremental (one replayed tick per host iteration)
+-rb_test: MOD SETS DIFFER ours=0c0c0c0c peer=56565656 (seat 0) — this match cannot be played. Every mod in the set changes what the guest simulates, so the two sides are running different games. Compare the "game: mod set" line in each log; the host's selection is the one to match.
+-rb_test: RB match refused (mod_set_mismatch) at sim=0 — no further tick is admitted; asking the host to return to the lobby
+diff --git a/rb_driver_test_refuse-mod-mismatch_initiator.log b/rb_driver_test_refuse-mod-mismatch_initiator.log
+deleted file mode 100644
+index 887e043..0000000
+--- a/rb_driver_test_refuse-mod-mismatch_initiator.log
++++ /dev/null
+@@ -1,3 +0,0 @@
+-rb_test: ROLLBACK start slot=0 slots=2 D=8 P=12 snap_interval=1 snap_depth=128 (reach 128 ticks) tip_runway=12
+-rb_test: MOD SETS DIFFER ours=56565656 peer=0c0c0c0c (seat 1) — this match cannot be played. Every mod in the set changes what the guest simulates, so the two sides are running different games. Compare the "game: mod set" line in each log; the host's selection is the one to match.
+-rb_test: RB match refused (mod_set_mismatch) at sim=1 — no further tick is admitted; asking the host to return to the lobby
 diff --git a/src/lobby/rnet_lan_room.c b/src/lobby/rnet_lan_room.c
 index 762cdbc..e991f3a 100644
 --- a/src/lobby/rnet_lan_room.c
@@ -332,10 +1505,20 @@ index 397b91d..558e7aa 100644
      char modset_text[RNET_MODSET_TEXT_MAX];
      rnet_u16 modset_len;
 diff --git a/src/rollback/rnet_rb_driver.c b/src/rollback/rnet_rb_driver.c
-index 3668ed6..1a7f73f 100644
+index 3668ed6..95090e5 100644
 --- a/src/rollback/rnet_rb_driver.c
 +++ b/src/rollback/rnet_rb_driver.c
-@@ -371,6 +371,7 @@ struct RNetRbDriver {
+@@ -249,6 +249,9 @@ struct RNetRbDriver {
+      * before hold_at is a real one by the time the sim reaches it. */
+     int      hold_active;
+     uint32_t held_retry_ms;
++    /* MMMulti: the game waits for an owed correction (rb_owed_guard). */
++    uint32_t guard_since_ms, guard_retry_ms, guard_tick;
++    int guard_on, guard_spent;
+     uint32_t hold_at;
+     int      hold_logged;
+ 
+@@ -371,6 +374,7 @@ struct RNetRbDriver {
      uint32_t quiesce_req_ms;
      uint32_t quiesce_req_sim;
      const char *quiesce_origin;
@@ -343,7 +1526,7 @@ index 3668ed6..1a7f73f 100644
      uint32_t quiesce_sent_ms;       /* last marker sent; 0 = never */
      uint32_t quiesce_all_ms;        /* when every peer's marker was first held */
      uint32_t peer_quiesce_mask;     /* peers that promised no more episodes */
-@@ -503,6 +504,12 @@ static uint32_t rb_expect_mask(const RNetRbDriver *d)
+@@ -503,6 +507,12 @@ static uint32_t rb_expect_mask(const RNetRbDriver *d)
      return mask;
  }
  
@@ -356,7 +1539,73 @@ index 3668ed6..1a7f73f 100644
  /* Which peer a just-taken message came from, as a bit in rb_expect_mask. With
   * one peer the answer is that peer whatever the header says -- the session
   * filters rb traffic to it -- so two-seat behaviour cannot depend on how a
-@@ -764,7 +771,7 @@ static uint32_t rb_snap_oldest_or0(RNetRbDriver *d)
+@@ -713,6 +723,65 @@ static int rb_owed_first(const RNetRbDriver *d, uint32_t *tick, int *slot)
+     return 0;
+ }
+ 
++/* MMMulti: an owed correction must not outlive its snapshot.
++ *
++ * With four players or more, episodes of different peers collide, and each
++ * abort costs a cooldown of 30 ticks. The snapshots reach back 40. Live ran on
++ * meanwhile, so a correction was often LOST, and the peers differed from then
++ * on. Now Live stops while the last few snapshots that can carry it are still
++ * there, and the repair is retried on the clock, each seat at its own pace.
++ * It is a pause of a few frames; after GUARD_MS the match goes on as before. */
++#define RB_GUARD_MARGIN 12u
++#define RB_GUARD_MS 2000u
++static uint32_t rb_hc_resolved(const RNetRbDriver *d);
++static uint32_t rb_snap_oldest_or0(RNetRbDriver *d);
++static uint32_t rb_now(const RNetRbDriver *d);
++
++static int rb_owed_any(const RNetRbDriver *d)
++{
++    uint32_t t;
++    int slot;
++    return rb_owed_first(d, &t, &slot);
++}
++
++static int rb_owed_guard(RNetRbDriver *d)
++{
++    uint32_t t, floor, now;
++    int slot;
++    if (d->quiesce != RNET_RB_QUIESCE_NONE || !rb_owed_first(d, &t, &slot)) {
++        d->guard_on = d->guard_spent = 0;
++        return 0;
++    }
++    if (d->guard_spent && d->guard_tick == t)
++        return 0;
++    floor = rb_hc_resolved(d);
++    if (floor > t)
++        floor = t;
++    if (d->sim < RB_GUARD_MARGIN || floor > rb_snap_oldest_or0(d) + RB_GUARD_MARGIN)
++        return 0;
++    now = rb_now(d);
++    if (!d->guard_on || d->guard_tick != t) {
++        if (!d->guard_on)
++            rb_log(d, "RB waits at %u for the correction of tick=%u slot=%d\n",
++                   (unsigned)d->sim, (unsigned)t, slot);
++        d->guard_on = 1;
++        d->guard_spent = 0;
++        d->guard_tick = t;
++        d->guard_since_ms = d->guard_retry_ms = now;
++    }
++    if ((uint32_t)(now - d->guard_since_ms) > RB_GUARD_MS) {
++        d->guard_spent = 1;
++        d->guard_on = 0;
++        return 0;
++    }
++    if ((uint32_t)(now - d->guard_retry_ms) >= 30u + 20u * (uint32_t)rb_local_slot(d)) {
++        d->guard_retry_ms = now;
++        d->cooldown_until_tick = d->sim;
++        d->owed_retry_after = d->sim;
++    }
++    return 1;
++}
++
+ /* ── snapshots ───────────────────────────────────────────────────────── */
+ 
+ /*
+@@ -764,7 +833,7 @@ static uint32_t rb_snap_oldest_or0(RNetRbDriver *d)
  static void rb_promote_matching_prefix(RNetRbDriver *d, uint32_t before)
  {
      RNetSession *s = rb_session(d);
@@ -365,7 +1614,7 @@ index 3668ed6..1a7f73f 100644
      uint32_t from = d->sim > RNET_INPUT_HIST_DEPTH
                          ? d->sim - RNET_INPUT_HIST_DEPTH : 0u;
      int slot;
-@@ -797,7 +804,7 @@ static int rb_unsettled_before(RNetRbDriver *d, uint32_t load,
+@@ -797,7 +866,7 @@ static int rb_unsettled_before(RNetRbDriver *d, uint32_t load,
      uint32_t first, owed;
      int first_slot, owed_slot;
      rb_promote_matching_prefix(d, load);
@@ -374,7 +1623,7 @@ index 3668ed6..1a7f73f 100644
                                          load, &first, &first_slot);
      if (rb_owed_first(d, &owed, &owed_slot) && owed < load &&
          (!found || owed < first)) {
-@@ -981,6 +988,17 @@ static uint8_t rb_vt_get_input_row(void *ctx, int32_t slot, uint32_t tick,
+@@ -981,6 +1050,17 @@ static uint8_t rb_vt_get_input_row(void *ctx, int32_t slot, uint32_t tick,
  
      if (!out || slot < 0 || slot >= rb_slot_count(d))
          return 0;
@@ -392,7 +1641,16 @@ index 3668ed6..1a7f73f 100644
      /* An empty seat of a sparse room has no owner: every peer simulates the
       * zero sample RNetSession synthesizes for it (peek_remote_input). Seal
       * exactly that, never the history -- the history may hold an invented
-@@ -4081,6 +4099,34 @@ void rnet_rb_driver_request_quiesce(RNetRbDriver *d)
+@@ -1534,6 +1614,8 @@ static uint8_t rb_gate_lockstep_no_invent(void *ctx)
+     RNetRbDriver *d = (RNetRbDriver *)ctx;
+     if (d->lockstep_pinned || d->hold_active)
+         return 1u;
++    if (rb_owed_any(d)) /* MMMulti: one wrong guess at a time */
++        return 1u;
+     return (d->lockstep_until != 0u && d->sim < d->lockstep_until) ? 1u : 0u;
+ }
+ 
+@@ -4081,6 +4163,34 @@ void rnet_rb_driver_request_quiesce(RNetRbDriver *d)
             rb_stage_name(d->stage));
  }
  
@@ -427,7 +1685,19 @@ index 3668ed6..1a7f73f 100644
  RNetRbQuiesce rnet_rb_driver_quiesce_state(const RNetRbDriver *d)
  {
      return d ? d->quiesce : RNET_RB_QUIESCE_NONE;
-@@ -4757,7 +4803,7 @@ int rnet_rb_driver_confirmed_digest(const RNetRbDriver *d, uint32_t tick,
+@@ -4246,6 +4356,11 @@ static RNetRbAdmit rb_poll_admit_inner(RNetRbDriver *d)
+         return RNET_RB_ADMIT_STALL;
+     }
+ 
++    if (rb_owed_guard(d)) {
++        d->stall_tag = "owed_correction";
++        return RNET_RB_ADMIT_STALL;
++    }
++
+     memset(&st, 0, sizeof(st));
+     rnet_session_get_stats(s, &st);
+     rb_stats_slowest_tip(d, s, &st);
+@@ -4757,7 +4872,7 @@ int rnet_rb_driver_confirmed_digest(const RNetRbDriver *d, uint32_t tick,
  
      from = d->sim > RNET_INPUT_HIST_DEPTH ? d->sim - RNET_INPUT_HIST_DEPTH : 0u;
      if ((rb_owed_first(d, &owed, &owed_slot) && owed <= tick) ||
