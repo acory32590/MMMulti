@@ -27,6 +27,31 @@ of `git diff --ignore-submodules=all` in the port here.
 
 ## What it changes
 
+**Up to eight players** (plan 9, 2027-01-02). Every list of two players now has
+eight places, and every "the other player" goes over all others, as in Mega
+Man 2 and 3. With two players the stage plays as before, frame by frame.
+
+- **Who plays** comes from the engine's list of players (`g_nes_seats`). The
+  co-op mod's "Player one character" option is gone; a saved one is ignored.
+- **A stage starts** with three or more players side by side, on the nearest
+  floor (`entry_x` in `mm1_coop.c`).
+- **Bars and labels** are drawn between the background and the sprites. Places
+  and labels are shared by all games: `coop_cue.h` in the nesrecomp patch.
+- **Camera:** the middle between the two outermost players.
+- **"Wait for everyone"** and the teleporters need every living player who hasn't
+  withdrawn. Those who reach a ladder or drop first wait out of sight; at a side
+  exit they stop at the edge.
+- **Enemies** test every player in turn with the original's own collision code.
+- **Pause menu:** only its owner's, marked "P3" and so on with three or more.
+- **No sprite flicker** is always on in co-op.
+- **A player who left** an online match beams out and doesn't return. If everyone
+  else is defeated at that moment, the stage starts again for them.
+- Versions: netplay settings 3, co-op save-state records `MCO8`, `MC08`, `M1S8`
+  and `MV08`. Older co-op save states are refused.
+- The tests are in `tools/many_players_check.py`. `coop/art` and `coop/catalog`
+  follow the new rules for sprites and characters.
+
+
 Addresses and names are from plasticsmoke's MM1 disassembly
 (`megaman1-disassembly-ca65`).
 

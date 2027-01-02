@@ -114,6 +114,7 @@ python tools/online_lobby_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp
 python tools/return_to_launcher_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/return
 python tools/online_pace_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-pace --net cross-country
 python tools/players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/players
+python tools/many_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/many-players
 python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-players --games mm2
 python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-leave --games mm2 --players 4 --leave 3
 ```
