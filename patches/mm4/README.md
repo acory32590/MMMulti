@@ -11,6 +11,33 @@ MMMulti's own and are not sent upstream.
 **Mods page (plan 6):** the Gameplay mods are in the order agreed for every
 game.
 
+## Up to eight players
+
+Plan 9, 2027-01-02. Every list of two players now has eight places, and every
+"the other player" goes over all others, as in the games before it.
+
+- **Who plays** comes from the engine's list of players (`g_nes_seats`). The
+  co-op mod's "Player one character" option is gone; a saved one is ignored.
+- **Bars and labels** are drawn between the background and the sprites. Places
+  and labels are shared by all games: `coop_cue.h` in the nesrecomp patch.
+- **Camera:** the middle between the two outermost players.
+- **"Wait for everyone"** and the teleporters need every living player who hasn't
+  withdrawn. The hint at a teleporter names who is missing ("WAIT FOR P2 P4").
+- **Separate E-tanks** (new option, on by default): each player has their own
+  number (`$A2`). After a password or a new game everybody starts with the
+  game's number.
+- **Helpers:** everybody can ride a player's Rush Coil, Rush Jet or Balloon.
+- **Doors and teleporters:** the others line up behind the leader where there is
+  floor; elsewhere they share a spot.
+- **Title, stage select and menus:** two players both steer; with three or more
+  only the first does.
+- **Pause menu:** only its owner's, marked "P3" and so on with three or more.
+- **No sprite flicker** is always on in co-op.
+- **A player who left** an online match beams out and doesn't return.
+- Versions: netplay settings 5, co-op save-state records `M4C8`, `M4A8`, `M4T8`
+  and `M4H8`. Older co-op save states are refused.
+- The tests are in `tools/many_players_check.py`.
+
 ## Co-op options
 
 Both are on by default, in the co-op mod's settings (plan 6, goals 1 and 2).
