@@ -27,7 +27,7 @@ The developer reworked goals 1, 3, 4, 5 and 6 and added 13 and 14 on
 | 7 | Return to the launcher from a running game | Chunk 5 |
 | 8-12 | Online lobbies | Done |
 | 13 | Volume slider | Chunk 1, built 2027-01-01 |
-| 14 | Ready button in lobbies | Chunk 4 |
+| 14 | Ready button in lobbies | Chunk 4, built 2027-01-01 |
 
 1. **ROM folder and game dropdown.** The main screen asks for one folder
    instead of one ROM file.
@@ -250,6 +250,12 @@ One pull request for each chunk, each on top of the one before.
    lobby.
 4. **Ready button** (goal 14). Starts by turning on the newer LAN rooms and
    checking that nothing today's rooms do is lost.
+   *Built 2027-01-01.* The newer rooms couldn't trade two taken seats, so
+   MMMulti opens each room with one seat nobody sees and trades through it.
+   Opening the Controls screen again also takes Ready back. After the host
+   changes mods, Play waits two seconds so every guest hears of it. Internet
+   lobbies use the same rules but need the lobby server, so they are tested by
+   hand.
 5. **Return to the launcher** (goal 7).
 
 The changes are in `nesrecomp`, `recomp-ui` and the six co-op mods, so they go

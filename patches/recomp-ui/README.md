@@ -38,6 +38,15 @@ not sent upstream. Apply them in this order:
   `move=`.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
+- **Ready button** (2027-01-01): with the host hooks `ready_button`,
+  `lan_max_players` and `lan_seat_swaps` set, a guest is ready only after
+  pressing READY, and red text beside READY or PLAY says what is missing
+  (`np_ready_step`, `np_ready_hint`). It uses `recomp-net`'s newer LAN rooms
+  (`recomp_netplay_lan_room.inc`), with seat trades, a return to the same room
+  after a match, announcing on every network and clear refusals added. Closing
+  the program now tells the room. Script commands `netplay:ready`, `hint=`,
+  `swap`, `swap-yes`, `swap-no`, `slot=`, `kick`, `password=`, `list` and
+  `wait-out`.
 
 To apply them: `docs/building.md`. To refresh `rom-card.patch` after editing
 the clone, in Git Bash from the MMMulti folder:

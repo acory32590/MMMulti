@@ -67,6 +67,8 @@ for the one before. Check: `tools/rom_folder_check.py`.
   (`CycOnlineControls`), set with the Controls button in the lobby and kept in
   `config.ini` as `OnlineN...`. Until changed, a slot uses the local player with
   the same number. They replace the co-op mods' "Online controls" option.
+- **Ready button** (2027-01-01): `nes_host_lobby_init` turns it and the newer
+  LAN rooms on; the code is in `recomp-ui`.
 - One person plays on each computer, so their controller always moves their
   character, whichever player it is set up as (`cyc_input_eval_online`).
 - No VSync in online matches. With it, a player whose game ran slightly ahead of
