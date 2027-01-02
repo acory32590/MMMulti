@@ -211,7 +211,8 @@ with two players. A player who stands still can therefore hold up the others.
 |---|---|---|
 | MM1 | The game has no tanks | Nothing to do |
 | MM2 | Option "Separate E-tanks", on by default | Done |
-| MM3, MM4, MM6 | One shared stock of E-tanks | The same option |
+| MM3 | Was one shared stock of E-tanks | Done |
+| MM4, MM6 | One shared stock of E-tanks | The same option |
 | MM5 | One shared stock of E-tanks, and one of M-tanks | The same option, for both kinds |
 
 With it on, a tank goes only to the player who picks it up, and only they can use
@@ -295,6 +296,10 @@ playtesting whether to keep it.
 | 13 | Whether your character choice in a lobby is remembered | Yes, for every game and room. Until you press the button, your slot decides (odd Mega Man, even Proto Man) | Nobody has to choose again in each room |
 | 14 | Changing your character after pressing Ready | Allowed, and everybody stays ready | It changes nothing the others must check; the match reads it at the start |
 | 15 | The character buttons on the main screen while co-op is off | Shown grey, with a hint to turn co-op on | Alone, the Proto Man mod still decides who you play |
+| 16 | Who steers the title, stage select and password in Mega Man 3 | With two players both, as before; with three or more only the first | In Mega Man 1 and 2 the leader does. Eight people on one cursor would be a mess |
+| 17 | Your own E-tanks when a stage ends | You keep them. After a password or a new game everybody gets the number the game shows | A password can only hold one number |
+| 18 | Two groups waiting at two different exits ("Wait for everyone") | The first group waits out of sight; anyone at another exit is only held there | So somebody can always still walk to the exit the others wait at |
+| 19 | Everybody standing on one spot after a door or a ladder | Left as it is with two players: all arrive where the leader does | Spreading them out could push somebody into a pit or a wall |
 
 ## Affected games
 
@@ -361,3 +366,18 @@ Character button on the main screen and in the lobby.
 - In internet lobbies the choice travels with the list of mods each player has,
   which the server already passes on. This needs a test with real players.
 - Mega Man 2 uses the choices. The other games follow with their own chunks.
+
+**Chunk 5, Mega Man 3** (2027-01-02): two to eight players, offline and online,
+with separate E-tanks.
+
+- A frame takes 1.1 ms with two players and 1.5 ms with eight, of 16.6 ms.
+- New tests in `tests/coop/many.py`: 29 cases with four to eight players, for the
+  start, the camera, every kind of exit with both "Room transitions" choices,
+  players leaving, checkpoints, the pause menu and E-tanks.
+- They found one bug before it reached anyone: when the leader left the match
+  while holding at a door, the others were taken through it.
+- The full Mega Man 3 checks give the same results as before for one and two
+  players.
+- Eight copies of the program played one match on the developer's computer with a
+  simulated connection, in the same state at 60 frames a second. With four, one left
+  and the others played on.
