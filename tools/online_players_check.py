@@ -1,7 +1,7 @@
 """Play an online match with up to eight players on this PC.
 
 usage: python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out DIR [--games mm2 ...]
-           [--players 8] [--net PROFILE] [--leave SEAT ...] [--jobs 1]
+           [--players 8] [--net PROFILE] [--leave SEAT ...] [--vanish SEAT ...] [--freeze SEAT ...]
 
 The host opens a local room, the others join, everyone sets their controls and
 is ready, and the match starts with co-op on. The first player enters a stage,
@@ -9,8 +9,11 @@ then every player presses different buttons. All players must be in the same
 state after the same frame, and the game must run at full speed.
 --net simulates a connection (recomp-net's RNET_SIM_PROFILE), such as
 same-region, cross-country, transatlantic or wifi.
---leave stops these players (2 to 8) halfway: the others must play on, still in
-the same state, and the leavers' characters must be gone.
+--leave makes these players leave the match halfway; --vanish stops their
+program instead, as when a computer loses its connection; --freeze stops it for
+seven seconds. The others must play on, still in the same state, unless player 1
+(the host) left or only one is still there: then the match must end for them.
+Leavers go 60 frames apart.
 
 Every copy is a hidden window, so it needs a display; eight copies use about
 eight processor cores. DIR holds ROM-derived output and must stay out of git;
@@ -68,11 +71,13 @@ def check(exe, out, game, a, port):
             'NES_NET_TEST_INPUT': str(here[role] / 'presses.txt'), 'NES_NET_SHOT_TICK': str(DIGEST),
             'NES_NET_SHOT_PATH': str(here[role] / 'picture.png'),
             'NESRECOMP_PACING_LOG': str(here[role] / 'frames.csv'), 'CYC_PACING_LOG': str(here[role] / 'pictures.txt'),
+            **({'NES_NET_LEAVE_TICK': str(LEAVE_AT + 60 * a.leave.index(i + 1))} if i + 1 in a.leave else {}),
+            **({'NES_NET_FREEZE_TICK': str(LEAVE_AT)} if i + 1 in a.freeze else {}),
             **({'RNET_SIM_PROFILE': a.net} if a.net else {})})
-    leavers = [roles[s - 1] for s in a.leave]
+    leavers, killed = [roles[s - 1] for s in a.leave + a.vanish + a.freeze], [roles[s - 1] for s in a.vanish]
     deadline = time.monotonic() + 100
     while any(p.poll() is None for p in procs.values()) and time.monotonic() < deadline:
-        for role in leavers:
+        for role in killed:
             pictures = here[role] / 'pictures.txt'
             if procs[role].poll() is None and pictures.exists():
                 last = re.findall(r'^(\d+) frame:', pictures.read_text(errors='replace')[-400:], re.M)
@@ -80,14 +85,21 @@ def check(exe, out, game, a, port):
                     procs[role].kill()
         time.sleep(0.05)
     states, seen = {}, []
+    stay = [r for r in roles if r not in leavers]
+    end = ('peer_disconnected' if leavers and a.players == 2 else 'host_left' if 'host' in leavers
+           else 'everyone_left' if len(stay) == 1 else None)
     for role, p in procs.items():
         if p.poll() is None:
             p.kill()
             p.wait()
             problems.append(f'{role} did not finish')
-        if role in leavers:
-            continue
         log = (here[role] / 'log.txt').read_text(errors='replace')
+        over = re.findall(r'match over: (\w+)', log)
+        if role in leavers or end:
+            want = end if role in stay else 'left_behind' if int(role[5:] or 0) in a.freeze else None
+            if want and over != [want]:
+                problems.append(f'{role}: the match should end with {want}, not {over}')
+            continue
         found = re.findall(rf'NET_TICK_DIGEST tick={DIGEST} .*?(master=.*)', log)
         if not found:
             problems.append(f'{role} did not play to frame {DIGEST}')
@@ -117,6 +129,8 @@ def main():
     ap.add_argument('--players', type=int, default=8, choices=range(2, 9))
     ap.add_argument('--net')
     ap.add_argument('--leave', type=int, nargs='+', default=[])
+    ap.add_argument('--vanish', type=int, nargs='+', default=[])
+    ap.add_argument('--freeze', type=int, nargs='+', default=[])
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--jobs', type=int, default=1)
     ap.add_argument('--port', type=int, default=18600)
