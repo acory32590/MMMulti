@@ -26,7 +26,7 @@ index 0f684a0..0eda470 100644
          tests/launcher_option_extensions_test.cpp
          src/common/launcher_launch_options.c src/common/launcher_mod_text_path.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index cde406a..b55153e 100644
+index cde406a..bf62ffa 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
 @@ -1,4 +1,5 @@
@@ -929,6 +929,15 @@ index cde406a..b55153e 100644
          np_enter_netplay(m, 1);
          m->netplay_lan_only = m->netplay_local_room = true;
          m->netplay_lobby_max_slots = np_game_max_players(m, true);
+@@ -13342,7 +13800,7 @@ static int np_debug_lan_command(LauncherModel* m, const char* command) {
+     if (!std::strncmp(command, "wait-players=", 13)) {
+         char* end = nullptr;
+         const long count = std::strtol(command + 13, &end, 10);
+-        if (!end || *end || end == command + 13 || count < 2 || count > 4) return -1;
++        if (!end || *end || end == command + 13 || count < 2 || count > 8) return -1;
+         return np_lobby_seated(m, np) && np->member_count &&
+                np->member_count(np->ctx) == count ? 1 : 0;
+     }
 @@ -14733,10 +15191,10 @@ struct ModFeatureListItem {
  // One feature switch for the Mods page and the dashboard's Quick Mods card.
  static void change_mod_feature(LauncherModel* m, const RecompLauncherCModFeature& feature,
@@ -1730,6 +1739,19 @@ index a5279e0..2fcf9eb 100644
  void recomp_runtime_ui_enter_section(RecompRuntimeUi *ui, size_t section);
  void recomp_runtime_ui_leave_section(RecompRuntimeUi *ui);
  /* Rows of the page currently open inside a section (items and folders). */
+diff --git a/src/consoles/nes/nes_profile.h b/src/consoles/nes/nes_profile.h
+index 9944dc6..2e89657 100644
+--- a/src/consoles/nes/nes_profile.h
++++ b/src/consoles/nes/nes_profile.h
+@@ -66,7 +66,7 @@ static const SystemProfile kSystemProfileNes = {
+     /* controller */ {
+         kNesPadButtons, LNG_NES_PAD_BUTTON_COUNT,
+         "pad_nes.tga", NULL, NULL,     // shipped NES pad art; no analog/digital pair
+-        /* max_players */ 4, /* has_pad_mode */ 0,
++        /* max_players */ 8, /* has_pad_mode */ 0,
+     },
+     // Battery SRAM, one slot, folded into the GAME card like SNES. Shown only
+     // for games that pass sram_path (battery-backed titles, e.g. Zelda/Kirby);
 diff --git a/src/netplay/recomp_netplay_host.c b/src/netplay/recomp_netplay_host.c
 index 5ae20d3..e9c62d6 100644
 --- a/src/netplay/recomp_netplay_host.c

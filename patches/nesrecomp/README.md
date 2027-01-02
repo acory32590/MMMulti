@@ -96,6 +96,12 @@ ones who play Proto Man, and a bit for the ones who left. Everything reads it.
 - **Online:** each player's computer sends its room seat and character with its
   capabilities, and the host's start message seals the list, so all computers agree
   on it. The room's host is always session slot 0, whatever seat they took.
+- **Drawing shared by the games:** `runner/include/coop_cue.h` has the places of the
+  health and weapon bars for two, four and eight players, the "P1" to "P8" labels
+  with their arrow, and the "WAIT FOR P3" hint. `cyc_interpolation_underlay_begin`
+  puts a fixed layer between the background and the sprites.
+- **`NES_NET_SHOT_PATH`** with `NES_NET_SHOT_TICK` saves one picture of an online
+  match, for `tools/online_players_check.py`.
 - **`--players mpmp`:** one letter per seat, `m`, `p` or `-`. Checks use it, and
   replay recordings store it.
 - **Rollback images** hold eight seats' buttons and who left. **Replay

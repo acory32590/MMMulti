@@ -38,6 +38,8 @@ not sent upstream. Apply them in this order:
   `move=`.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
+- **Eight players** (2027-01-02): the NES profile allows eight, so the launcher has
+  eight player buttons and rooms up to eight players.
 - **Emoji on Windows** (2027-01-01): the Windows imaging library is opened for
   each emoji drawn. It used to be kept, and a second launcher in the same
   program crashed when it used it.
