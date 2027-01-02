@@ -27,6 +27,10 @@ not sent upstream. Apply them in this order:
   launcher and the in-game menu (`launcher_volume.h`). The box takes only the
   digits 0 to 9 and refuses a number above 100. While it is being typed in, the
   in-game menu ignores its own keys. Test: `tests/launcher_volume_test.cpp`.
+- **Game list** (2027-01-01): a program that sets `game_library` gets a list of
+  its games and a ROM folder instead of a file button. Mods then show whether
+  their file was found instead of asking for it. Script commands
+  `library-folder:`, `library-game:` and `library-print`.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
 

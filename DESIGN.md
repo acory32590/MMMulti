@@ -140,7 +140,7 @@ MM3–MM6) are the main timing-sensitive hardware feature to get right.
             └───────────────────────────────────┬────────────────────────────────┘
                                                 ▼
  ┌──────────────────────────────── runtime ─────────────────────────────────────┐
- │ Launcher UI (game select, ROM picker, controls, mods, hotkeys)               │
+ │ Launcher UI (game list, ROM folder, controls, mods, hotkeys)               │
  │   └─► Title (MM1…MM6): generated code + the port's hand-written code         │
  │         └─► Shared NES framework                                             │
  │               CPU state glue · interpreter fallback · mappers (UxROM/MMC1/   │

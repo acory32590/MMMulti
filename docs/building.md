@@ -84,7 +84,7 @@ use a lower `-j`.
 
 ## Run
 
-Start `MMMulti.exe` and pick a ROM in the launcher; the ROM decides the game,
+Start `MMMulti.exe`, choose your ROM folder and pick a game from the list,
 and the launcher shows that game's name and box art.
 It opens on the last game played.
 

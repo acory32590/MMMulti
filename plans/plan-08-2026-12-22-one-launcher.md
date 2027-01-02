@@ -1,8 +1,9 @@
 # 2026-12-22 — One launcher for six games
 
 **Status:** Goals 1-7 reworked 2027-01-01 from the developer's answers; both
-open questions answered the same day. Chunk 1 is built and waits for
-its hand test. Split from plan 5 (goals 3 and 6). The online fixes (goals
+open questions answered the same day. The chunks
+are built as stacked PRs and tested by hand together at the end (developer,
+2027-01-01). Split from plan 5 (goals 3 and 6). The online fixes (goals
 8-12) were done first and are finished (PR #58, 2026-12-30).
 
 Each port has its own recomp-ui launcher: ROM picker, mods, controls and
@@ -17,7 +18,7 @@ The developer reworked goals 1, 3, 4, 5 and 6 and added 13 and 14 on
 
 | # | Goal | State |
 |---|---|---|
-| 1 | ROM folder and game dropdown | Chunk 2 |
+| 1 | ROM folder and game dropdown | Chunk 2, built 2027-01-01 |
 | 2 | Each game checks its own ROM | Done (plan 5b) |
 | 3 | Controls per player slot, set in the lobby | Chunk 3 |
 | 4 | Full-session logging for developers only | Chunk 1, built 2027-01-01 |
@@ -231,7 +232,7 @@ From the code, 2027-01-01, in case it comes back:
 
 ## Approach
 
-One pull request for each chunk, each tested by hand before the next.
+One pull request for each chunk, each on top of the one before.
 
 1. **Volume slider** (goal 13), in the launcher and the in-game menu, and
    **Replay capture off by default** (goal 4). Small and independent.
@@ -239,6 +240,9 @@ One pull request for each chunk, each tested by hand before the next.
    emptied box goes back to the volume from before. Copies where a player
    already saved Replay capture as on keep recording until it is turned off.
 2. **ROM folder and game dropdown** (goal 1).
+   *Built 2027-01-01.* The folder and the last game are kept in `roms.cfg`. One
+   addition to the design: a Mega Man 4 ROM chosen before this keeps working
+   from where it is, so nobody's charge mod is turned off by updating.
 3. **Lobby controls** (goal 3), and "Online controls" removed from all six
    co-op mods. Saved choices for it are ignored.
 4. **Ready button** (goal 14). Starts by turning on the newer LAN rooms and
@@ -275,7 +279,8 @@ All six.
   since. The charge mods find Mega Man 4, and the message shows without it.
 - Each game started from the dropdown passes its port checks with the same
   results as before.
-- Mods chosen for one game don't change another's.
+- Mods chosen for one game don't change another's, and are kept when
+  another game is picked before playing.
 - **Volume:** 0, 100, an empty box, letters, and numbers above 100, in the
   launcher and in the in-game menu.
 - **Lobby controls:** host and guest, with a keyboard, with one controller and

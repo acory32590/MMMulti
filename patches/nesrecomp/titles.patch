@@ -279,7 +279,7 @@ index 4f90cfa..5026449 100644
   * and FDS drive state, compiled-view validity - bit for bit, so the game's
   * time line is exactly as if nothing ran. Hook sites do not fire and device
 diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
-index 002ebb7..e96bd6c 100644
+index 002ebb7..1117557 100644
 --- a/runner/cyc/cyc_sdl.c
 +++ b/runner/cyc/cyc_sdl.c
 @@ -58,6 +58,7 @@
@@ -290,18 +290,34 @@ index 002ebb7..e96bd6c 100644
  #include "cyc_hooks.h"
  #include "cyc_input.h"
  #include "cyc_mod.h"
-@@ -213,8 +214,17 @@ static void exe_path(char *out, size_t n, const char *name)
+@@ -213,8 +214,33 @@ static void exe_path(char *out, size_t n, const char *name)
  int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk *saved_hle,
                        const char **saved_bios)
  {
 -    s_extras = cyc_session_extras();
      if (!s_set_path[0]) snprintf(s_set_path, sizeof(s_set_path), "%s", cyc_settings_default_path());
++    bool ask = false;
 +#ifdef NESRECOMP_CYC_TITLES
 +    /* No ROM on the command line: the launcher opens as the last game played,
 +     * else as the program's first. */
 +#ifdef CYC_WITH_RECOMP_UI
-+    char last[1100];
-+    if ((!*rom_path || !**rom_path) && cyc_ui_cached_rom(s_set_path, last, sizeof last)) cyc_title_select_rom(last);
++    char last[1100], library[1100];
++    static char library_rom[1100];
++    const bool given = *rom_path && **rom_path;
++    if (!given) cyc_ui_cached_rom(s_set_path, last, sizeof last);
++    snprintf(library, sizeof library, "%s", s_set_path);
++    char *cut = strrchr(library, '/'), *bcut = strrchr(library, '\\');
++    if (bcut > cut) cut = bcut;
++    cut = cut ? cut + 1 : library;
++    snprintf(cut, sizeof library - (size_t)(cut - library), "roms.cfg");
++    const char *picked = cyc_title_library_open(library, given ? *rom_path : last);
++    if (!given && picked) {          /* the last game picked, where its ROM is now */
++        snprintf(library_rom, sizeof library_rom, "%s", picked);
++        *rom_path = library_rom;
++    }
++    if (!given) cyc_title_select_rom(picked ? picked : last);
++    /* A chosen folder no longer has the last game: ask, never start another. */
++    ask = !given && !picked && cyc_title_library_chosen();
 +#endif
 +    if (!cyc_title_current()) cyc_title_select(0);
 +#endif
@@ -309,7 +325,25 @@ index 002ebb7..e96bd6c 100644
      cyc_settings_default(&s_set);
      if (s_extras) cyc_bindings_profile(&s_set.bind, s_extras->input_profile);
      bool had_config = cyc_settings_load(&s_set, s_set_path, stderr, &GAME_KEYS);
-@@ -263,6 +273,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+@@ -233,7 +259,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+     /* Restore before deciding whether to show the launcher. An explicit
+      * command-line image always wins over the remembered player selection. */
+     static char remembered_rom[1100];
+-    if((!*rom_path || !**rom_path) && cyc_ui_cached_rom(s_set_path,remembered_rom,sizeof remembered_rom))
++    if((!*rom_path || !**rom_path) && !ask && cyc_ui_cached_rom(s_set_path,remembered_rom,sizeof remembered_rom))
+         *rom_path=remembered_rom;
+ #endif
+     s_fds = looks_fds(*rom_path);
+@@ -253,7 +279,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+ #ifdef CYC_WITH_RECOMP_UI
+     const char *no = getenv("NESRECOMP_NO_LAUNCHER");
+     extern bool cyc_sdl_force_launcher;
+-    if (cyc_sdl_force_launcher || (!(no && *no && *no != '0') && !s_set.skip_launcher)) {
++    if (cyc_sdl_force_launcher || ask || (!(no && *no && *no != '0') && !s_set.skip_launcher)) {
+         cyc_sdl_force_launcher=false;
+         /* The launcher's BIOS state runs the host's own lookup (cyc_fds_bios.h);
+          * its pick comes back in s_set.fds_bios. PLAY commits the Mods
+@@ -263,6 +289,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
          cyc_diagnostics_note("launcher handoff result=%d", r);
          save_settings();
          if (r != 0) return r;
@@ -317,7 +351,7 @@ index 002ebb7..e96bd6c 100644
          s_fds = looks_fds(*rom_path);
      }
  #else
-@@ -544,6 +555,11 @@ static void state_slot(char *out, size_t n)
+@@ -544,6 +571,11 @@ static void state_slot(char *out, size_t n)
      if (base_path) { snprintf(dir, sizeof(dir), "%ssaves", base_path); SDL_free(base_path); }
      else exe_path(dir, sizeof(dir), "saves");
      make_dir(dir);
@@ -329,7 +363,7 @@ index 002ebb7..e96bd6c 100644
      snprintf(out, n, "%s/%s.%s", dir, stem, s_fds ? "state" : "cycstate");
  }
  
-@@ -2207,6 +2223,11 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2207,6 +2239,11 @@ int cyc_sdl_main(const char *title_in, int scale)
          CycInputFrame in;
          CycInputState st;
          read_frame(&in);
@@ -341,7 +375,7 @@ index 002ebb7..e96bd6c 100644
          cyc_input_eval(&s_set.bind, &in, &st);
          if (st.shortcut[CYC_SC_FAST_FORWARD] && s_extras && s_extras->fast_forward_allowed &&
              !s_extras->fast_forward_allowed(s_extras->ctx))
-@@ -2425,7 +2446,12 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2425,7 +2462,12 @@ int cyc_sdl_main(const char *title_in, int scale)
          bool unpaced = fast || s_uncapped;
          cyc_interpolation_window(s_win);
          const bool high_refresh=s_extras && s_extras->present_phase && s_extras->present_rate;
@@ -356,7 +390,7 @@ index 002ebb7..e96bd6c 100644
                                               s_vsync_active, unpaced || open || inactive);
          if (present && !(unpaced && s_vsync_active) &&
 diff --git a/runner/cyc/cyc_session.c b/runner/cyc/cyc_session.c
-index fd0bef3..d0fad15 100644
+index fd0bef3..dcce02b 100644
 --- a/runner/cyc/cyc_session.c
 +++ b/runner/cyc/cyc_session.c
 @@ -12,6 +12,8 @@
@@ -420,7 +454,7 @@ index fd0bef3..d0fad15 100644
      return true;
  #else
      (void)err;
-@@ -118,6 +143,22 @@ bool cyc_session_mods_init(const char *root, char *err, size_t err_len)
+@@ -118,6 +143,23 @@ bool cyc_session_mods_init(const char *root, char *err, size_t err_len)
  #endif
  }
  
@@ -431,6 +465,7 @@ index fd0bef3..d0fad15 100644
 +    const CycTitle *before = cyc_title_current();
 +    if (cyc_title_select_rom(path) && cyc_title_current() != before && s_mods) {
 +        char err[512];
++        nes_mod_runtime_save_c();     /* choices not played with yet */
 +        if (!cyc_session_mods_init(s_mods_root, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 0; }
 +    }
 +    return nes_mod_runtime_retarget_c(path);
@@ -443,7 +478,7 @@ index fd0bef3..d0fad15 100644
  bool cyc_session_mods_enabled(void) { return s_mods; }
  
  const void *cyc_session_mods_provider(void)
-@@ -170,7 +211,6 @@ void cyc_session_mods_reapply(void)
+@@ -170,7 +212,6 @@ void cyc_session_mods_reapply(void)
  
  /* ---- the run ---- */
  
@@ -493,6 +528,211 @@ index 0000000..8c9954c
 +#else
 +#error "titles builds support MSVC only so far"
 +#endif
+diff --git a/runner/cyc/cyc_title_library.c b/runner/cyc/cyc_title_library.c
+new file mode 100644
+index 0000000..db1366d
+--- /dev/null
++++ b/runner/cyc/cyc_title_library.c
+@@ -0,0 +1,199 @@
++/* cyc_title_library.c - the folder that holds the titles' ROMs (cyc_titles.h).
++ *
++ * A file's CRC32 decides which game it is, under any name. The name is only
++ * used to explain a game that is missing: a file called "Mega Man 4 (USA)
++ * (Rev 1).nes" that no title accepts is a wrong version, not an absent one.
++ *
++ * The folder and the game last picked are kept in roms.cfg beside config.ini:
++ * the folder on the first line, the title's name on the second. */
++#include "cyc_titles.h"
++#include "cyc_recomp.h"
++#include "../include/mod_runtime.h"
++#include "../../common/nes_cart.h"
++#include <ctype.h>
++#include <io.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define MAX_TITLES 16
++
++static char s_config[1100], s_folder[1024], s_last[32];
++static bool s_folder_found, s_chosen;
++static CycLibraryGame s_games[MAX_TITLES];
++
++const char *cyc_title_library_folder(void) { return s_folder; }
++bool cyc_title_library_chosen(void) { return s_chosen; }
++bool cyc_title_library_folder_found(void) { return s_folder_found; }
++const CycLibraryGame *cyc_title_library_game(unsigned index) {
++    return index < cyc_title_count && index < MAX_TITLES ? &s_games[index] : NULL;
++}
++
++static const char *display_name(unsigned i) {
++#ifdef CYC_MULTI_PROGRAM
++    return *cyc_native_programs[i]->display_name;
++#else
++    (void)i;
++    return cyc_native_display_name;
++#endif
++}
++
++/* Lower-case letters and digits only: "Mega Man 4 (USA)" -> "megaman4usa". */
++static void squash(const char *in, char *out, size_t cap) {
++    size_t n = 0;
++    for (; *in && n + 1 < cap; ++in)
++        if (isalnum((unsigned char)*in)) out[n++] = (char)tolower((unsigned char)*in);
++    out[n] = 0;
++}
++
++/* The title a file is named after, or -1. */
++static int named_title(const char *file) {
++    char name[300], title[128];
++    squash(file, name, sizeof name);
++    for (unsigned i = 0; i < cyc_title_count && i < MAX_TITLES; ++i) {
++        squash(display_name(i), title, sizeof title);
++        const size_t n = strlen(title);
++        if (n && !strncmp(name, title, n) && !isdigit((unsigned char)name[n])) return (int)i;
++    }
++    return -1;
++}
++
++typedef struct { char name[260]; long size; } Entry;
++static int by_name(const void *a, const void *b) {
++    return _stricmp(((const Entry *)a)->name, ((const Entry *)b)->name);
++}
++
++static Entry *list_folder(const char *folder, size_t *count, bool *found) {
++    char pattern[1100];
++    struct _finddata64i32_t f;
++    Entry *all = NULL;
++    size_t n = 0, cap = 0;
++    *count = 0;
++    *found = false;
++    if (!folder[0]) return NULL;
++    snprintf(pattern, sizeof pattern, "%s/*", folder);
++    intptr_t h = _findfirst64i32(pattern, &f);
++    if (h == -1) return NULL;
++    *found = true;
++    do {
++        const char *dot = strrchr(f.name, '.');
++        if ((f.attrib & _A_SUBDIR) || !dot || _stricmp(dot, ".nes")) continue;
++        if (n == cap) {
++            Entry *grown = (Entry *)realloc(all, (cap = cap ? cap * 2 : 64) * sizeof *all);
++            if (!grown) break;
++            all = grown;
++        }
++        snprintf(all[n].name, sizeof all[n].name, "%s", f.name);
++        all[n++].size = (long)f.size;
++    } while (_findnext64i32(h, &f) == 0);
++    _findclose(h);
++    if (n) qsort(all, n, sizeof *all, by_name);
++    *count = n;
++    return all;
++}
++
++/* Reads only files as large as a game that is still missing, so that a folder
++ * with a whole collection stays quick. */
++static void try_file(const Entry *e) {
++    bool wanted = false;
++    for (unsigned i = 0; i < cyc_title_count && i < MAX_TITLES; ++i)
++        if (s_games[i].state != CYC_LIBRARY_READY &&
++            (e->size == cyc_titles[i].rom_size || e->size == cyc_titles[i].rom_size + 16)) wanted = true;
++    if (!wanted) return;
++    char path[1024], crc[9];
++    if (snprintf(path, sizeof path, "%s/%s", s_folder, e->name) >= (int)sizeof path) return;
++    FILE *f = fopen(path, "rb");
++    uint8_t *b = f ? (uint8_t *)malloc((size_t)e->size) : NULL;
++    const bool ok = b && fread(b, 1, (size_t)e->size, f) == (size_t)e->size;
++    if (f) fclose(f);
++    if (ok) {
++        const size_t skip = !memcmp(b, "NES\x1a", 4) ? 16 : 0;
++        snprintf(crc, sizeof crc, "%08x", (unsigned)nes_crc32(0, b + skip, (size_t)e->size - skip));
++        for (unsigned i = 0; i < cyc_title_count && i < MAX_TITLES; ++i)
++            if (s_games[i].state != CYC_LIBRARY_READY && !strcmp(crc, cyc_titles[i].rom_crc32)) {
++                s_games[i].state = CYC_LIBRARY_READY;
++                snprintf(s_games[i].path, sizeof s_games[i].path, "%s", path);
++                snprintf(s_games[i].file, sizeof s_games[i].file, "%s", e->name);
++            }
++    }
++    free(b);
++}
++
++static void save(void) {
++    s_chosen = s_folder[0] != 0;
++    FILE *f = s_config[0] ? fopen(s_config, "w") : NULL;
++    if (!f || fprintf(f, "%s\n%s\n", s_folder, s_last) < 0)
++        fprintf(stderr, "[library] cannot write %s\n", s_config);
++    if (f) fclose(f);
++}
++
++void cyc_title_library_scan(void) {
++    size_t n = 0;
++    Entry *all = list_folder(s_folder, &n, &s_folder_found);
++    memset(s_games, 0, sizeof s_games);
++    for (unsigned i = 0; i < cyc_title_count && i < MAX_TITLES; ++i) s_games[i].name = display_name(i);
++    /* Files named after a game first, each group by name. */
++    for (size_t k = 0; k < n; ++k) if (named_title(all[k].name) >= 0) try_file(&all[k]);
++    for (size_t k = 0; k < n; ++k) if (named_title(all[k].name) < 0) try_file(&all[k]);
++    for (size_t k = 0; k < n; ++k) {
++        const int t = named_title(all[k].name);
++        if (t < 0 || s_games[t].state != CYC_LIBRARY_MISSING) continue;
++        s_games[t].state = CYC_LIBRARY_WRONG;
++        snprintf(s_games[t].file, sizeof s_games[t].file, "%s", all[k].name);
++    }
++    free(all);
++    const char *paths[MAX_TITLES];
++    int ready = 0;
++    for (unsigned i = 0; i < cyc_title_count && i < MAX_TITLES; ++i)
++        if (s_games[i].state == CYC_LIBRARY_READY) paths[ready++] = s_games[i].path;
++    fprintf(stderr, "[library] %d of %u games found\n", ready, cyc_title_count);
++#if NESRECOMP_ENABLE_MODS
++    nes_mod_runtime_set_library_roms_c(paths, ready);   /* mods that read another game's ROM */
++#endif
++}
++
++void cyc_title_library_set_folder(const char *folder) {
++    snprintf(s_folder, sizeof s_folder, "%s", folder ? folder : "");
++    for (size_t n = strlen(s_folder); n > 3 && (s_folder[n - 1] == '/' || s_folder[n - 1] == '\\'); --n)
++        s_folder[n - 1] = 0;
++    save();
++    cyc_title_library_scan();
++}
++
++void cyc_title_library_picked(void) {
++    const CycTitle *now = cyc_title_current();
++    if (!now || (s_chosen && !strcmp(s_last, now->name))) return;
++    snprintf(s_last, sizeof s_last, "%s", now->name);
++    save();
++}
++
++static void folder_of(const char *path, char *out, size_t cap) {
++    const char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
++    if (back > slash) slash = back;
++    snprintf(out, cap, "%.*s", slash ? (int)(slash - path) : 1, slash ? path : ".");
++}
++
++const char *cyc_title_library_open(const char *config, const char *last_rom) {
++    char line[1024];
++    snprintf(s_config, sizeof s_config, "%s", config);
++    s_folder[0] = s_last[0] = 0;
++    FILE *f = fopen(s_config, "r");
++    if (f) {
++        if (fgets(line, sizeof line, f)) {
++            line[strcspn(line, "\r\n")] = 0;
++            snprintf(s_folder, sizeof s_folder, "%s", line);
++        }
++        if (fgets(line, sizeof line, f)) {
++            line[strcspn(line, "\r\n")] = 0;
++            snprintf(s_last, sizeof s_last, "%s", line);
++        }
++        fclose(f);
++    }
++    s_chosen = s_folder[0] != 0;
++    /* Before a folder was ever chosen: the one with the last ROM played. */
++    if (!s_folder[0] && last_rom && last_rom[0]) folder_of(last_rom, s_folder, sizeof s_folder);
++    cyc_title_library_scan();
++    for (unsigned i = 0; s_last[0] && i < cyc_title_count && i < MAX_TITLES; ++i)
++        if (!strcmp(s_last, cyc_titles[i].name) && s_games[i].state == CYC_LIBRARY_READY) return s_games[i].path;
++    return NULL;
++}
 diff --git a/runner/cyc/cyc_titles.c b/runner/cyc/cyc_titles.c
 new file mode 100644
 index 0000000..a01be0a
@@ -632,10 +872,10 @@ index 0000000..a01be0a
 +}
 diff --git a/runner/cyc/cyc_titles.h b/runner/cyc/cyc_titles.h
 new file mode 100644
-index 0000000..5b9ae31
+index 0000000..59a7a6a
 --- /dev/null
 +++ b/runner/cyc/cyc_titles.h
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,97 @@
 +/* Titles: several different games in one program (MMMulti).
 + *
 + * project.cmake compiles each ROM image as its own program. A title adds what
@@ -661,6 +901,7 @@ index 0000000..5b9ae31
 +    const char *game_id;     /* mod packages' [[target]] game_id */
 +    const char *rom_crc32;   /* the ROM after its iNES header, 8 lower-case digits */
 +    const CycHostExtras *(*extras)(void);
++    long rom_size;           /* without the iNES header */
 +} CycTitle;
 +
 +#ifdef NESRECOMP_CYC_TITLES
@@ -682,6 +923,26 @@ index 0000000..5b9ae31
 +/* Between two games in one process: the current title's mods off, by its own
 + * reset callbacks, and its options forgotten. */
 +void cyc_title_session_end(void);
++
++/* The player's ROM folder (cyc_title_library.c): which titles it holds. Its
++ * subfolders are not searched. */
++typedef enum { CYC_LIBRARY_MISSING, CYC_LIBRARY_WRONG, CYC_LIBRARY_READY } CycLibraryState;
++typedef struct {
++    const char *name;        /* the game's */
++    CycLibraryState state;   /* WRONG: a file is named after it but isn't the supported version */
++    char path[1024];         /* READY only */
++    char file[260];          /* the file's name, READY or WRONG */
++} CycLibraryGame;
++/* Reads <config> and scans. last_rom: the ROM last played, whose folder is
++ * used until one is chosen. Returns the last game picked, or NULL. */
++const char *cyc_title_library_open(const char *config, const char *last_rom);
++void cyc_title_library_scan(void);
++void cyc_title_library_set_folder(const char *folder);   /* remembers it and scans */
++void cyc_title_library_picked(void);                     /* remembers the current title */
++const char *cyc_title_library_folder(void);              /* "" before one is known */
++bool cyc_title_library_chosen(void);                     /* the folder was remembered */
++bool cyc_title_library_folder_found(void);
++const CycLibraryGame *cyc_title_library_game(unsigned index);
 +#else
 +static inline void cyc_title_startup(int argc, char **argv) { (void)argc; (void)argv; }
 +static inline const CycTitle *cyc_title_current(void) { return NULL; }
@@ -713,7 +974,7 @@ index 0000000..5b9ae31
 +}
 +#endif
 diff --git a/runner/cyc/cyc_ui_launcher.c b/runner/cyc/cyc_ui_launcher.c
-index d27a692..d05e2c4 100644
+index d27a692..0224789 100644
 --- a/runner/cyc/cyc_ui_launcher.c
 +++ b/runner/cyc/cyc_ui_launcher.c
 @@ -9,6 +9,7 @@
@@ -724,13 +985,16 @@ index d27a692..d05e2c4 100644
  #ifdef CYC_WITH_GLSL
  #include "cyc_shader.h"
  #endif
-@@ -52,6 +53,16 @@ bool cyc_ui_cached_rom(const char *settings_path,char *out,size_t capacity) {
+@@ -52,6 +53,41 @@ bool cyc_ui_cached_rom(const char *settings_path,char *out,size_t capacity) {
      return out[0]!=0;
  }
  
 +#if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
 +static int rom_changed(const char *path) {
 +    int ok = cyc_title_rom_changed(path);
++#ifdef NESRECOMP_CYC_TITLES
++    if (ok && path) cyc_title_library_picked();
++#endif
 +#ifdef NES_HOST_HAS_RECOMP_UI
 +    if (ok && path) nes_host_lobby_rom_changed(cyc_native_display_name, path);
 +#endif
@@ -738,10 +1002,32 @@ index d27a692..d05e2c4 100644
 +}
 +#endif
 +
++#ifdef NESRECOMP_CYC_TITLES
++/* The launcher's ROM folder and game list: cyc_title_library.c. */
++static const char *lib_folder(void *ctx) { (void)ctx; return cyc_title_library_folder(); }
++static int lib_found(void *ctx) { (void)ctx; return cyc_title_library_folder_found(); }
++static void lib_scan(void *ctx, const char *folder) {
++    (void)ctx;
++    if (folder) cyc_title_library_set_folder(folder);
++    else cyc_title_library_scan();
++}
++static int lib_count(void *ctx) { (void)ctx; return (int)cyc_title_count; }
++static int lib_get(void *ctx, int index, RecompLauncherCLibraryGame *out) {
++    const CycLibraryGame *g = index < 0 ? NULL : cyc_title_library_game((unsigned)index);
++    (void)ctx;
++    if (!g) return 0;
++    out->name = g->name; out->path = g->path; out->file = g->file;
++    out->state = g->state == CYC_LIBRARY_READY ? RECOMP_LAUNCHER_LIBRARY_READY :
++                 g->state == CYC_LIBRARY_WRONG ? RECOMP_LAUNCHER_LIBRARY_WRONG : RECOMP_LAUNCHER_LIBRARY_MISSING;
++    return 1;
++}
++static const RecompLauncherCGameLibrary s_library = { NULL, lib_folder, lib_found, lib_scan, lib_count, lib_get };
++#endif
++
  #ifndef CYC_GAME_PLAYERS
  #define CYC_GAME_PLAYERS CYC_INPUT_PLAYERS
  #endif
-@@ -324,7 +335,10 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
+@@ -324,7 +360,11 @@ int cyc_ui_launcher(CycSettings *settings, const char *settings_path, const CycH
      /* The Mods screen (a game built with mods; recomp-ui's RECOMP_UI_ENABLE_MODS). */
      gi.mods = (const RecompLauncherCModProvider *)cyc_diagnostics_provider(mods);
  #if defined(CYC_MULTI_IMAGE) && NESRECOMP_ENABLE_MODS && defined(RECOMP_LAUNCHER_HAS_VERIFIED_ROM_CHANGED)
@@ -750,6 +1036,7 @@ index d27a692..d05e2c4 100644
 +#endif
 +#ifdef NESRECOMP_CYC_TITLES
 +    gi.rom_card_cb = cyc_title_card;
++    gi.game_library = &s_library;
  #endif
      gi.default_settings = &defaults;
      gi.assist_binding_labels = shortcut_labels;
@@ -850,7 +1137,7 @@ index f3fb0c5..60704e1 100644
      logical_seats();
      persistence(argc > 1 ? argv[1] : ".");
 diff --git a/runner/cyc/project.cmake b/runner/cyc/project.cmake
-index 750dea4..d31cf70 100644
+index 750dea4..303f3cf 100644
 --- a/runner/cyc/project.cmake
 +++ b/runner/cyc/project.cmake
 @@ -172,10 +172,17 @@ function(nesrecomp_add_cycle_game target)
@@ -866,7 +1153,7 @@ index 750dea4..d31cf70 100644
      endif()
      add_executable(${target} ${NESRECOMP_CYC_SOURCES} ${_nes_program_sources})
 +    if(NESRECOMP_CYC_TITLES)
-+        target_sources(${target} PRIVATE "${cyc_dir}/cyc_titles.c")
++        target_sources(${target} PRIVATE "${cyc_dir}/cyc_titles.c" "${cyc_dir}/cyc_title_library.c")
 +        target_compile_definitions(${target} PRIVATE NESRECOMP_CYC_TITLES=1)
 +    endif()
      if(_nes_images)
@@ -913,6 +1200,22 @@ index 0000000..5775fc1
 +    }
 +}
 +#endif
+diff --git a/runner/include/mod_runtime.h b/runner/include/mod_runtime.h
+index a511817..5f9d42f 100644
+--- a/runner/include/mod_runtime.h
++++ b/runner/include/mod_runtime.h
+@@ -55,6 +55,11 @@ int nes_mod_runtime_commit_c(const char* rom_path);
+  * actually loaded, so its [[target]] lists decide which images a package
+  * serves. Call before commit; a no-op when the identity already matches. */
+ int nes_mod_runtime_retarget_c(const char* rom_path);
++/* Saves the player's own mod choices now, as PLAY does. */
++void nes_mod_runtime_save_c(void);
++/* ROMs of the player's own that mods may read, such as Mega Man 4's for the
++ * charge shot: used before one chosen earlier. Copied. */
++void nes_mod_runtime_set_library_roms_c(const char* const* paths, int count);
+ /* Netplay: commit the selection (the player's own, or the host's set adopted
+  * for this session with nes_mod_runtime_adopt_set_c) exactly as PLAY does,
+  * without writing it to the persisted offline selection. */
 diff --git a/runner/src/mod_function_hooks.c b/runner/src/mod_function_hooks.c
 index 187fee8..04b0dba 100644
 --- a/runner/src/mod_function_hooks.c
@@ -928,10 +1231,10 @@ index 187fee8..04b0dba 100644
 +    return s_count;
 +}
 diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
-index b0ba382..855b493 100644
+index b0ba382..8344d42 100644
 --- a/runner/src/mod_runtime.cpp
 +++ b/runner/src/mod_runtime.cpp
-@@ -1554,6 +1554,59 @@ bool read_file(const fs::path& path, std::vector<uint8_t>& out,
+@@ -1554,6 +1554,73 @@ bool read_file(const fs::path& path, std::vector<uint8_t>& out,
      return true;
  }
  
@@ -962,7 +1265,10 @@ index b0ba382..855b493 100644
 +    if (!file) std::fprintf(stderr, "[Mods] the source ROM choice was not shared with the other games\n");
 +}
 +
-+/* A game's own verified choice is shared; a game without one takes it. */
++std::vector<std::string> library_roms;
++
++/* A verified ROM from the player's folder comes first, then a game's own
++ * verified choice, which is shared; a game without one takes it. */
 +void exchange_shared_roms(Runtime& runtime) {
 +    const auto roms = load_shared_roms(runtime);
 +    for (const auto& [id, versions] : runtime.packages) {
@@ -972,6 +1278,17 @@ index b0ba382..855b493 100644
 +            std::string& path = package_selection(runtime, *package).resources[resource.id];
 +            std::error_code ec;
 +            const std::string own = path;
++            bool in_library = false;
++            for (const std::string& rom : library_roms) {
++                path = rom;
++                in_library = verify_external_rom(runtime, *package, resource, false).verified;
++                if (in_library) break;
++            }
++            if (in_library) {
++                share_rom(runtime, resource, path);
++                continue;
++            }
++            path = own;
 +            if (!own.empty() && verify_external_rom(runtime, *package, resource, false).verified) {
 +                share_rom(runtime, resource, own);
 +                continue;
@@ -991,7 +1308,7 @@ index b0ba382..855b493 100644
  uint32_t rol32(uint32_t value, unsigned bits) {
      return (value << bits) | (value >> (32 - bits));
  }
-@@ -2371,8 +2424,12 @@ std::vector<const Package*> catalog_packages(Runtime& runtime) {
+@@ -2371,8 +2438,12 @@ std::vector<const Package*> catalog_packages(Runtime& runtime) {
      return result;
  }
  
@@ -1005,7 +1322,7 @@ index b0ba382..855b493 100644
   * the same build, so the engine's and the title's own packages are the same
   * bytes on both) except a local-only one, which online sessions leave out. */
  std::string effective_set_text(Runtime& runtime) {
-@@ -2384,7 +2441,7 @@ std::string effective_set_text(Runtime& runtime) {
+@@ -2384,7 +2455,7 @@ std::string effective_set_text(Runtime& runtime) {
              text += package->id + "@" + package->version + "/" + feature.id;
              std::map<std::string, std::string> options;
              for (const Option& option : package->options)
@@ -1014,7 +1331,7 @@ index b0ba382..855b493 100644
                      options[option.id] = option_value(runtime, *package, feature, option);
              for (const auto& [id, value] : options) text += " " + id + "=" + value;
              text += "\n";
-@@ -3119,6 +3176,9 @@ int provider_feature_resource_set_path(
+@@ -3119,6 +3190,9 @@ int provider_feature_resource_set_path(
          state().error = resource->label + ": " + verdict.status;
          return 0;
      }
@@ -1024,7 +1341,7 @@ index b0ba382..855b493 100644
      state().error.clear();
      return 1;
  }
-@@ -3242,6 +3302,9 @@ bool mod_runtime_initialize(const fs::path& root,
+@@ -3242,6 +3316,9 @@ bool mod_runtime_initialize(const fs::path& root,
       * without its newly declared owner ROM. Preserve the path, but fail closed
       * to a disabled selection until the user verifies and enables it again. */
      migrate_feature_selections(runtime);
@@ -1034,7 +1351,7 @@ index b0ba382..855b493 100644
      disable_invalid_persisted_features(runtime);
      runtime.validation = validate(runtime);
      runtime.initialized = true;
-@@ -3249,9 +3312,30 @@ bool mod_runtime_initialize(const fs::path& root,
+@@ -3249,9 +3326,30 @@ bool mod_runtime_initialize(const fs::path& root,
      return true;
  }
  
@@ -1065,7 +1382,7 @@ index b0ba382..855b493 100644
      /* An offline PLAY runs the player's own selection, never a host's set
       * adopted for a session that did not start. */
      if (persist) end_temporary(runtime);
-@@ -3359,7 +3443,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
+@@ -3359,7 +3457,7 @@ bool mod_runtime_commit_plan(const fs::path& rom_path, std::string* error, bool
          set_error(error, runtime.error);
          return false;
      }
@@ -1074,9 +1391,28 @@ index b0ba382..855b493 100644
      if (persist && !save_state(runtime, &runtime.error)) {
          runtime.committed_external_rom_paths.clear();
          runtime.committed_hd = {};
-@@ -3681,8 +3765,8 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
+@@ -3680,9 +3778,27 @@ extern "C" int nes_mod_runtime_retarget_c(const char* rom_path) {
+         rom_path ? fs::path(rom_path) : fs::path(), &error) ? 1 : 0;
  }
  
++extern "C" void nes_mod_runtime_save_c(void) {
++    if (NESRecomp::state().initialized) NESRecomp::save_own_selection(NESRecomp::state());
++}
++
++extern "C" void nes_mod_runtime_set_library_roms_c(const char* const* paths, int count) {
++#if defined(CYC_MULTI_IMAGE)
++    using namespace NESRecomp;
++    library_roms.assign(paths, paths + count);
++    Runtime& runtime = state();
++    if (!runtime.initialized) return;
++    runtime.resource_cache.clear();
++    exchange_shared_roms(runtime);
++    runtime.validation = validate(runtime);
++#else
++    (void)paths; (void)count;
++#endif
++}
++
  /* Netplay launch: the same commit as PLAY (the launcher provider's
 - * commit_netplay), reachable from a headless / env-driven launch too, without
 - * writing the persisted offline selection. */
@@ -1085,7 +1421,7 @@ index b0ba382..855b493 100644
  extern "C" int nes_mod_runtime_commit_netplay_c(const char* rom_path) {
      std::string error;
      return NESRecomp::mod_runtime_commit_plan(
-@@ -4062,3 +4146,30 @@ nes_mod_runtime_launcher_provider_c(void) {
+@@ -4062,3 +4178,30 @@ nes_mod_runtime_launcher_provider_c(void) {
      return nullptr;
  #endif
  }
