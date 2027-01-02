@@ -69,6 +69,13 @@ for the one before. Check: `tools/rom_folder_check.py`.
   the same number. They replace the co-op mods' "Online controls" option.
 - **Ready button** (2027-01-01): `nes_host_lobby_init` turns it and the newer
   LAN rooms on; the code is in `recomp-ui`.
+- **Return to launcher** (2027-01-01): a System item in the in-game menu ends the
+  game and opens the launcher again in the same program (TCP command
+  `launcher`). `cyc_title_session_end` also resets the engine settings that
+  mods change, and the next game starts its own in-between-picture thread.
+- **Each game's own settings** (2027-01-01): `config.ini`'s `[Game]` keys of games
+  that aren't running are written back as they were, and a game gets its own
+  when it is selected.
 - One person plays on each computer, so their controller always moves their
   character, whichever player it is set up as (`cyc_input_eval_online`).
 - No VSync in online matches. With it, a player whose game ran slightly ahead of

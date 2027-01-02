@@ -60,6 +60,13 @@ place, and the `--coop-view` switch still reaches it for tests. Where:
 
 `--mm3-coop-log FILE` writes the co-op state of every frame, for the tests.
 
+## Slowdown reduction (2027-01-01)
+
+The setting was saved from the engine, which only has it once the game has
+started, so it was saved as off and offered as off in online rooms. It is now
+saved and offered from the player's choice, and is on by default. During a match
+the player's own choice is saved, not the host's.
+
 ## Testing (2026-12-28)
 
 - **Magnet Man's pull:** `tests/coop/options.py` lets him pull two players who

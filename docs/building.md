@@ -110,6 +110,7 @@ python tools/room_change_check.py --exe build/mmmulti/MMMulti.exe --out build/ro
 python tools/teleporter_check.py --exe build/mmmulti/MMMulti.exe --out build/teleporters
 python tools/shared_spawn_check.py --exe build/mmmulti/MMMulti.exe --out build/shared-spawn
 python tools/online_lobby_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-lobby --jobs 6
+python tools/return_to_launcher_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/return
 python tools/online_pace_check.py --exe build/mmmulti/MMMulti.exe --out C:/Temp/online-pace --net cross-country
 ```
 

@@ -20,18 +20,25 @@ index 14faa9b..fa0dcf8 100644
  characters (`--coop-p1 megaman|protoman`), separate native player/Rush/projectile
  state, independent L/R equipment selection and current-build save/load. Player
 diff --git a/cycle_extras.c b/cycle_extras.c
-index 37a1b3a..f81b1b8 100644
+index 37a1b3a..563e91b 100644
 --- a/cycle_extras.c
 +++ b/cycle_extras.c
-@@ -27,7 +27,7 @@ static uint8_t previous_busy;
- static int reduce_slowdown = 1;
+@@ -24,12 +24,12 @@ static FILE *stats;
+ static unsigned frame, nmi, busy, complete;
+ static uint64_t start_cycles;
+ static uint8_t previous_busy;
+-static int reduce_slowdown = 1;
++static int reduce_slowdown = 1;   /* the choice; the engine has it only from power-on */
  Mm3Settings mm3_host_settings(void)
  {
 -    Mm3Settings c={mm3_coop_enabled(),mm3_coop_independent(),mm3_coop_character(0),mm3_coop_wait_both(),
 +    Mm3Settings c={mm3_coop_enabled(),mm3_coop_independent(),mm3_coop_character(0),mm3_coop_wait_both(),mm3_coop_checkpoint_respawn(),
          mm3_proto_available(),mm3_proto_real(),mm3_proto_start(),mm3_weapons_enabled(),
-         mm3_charge_available(),mm3_charge_sound(),mm3_charge_flash(),mm3_ws_mode()!=NES_VIDEO_STOCK,(int)cyc_extra_scanlines(),mm3_ws_no_flicker()};
+-        mm3_charge_available(),mm3_charge_sound(),mm3_charge_flash(),mm3_ws_mode()!=NES_VIDEO_STOCK,(int)cyc_extra_scanlines(),mm3_ws_no_flicker()};
++        mm3_charge_available(),mm3_charge_sound(),mm3_charge_flash(),mm3_ws_mode()!=NES_VIDEO_STOCK,reduce_slowdown?128:0,mm3_ws_no_flicker()};
      return c;
+ }
+ int mm3_host_apply_settings(Mm3Settings c,int local_seat)
 @@ -42,6 +42,7 @@ int mm3_host_apply_settings(Mm3Settings c,int local_seat)
      int view=mm3_coop_view_mode();
      if (!mm3_coop_option("--coop-p1",c.roster?"protoman":"megaman") ||
@@ -40,7 +47,20 @@ index 37a1b3a..f81b1b8 100644
          !mm3_coop_option("--coop",c.coop?"on":"off") ||
          !mm3_mods_option("--weapon-cycle",c.weapons?"on":"off")) return 0;
      if (!c.independent) view=0;else if (!view) view=local_seat==1?3:2;
-@@ -85,7 +86,6 @@ static void save_settings(void *ctx, FILE *f)
+@@ -76,16 +77,16 @@ static void load_setting(void *ctx, const char *key, const char *value)
+ static void save_settings(void *ctx, FILE *f)
+ {
+     (void)ctx;
+-    reduce_slowdown = cyc_extra_scanlines() != 0;
+-    fprintf(f, "ReduceSlowdown = %d\n", reduce_slowdown);
+-    fprintf(f, "NoSpriteFlicker = %d\n", mm3_ws_no_flicker());
++    Mm3Settings c;
++    if (!mm3_net_offline_settings(&c)) c = mm3_host_settings();   /* a match's settings are not the player's */
++    fprintf(f, "ReduceSlowdown = %d\n", c.lines != 0);
++    fprintf(f, "NoSpriteFlicker = %d\n", c.flicker);
+ }
+ 
+ #ifdef CYC_WITH_RECOMP_UI
  static int get_value(void *ctx, const RecompRuntimeUiItem *item, int *out)
  {
      (void)ctx;
@@ -48,7 +68,7 @@ index 37a1b3a..f81b1b8 100644
      if (!strcmp(item->key, "mm3.no_flicker")) { *out = mm3_ws_no_flicker(); return 1; }
      if (strcmp(item->key, "mm3.reduce_slowdown")) return 0;
      *out = cyc_extra_scanlines() != 0;
-@@ -95,10 +95,6 @@ static int get_value(void *ctx, const RecompRuntimeUiItem *item, int *out)
+@@ -95,10 +96,6 @@ static int get_value(void *ctx, const RecompRuntimeUiItem *item, int *out)
  static int set_value(void *ctx, const RecompRuntimeUiItem *item, int value)
  {
      (void)ctx;
@@ -59,7 +79,7 @@ index 37a1b3a..f81b1b8 100644
      if (!strcmp(item->key, "mm3.no_flicker")) return mm3_ws_set_no_flicker(value);
      if (strcmp(item->key, "mm3.reduce_slowdown") || (value != 0 && value != 1)) return 0;
      if (mm3_net_locked()) return 0;
-@@ -107,32 +103,19 @@ static int set_value(void *ctx, const RecompRuntimeUiItem *item, int value)
+@@ -107,32 +104,19 @@ static int set_value(void *ctx, const RecompRuntimeUiItem *item, int value)
      return 1;
  }
  
@@ -95,7 +115,7 @@ index 37a1b3a..f81b1b8 100644
  static const RecompRuntimeUiCallbacks menu_callbacks = {.get_value = get_value, .set_value = set_value, .is_enabled = menu_enabled};
  #endif
  
-@@ -266,6 +249,7 @@ static void audio_mix(void *ctx, int16_t *samples, size_t count)
+@@ -266,6 +250,7 @@ static void audio_mix(void *ctx, int16_t *samples, size_t count)
      (void)ctx; mm3_charge_audio_mix(samples, count);
  }
  
@@ -103,7 +123,7 @@ index 37a1b3a..f81b1b8 100644
  const CycHostExtras *cyc_host_extras(void)
  {
      static const CycHostOption options[] = {
-@@ -282,19 +266,20 @@ const CycHostExtras *cyc_host_extras(void)
+@@ -282,19 +267,20 @@ const CycHostExtras *cyc_host_extras(void)
          {"--coop-p1", true, "megaman|protoman: complementary co-op roster"},
          {"--coop-view", true, "shared|split|p1|p2: co-op view"},
          {"--coop-wait-both", true, "on|off: both active players meet at room exits"},
@@ -751,7 +771,7 @@ index f6d2992..4d6bd09 100644
  int mm3_coop_world_slot(unsigned slot);
  int mm3_coop_helper_slot(unsigned slot);
 diff --git a/mm3_net.c b/mm3_net.c
-index 023a9ba..c26ad2d 100644
+index 023a9ba..dca9371 100644
 --- a/mm3_net.c
 +++ b/mm3_net.c
 @@ -29,6 +29,7 @@ void mm3_net_note_option(const char *name)
@@ -798,11 +818,19 @@ index 023a9ba..c26ad2d 100644
          c.real<0 || c.real>1 || c.start!=1 || c.weapons<0 || c.weapons>1 || c.charge<0 || c.charge>1 || c.sound<0 || c.sound>1 ||
          c.flash<0 || c.flash>1 || c.wide<0 || c.wide>1 || c.flicker<0 || c.flicker>1 ||
          (c.lines!=0 && c.lines!=128) || ((c.independent || !c.wide) && s_width!=256)) return 0;
+@@ -100,6 +102,7 @@ static int settings_apply(const char *value)
+     if (!c.independent) cyc_video_request_width(s_width);
+     return mm3_net_available() && cyc_extra_scanlines()==(unsigned)c.lines;
+ }
++int mm3_net_offline_settings(Mm3Settings *out) { if (s_saved) *out=s_offline;return s_saved; }
+ static void settings_restore(void)
+ {
+     s_sealed=0;
 diff --git a/mm3_net.h b/mm3_net.h
-index 30a89cb..68e9cc0 100644
+index 30a89cb..7233899 100644
 --- a/mm3_net.h
 +++ b/mm3_net.h
-@@ -1,7 +1,7 @@
+@@ -1,12 +1,14 @@
  #pragma once
  #include <stdint.h>
  typedef struct {
@@ -811,6 +839,13 @@ index 30a89cb..68e9cc0 100644
      int proto, real, start, weapons;
      int charge, sound, flash, wide, lines, flicker;
  } Mm3Settings;
+ int mm3_net_available(void);
+ int mm3_net_locked(void);
++/* True while a match has replaced the player's own settings: *out gets theirs. */
++int mm3_net_offline_settings(Mm3Settings *out);
+ int mm3_net_simulation_width(int local_width);
+ void mm3_net_note_option(const char *name);
+ Mm3Settings mm3_host_settings(void);
 diff --git a/mm3_proto.c b/mm3_proto.c
 index 6ed28f1..3e8d3ec 100644
 --- a/mm3_proto.c

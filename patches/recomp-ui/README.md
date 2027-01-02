@@ -38,6 +38,9 @@ not sent upstream. Apply them in this order:
   `move=`.
 - Script commands `mod-enable:` and `mod-rom:`, for
   `tools/online_lobby_check.py`.
+- **Emoji on Windows** (2027-01-01): the Windows imaging library is opened for
+  each emoji drawn. It used to be kept, and a second launcher in the same
+  program crashed when it used it.
 - **Ready button** (2027-01-01): with the host hooks `ready_button`,
   `lan_max_players` and `lan_seat_swaps` set, a guest is ready only after
   pressing READY, and red text beside READY or PLAY says what is missing
