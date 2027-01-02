@@ -304,6 +304,7 @@ playtesting whether to keep it.
 | 21 | Slowdown in Mega Man 6 with many players | With three or more the game always gets the extra processor time of "Slowdown reduction", whatever that option says, and with five or more three times as much | Without it eight players lose one frame in eight |
 | 22 | Arriving at a rematch boss with seven or eight | Players 7 and 8 share a spot with others, away from the boss | The boss lands on the right; the rest of the floor has room for six |
 | 23 | A very bad connection | The game pauses, two seconds at most, until a late correction is done | Before, the correction was dropped and the players' games drifted apart |
+| 24 | How players go through a door in Mega Man 4 | In a line, 16 pixels apart, where there is floor; otherwise on one spot | With two players the partner already walks 16 pixels behind there |
 
 ## Affected games
 
@@ -419,3 +420,14 @@ with separate E-tanks.
   everything that is saved), and `--guess-wrong N` in
   `tools/online_players_check.py`. Eight copies of Mega Man 6 stayed in
   the same state while each replayed about 2,500 frames.
+
+**Chunk 8, Mega Man 4** (2027-01-02): two to eight players, offline and online.
+
+- A frame takes about 2 ms, with two players and with eight, and the original's
+  processor keeps up: no game frame was lost with eight players.
+- The ten cases that need three or more players, the teleporters with two and
+  eight, boss endings, room changes and replayed frames all pass.
+- Online, eight copies stayed in the same state at 60 frames a second, and while
+  each replayed about 2,700 frames. With four, one left and the others played on.
+- The full Mega Man 4 checks give the same results as before for one and two
+  players.

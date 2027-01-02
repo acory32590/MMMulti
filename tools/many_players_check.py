@@ -103,14 +103,53 @@ class MM6:
                     leader=c['anchor'], failures=0, waiting=c['waiting'], gone=c['withdrawn'], lives=c['lives'], ready=c['ready'])
 
 
-PLAN = {'mm1': MM1, 'mm6': MM6}
+class MM4:
+    """The ladder up from screen 7 of stage 0, and the long room that stage starts with."""
+    log, poke, first = '--mm4-controls-log', '--mm4-coop-poke', 0
+    wait = ['--coop-wait', 'both']
+    mid = 30
+    go, end, go_key, new, walk, wide = 2500, 3000, 'UP', 8, (56, 180), 208
+    walk_key = 'RIGHT'
+    guard = {0x3C: 60, 0xB0: 0x9C}
+    dead = {0x378: 250, 0x390: 0, 0x30: 1, 0x3F0: 0xFC}
+
+    @staticmethod
+    def flags(walking):
+        return ['--protoman', 'on', *([] if walking else ['--mm4-qa-entry', '0,7,2,0,0,0'])]
+
+    @staticmethod
+    def lines(walking):
+        file = 'coop-gallery.route' if walking else 'coop-boss.route'
+        return [x for x in route('mm4', file) if at(x) < 2390 and '001F' not in x] + ['2390 HOLD 0305-0317 00']
+
+    @staticmethod
+    def stand(x, y=164):
+        page = {0x348: x >> 8} if x > 255 else {}
+        return {**page, 0x330: x & 255, 0x378: y, 0x390: 0, 0x30: 0, 0x318: 0, 0x360: 0, 0x3D8: 0, 0x3F0: 0, 0x3C: 60}
+
+    @classmethod
+    def idle(cls, i):
+        return cls.stand(104 + 16 * i)
+
+    @classmethod
+    def at_exit(cls):
+        return cls.stand(216, 40)
+
+    @staticmethod
+    def see(row):
+        c = row['coop']
+        return dict(x=[p[5] * 256 + p[0] for p in c['players']], alive=[not d and not c['withdrawn'] >> i & 1 for i, d in enumerate(c['dead'])],
+                    hp=[p[2] for p in c['players']], leader=c['anchor'], failures=c['failed'], waiting=c['wait'][1], gone=c['withdrawn'], lives=c['lives'], ready=c['ready'])
+
+
+PLAN = {'mm1': MM1, 'mm4': MM4, 'mm6': MM6}
 
 
 def play(a, game, case):
     """Run one case. Returns what was wrong and what was seen."""
     g, (kind, _, arg) = PLAN[game], case.partition('-')
     n = 5 if kind == 'walk' else 4
-    flags, lines, d = list(g.flags), list(g.lines(kind == 'walk')), a.out / f'{game}-{case}'
+    flags, lines, d = list(g.flags(kind == 'walk') if callable(g.flags) else g.flags), list(g.lines(kind == 'walk')), a.out / f'{game}-{case}'
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
 
@@ -135,7 +174,7 @@ def play(a, game, case):
             poke(T - 10, s, g.stand(x - (20 if s == lead else 4 * ((s - lead) % n)), y))
             for f in range(T, T + 400, 60):
                 poke(f, s, g.guard)
-        press(lead, T, T + 300, 'LEFT')
+        press(lead, T, T + 300, getattr(g, 'walk_key', 'LEFT'))
     elif kind == 'alone':
         for s in range(n):
             poke(T - 10, s, g.idle(s))
