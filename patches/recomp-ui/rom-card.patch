@@ -1731,7 +1731,7 @@ index a5279e0..2fcf9eb 100644
  void recomp_runtime_ui_leave_section(RecompRuntimeUi *ui);
  /* Rows of the page currently open inside a section (items and folders). */
 diff --git a/src/netplay/recomp_netplay_host.c b/src/netplay/recomp_netplay_host.c
-index 5ae20d3..0111b59 100644
+index 5ae20d3..e9c62d6 100644
 --- a/src/netplay/recomp_netplay_host.c
 +++ b/src/netplay/recomp_netplay_host.c
 @@ -41,6 +41,8 @@
@@ -1869,16 +1869,28 @@ index 5ae20d3..0111b59 100644
      if (!g_hosting_lan && !g_joined_direct) (void)read_lan(&state);
      caps.valid = 1;
      caps.rollback = state.rollback;
-@@ -1224,7 +1304,7 @@ int recomp_netplay_host_init(const RecompNetplayHostHooks *hooks)
+@@ -1217,6 +1297,11 @@ static void arm_lan_launch(const RNetLanLobby *state)
+   }
+ }
+ 
++#if defined(RUI_HAVE_LAN_ROOM)
++#define LAN_ROOM_SEATS RNET_LAN_ROOM_MAX
++#else
++#define LAN_ROOM_SEATS 4
++#endif
+ int recomp_netplay_host_init(const RecompNetplayHostHooks *hooks)
+ {
+   RNetLobbyConfig cfg;
+@@ -1224,7 +1309,7 @@ int recomp_netplay_host_init(const RecompNetplayHostHooks *hooks)
      return -1;
    memset(&g_h, 0, sizeof(g_h));
    g_h = *hooks;
 -  if(g_h.lan_max_players && (g_h.lan_max_players<2 || g_h.lan_max_players>4))return -1;
-+  if(g_h.lan_max_players && (g_h.lan_max_players<2 || g_h.lan_max_players+(g_h.lan_seat_swaps!=0)>4))return -1;
++  if(g_h.lan_max_players && (g_h.lan_max_players<2 || g_h.lan_max_players+(g_h.lan_seat_swaps!=0)>LAN_ROOM_SEATS))return -1;
  #if !defined(RUI_HAVE_LAN_ROOM)
    if(g_h.lan_max_players)return -1;
  #endif
-@@ -1308,6 +1388,9 @@ void recomp_netplay_host_shutdown(void)
+@@ -1308,6 +1393,9 @@ void recomp_netplay_host_shutdown(void)
  
  void recomp_netplay_host_prepare_rematch(void)
  {
@@ -1888,7 +1900,7 @@ index 5ae20d3..0111b59 100644
  #if defined(RUI_HAVE_LAN_ROOM)
    if(room4_active()){room4_rematch();return;}
  #endif
-@@ -1355,6 +1438,25 @@ void recomp_netplay_host_begin_soft_return(RecompLauncherCGameInfo *gi,
+@@ -1355,6 +1443,25 @@ void recomp_netplay_host_begin_soft_return(RecompLauncherCGameInfo *gi,
    }
  }
  
@@ -1914,7 +1926,7 @@ index 5ae20d3..0111b59 100644
  int recomp_netplay_host_leave(void)
  {
    int rc;
-@@ -3381,10 +3483,11 @@ static void host_caps_watch_step(void)
+@@ -3381,10 +3488,11 @@ static void host_caps_watch_step(void)
   *
   * Only ever toward the host's set, only for a guest, and only when it
   * actually differs. */
@@ -1927,7 +1939,7 @@ index 5ae20d3..0111b59 100644
    const RNetLobbyMatchCaps *caps;
    char want[1024];
    char reason[160];
-@@ -3411,8 +3514,11 @@ static void mod_set_sync_step(void)
+@@ -3411,8 +3519,11 @@ static void mod_set_sync_step(void)
    mods_set_cosmetic_allow(caps->mod_cosmetic_allow);
    if (!caps->mod_set[0])
      return;
@@ -1940,7 +1952,7 @@ index 5ae20d3..0111b59 100644
  
    /* Back to the canonical newline form the runtime speaks. */
    if (mod_set_from_wire(caps->mod_set, want, sizeof(want)) != 0)
-@@ -3430,8 +3536,11 @@ static void mod_set_sync_step(void)
+@@ -3430,8 +3541,11 @@ static void mod_set_sync_step(void)
      /* The set changed, so what we announce has changed with it. */
      if (!g_joined_lan) (void)rnet_lobby_set_ready(1);
    } else {
@@ -1955,7 +1967,7 @@ index 5ae20d3..0111b59 100644
  }
  
 diff --git a/src/netplay/recomp_netplay_lan_room.inc b/src/netplay/recomp_netplay_lan_room.inc
-index 894422d..726fcdb 100644
+index 894422d..a90329e 100644
 --- a/src/netplay/recomp_netplay_lan_room.inc
 +++ b/src/netplay/recomp_netplay_lan_room.inc
 @@ -18,17 +18,31 @@ static unsigned r4_chat_head,r4_chat_count,r4_chat_sequence;
@@ -1992,6 +2004,15 @@ index 894422d..726fcdb 100644
  static int room4_index(RecompLauncherCNetplayLobby* out) {
    FILE* f;char magic[32],endpoint[66],game[66],version[34],name[98];int players,max,pw;
    f=fopen(lan_path(),"rb");if(!f)return 0;
+@@ -38,7 +52,7 @@ static int room4_index(RecompLauncherCNetplayLobby* out) {
+   fclose(f);
+   magic[strcspn(magic,"\r\n")]=0;endpoint[strcspn(endpoint,"\r\n")]=0;game[strcspn(game,"\r\n")]=0;
+   version[strcspn(version,"\r\n")]=0;name[strcspn(name,"\r\n")]=0;
+-  if(strcmp(magic,"RNET_LAN_ROOM_4")||strcmp(game,game_name())||strcmp(version,game_version())||max<2||max>4||players<1||players>max)return 0;
++  if(strcmp(magic,"RNET_LAN_ROOM_4")||strcmp(game,game_name())||strcmp(version,game_version())||max<2||max>RNET_LAN_ROOM_MAX||players<1||players>max)return 0;
+   memset(out,0,sizeof(*out));room4_id(out->lobby_id,sizeof(out->lobby_id),endpoint);
+   snprintf(out->name,sizeof(out->name),"LAN - %.57s",name);snprintf(out->game_name,sizeof(out->game_name),"%s",game);
+   snprintf(out->game_version,sizeof(out->game_version),"%s",version);out->player_count=players;out->max_slots=max;
 @@ -50,14 +64,18 @@ static void room4_publish(void) {
    if(room->revision!=r4_published) {
      f=fopen(lan_path(),"wb");
@@ -2251,6 +2272,15 @@ index 894422d..726fcdb 100644
    status=rnet_lan_room_start(r4_peer);
    /* PLAY may just have settled Auto D/P, invalidating the old ready mask.
     * Finish this click after every peer verifies that exact new configuration.
+@@ -264,7 +397,7 @@ static int room4_launch_pending(void* ctx) {
+ }
+ static void room4_clear_launch(void* ctx){if(!r4_active)cb_clear_launch_pending(ctx);}
+ static int room4_fill_launch(void* ctx,RecompLauncherCNetplayLaunch* out) {
+-  const RNetLanRoom* room;int seats[4],count=0,i,local;SlotPlan plan;
++  const RNetLanRoom* room;int seats[RNET_LAN_ROOM_MAX],count=0,i,local;SlotPlan plan;
+   if(!r4_active)return cb_fill_launch(ctx,out);if(!out)return 0;
+   if(r4_launch.enabled){*out=r4_launch;return !g_h.launch_prepare || g_h.launch_prepare(g_h.ctx,out);}
+   if(!rnet_lan_room_launch_ready(r4_peer))return 0;
 @@ -273,14 +406,14 @@ static int room4_fill_launch(void* ctx,RecompLauncherCNetplayLaunch* out) {
    for(i=0;i<room->max_slots;++i)if(room->member[i].id)seats[count++]=i;
    plan_session_slots(seats,count,room->host_slot,local,r4_host,&plan);
@@ -2326,9 +2356,18 @@ index 894422d..726fcdb 100644
    callbacks.seat_swap_outgoing=room4_swap_outgoing;callbacks.seat_swap_clear=room4_swap_clear;return &callbacks;
  }
 diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
-index 7315463..fd8f8a6 100644
+index 7315463..cf72de2 100644
 --- a/src/recomp_launcher.h
 +++ b/src/recomp_launcher.h
+@@ -77,7 +77,7 @@ extern "C" {
+  * rom_describe (RecompLauncherCRomRevision). */
+ #define RECOMP_LAUNCHER_HAS_ROM_REVISIONS 1
+ #define RECOMP_LAUNCHER_MAX_BINDINGS 24
+-#define RECOMP_LAUNCHER_MAX_ASSIST_BINDINGS 16
++#define RECOMP_LAUNCHER_MAX_ASSIST_BINDINGS 32 /* MMMulti: was 16; eight players with two game buttons each */
+ #define RECOMP_LAUNCHER_HAS_MOD_RESOURCE_IMPORT 1
+ 
+ /* Portable encoding used by host-owned controller bindings. Button and axis
 @@ -108,6 +108,17 @@ extern "C" {
  
  typedef struct RecompLauncherCSettings RecompLauncherCSettings;

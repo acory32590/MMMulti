@@ -1,0 +1,164 @@
+diff --git a/include/recomp_net/lan_room.h b/include/recomp_net/lan_room.h
+index ab578a7..b0a0f4a 100644
+--- a/include/recomp_net/lan_room.h
++++ b/include/recomp_net/lan_room.h
+@@ -6,12 +6,12 @@
+ extern "C" {
+ #endif
+ 
+-/* Explicitly opted-in 2..4-seat waiting rooms. The existing two-seat
++/* Explicitly opted-in 2..9-seat waiting rooms. The existing two-seat
+  * lan_lobby/lan_direct APIs and wire remain available to older consumers.
+  * One authority, stable random member IDs, revisioned complete rosters and
+  * idempotent sequenced requests. Only the host may change caps/start/kick.
+  * Not thread-safe: pump and operate on the launcher's owning thread. */
+-#define RNET_LAN_ROOM_MAX 4
++#define RNET_LAN_ROOM_MAX 9 /* MMMulti: was 4; eight players and a spare seat for trades */
+ typedef struct RNetLanRoomMember {
+     rnet_u32 id; /* 0 means empty; names are never identities */
+     char name[RNET_LAN_LOBBY_PLAYER_MAX];
+diff --git a/src/lobby/rnet_lan_room.c b/src/lobby/rnet_lan_room.c
+index 762cdbc..1f4360d 100644
+--- a/src/lobby/rnet_lan_room.c
++++ b/src/lobby/rnet_lan_room.c
+@@ -10,7 +10,7 @@
+ enum { PKT_MAX=4096, HEADER=36, RETRY_MS=200, TIMEOUT_MS=10000, HANDOFF_MS=800 };
+ enum { JOIN=1,ROOM,ACK,OP,LEAVE,START,START_ACK,NAK,CLOSE,PING,PONG,CHAT_REQUEST,CHAT_ECHO };
+ enum { READY=1,MOVE=2 };
+-static const rnet_u8 magic[8]={'R','N','E','T','L','R','4',1};
++static const rnet_u8 magic[8]={'R','N','E','T','L','R','9',1};
+ typedef struct Buffer {rnet_u8 bytes[PKT_MAX];size_t at,end;int valid;} Buffer;
+ typedef struct MemberLink {
+     struct sockaddr_in address;
+@@ -74,14 +74,14 @@ static int slot_of(const RNetLanRoomPeer* p,rnet_u32 id) {
+ }
+ static int valid_room(const RNetLanRoom* r) {
+     int i,j;
+-    if(r->max_slots<2 || r->max_slots>4 || r->host_slot<0 || r->host_slot>=r->max_slots
++    if(r->max_slots<2 || r->max_slots>RNET_LAN_ROOM_MAX || r->host_slot<0 || r->host_slot>=r->max_slots
+        || !r->member[r->host_slot].id || !r->epoch || !r->revision || !r->configuration || r->configuration>r->revision
+        || r->ready_mask&~occupied(r) || r->input_delay<2 || r->input_delay>20
+        || r->rollback<0 || r->rollback>1 || r->input_prediction<2 || r->input_prediction>16
+        || r->session_variant<0 || r->starting<0 || r->starting>1 || (r->starting && !r->session_id))return 0;
+-    for(i=0;i<4;++i) {
++    for(i=0;i<RNET_LAN_ROOM_MAX;++i) {
+         if((i>=r->max_slots && r->member[i].id) || (r->member[i].id && !r->member[i].name[0]))return 0;
+-        if(r->member[i].id)for(j=i+1;j<4;++j)if(r->member[i].id==r->member[j].id)return 0;
++        if(r->member[i].id)for(j=i+1;j<RNET_LAN_ROOM_MAX;++j)if(r->member[i].id==r->member[j].id)return 0;
+     }
+     return r->game[0] && r->game_version[0] && r->endpoint[0];
+ }
+@@ -92,7 +92,7 @@ static void write_room(Buffer* b,const RNetLanRoom* r) {
+ #undef STR
+     number(b,r->max_slots);number(b,r->host_slot);number(b,r->ready_mask);number(b,r->configuration);number(b,r->session_id);
+     number(b,r->input_delay);number(b,r->rollback);number(b,r->input_prediction);number(b,r->session_variant);number(b,r->starting);
+-    for(i=0;i<4;++i){number(b,r->member[i].id);string(b,r->member[i].name,sizeof(r->member[i].name));}
++    for(i=0;i<RNET_LAN_ROOM_MAX;++i){number(b,r->member[i].id);string(b,r->member[i].name,sizeof(r->member[i].name));}
+ }
+ static void read_room(Buffer* b,RNetLanRoom* r) {
+     int i;
+@@ -102,7 +102,7 @@ static void read_room(Buffer* b,RNetLanRoom* r) {
+     r->max_slots=(int)read_number(b);r->host_slot=(int)read_number(b);r->ready_mask=read_number(b);r->configuration=read_number(b);r->session_id=read_number(b);
+     r->input_delay=(int)read_number(b);r->rollback=(int)read_number(b);r->input_prediction=(int)read_number(b);
+     r->session_variant=(int)read_number(b);r->starting=(int)read_number(b);
+-    for(i=0;i<4;++i){r->member[i].id=read_number(b);read_string(b,r->member[i].name,sizeof(r->member[i].name));}
++    for(i=0;i<RNET_LAN_ROOM_MAX;++i){r->member[i].id=read_number(b);read_string(b,r->member[i].name,sizeof(r->member[i].name));}
+ }
+ static void packet(Buffer* b,rnet_u32 op,rnet_u32 epoch,rnet_u32 id,rnet_u32 sequence,rnet_u32 revision,int status) {
+     memset(b,0,sizeof(*b));b->valid=1;b->end=PKT_MAX;b->at=8;memcpy(b->bytes,magic,8);
+@@ -150,7 +150,7 @@ static int allocate(RNetLanRoomPeer** out,const char* bind) {
+ }
+ int rnet_lan_room_host_open(RNetLanRoomPeer** out,const char* bind,const RNetLanRoom* config,const char* password) {
+     RNetLanRoomPeer* p;int status,i;
+-    if(!config || config->max_slots<2 || config->max_slots>4 || config->host_slot<0
++    if(!config || config->max_slots<2 || config->max_slots>RNET_LAN_ROOM_MAX || config->host_slot<0
+        || config->host_slot>=config->max_slots)return RNET_LAN_ROOM_ARGUMENT;
+     status=allocate(out,bind);if(status)return status;p=*out;p->host=1;p->room=*config;
+     memset(p->room.member,0,sizeof(p->room.member));
+@@ -160,14 +160,14 @@ int rnet_lan_room_host_open(RNetLanRoomPeer** out,const char* bind,const RNetLan
+     p->room.ready_mask=p->room.session_id=0;p->room.starting=0;
+     if(!valid_room(&p->room))goto bad;
+     {Buffer b;packet(&b,ROOM,p->id,p->id,0,1,0);write_room(&b,&p->room);if(!b.valid)goto bad;}
+-    for(i=0;i<4;++i)p->links[i].rtt=-1;
++    for(i=0;i<RNET_LAN_ROOM_MAX;++i)p->links[i].rtt=-1;
+     p->joined=1;p->status=0;return 0;
+ bad:
+     rnet_lan_room_close(out);return RNET_LAN_ROOM_ARGUMENT;
+ }
+ int rnet_lan_room_guest_open(RNetLanRoomPeer** out,const char* bind,const char* host,const char* game,
+                              const char* version,const char* password,const char* name,int slots) {
+-    RNetLanRoomPeer* p;int status;if(slots<2 || slots>4)return RNET_LAN_ROOM_ARGUMENT;
++    RNetLanRoomPeer* p;int status;if(slots<2 || slots>RNET_LAN_ROOM_MAX)return RNET_LAN_ROOM_ARGUMENT;
+     status=allocate(out,bind);if(status)return status;p=*out;p->max_supported=slots;
+     if(!resolve(host,&p->host_address) || !copy_string(p->game,sizeof(p->game),game)
+        || !copy_string(p->version,sizeof(p->version),version) || !copy_string(p->password,sizeof(p->password),password?password:"")
+@@ -278,7 +278,7 @@ static void handle_host(RNetLanRoomPeer* p,Buffer* b,const struct sockaddr_in* s
+             if(a)p->room.ready_mask|=1u<<slot;else p->room.ready_mask&=~(1u<<slot);
+             if(old!=p->room.ready_mask)changed(p);
+         } else if(revision!=p->room.revision || (op==READY && c!=p->room.configuration))status=RNET_LAN_ROOM_STALE;
+-        else if(op==MOVE && a==(rnet_u32)slot && c<4)status=move_member(p,slot,(int)c);
++        else if(op==MOVE && a==(rnet_u32)slot && c<RNET_LAN_ROOM_MAX)status=move_member(p,slot,(int)c);
+         else status=RNET_LAN_ROOM_ARGUMENT;
+         slot=slot_of(p,id);if(slot>=0)send_state(p,slot,status);
+     } else if(type==CHAT_REQUEST) {
+diff --git a/tests/lan_room_test.c b/tests/lan_room_test.c
+index 6be57ea..4b79938 100644
+--- a/tests/lan_room_test.c
++++ b/tests/lan_room_test.c
+@@ -14,17 +14,17 @@ static unsigned long long now(void){return GetTickCount64();}
+ static void sleep_ms(void){struct timespec t={0,1000000};nanosleep(&t,NULL);}
+ static unsigned long long now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (unsigned long long)t.tv_sec*1000+t.tv_nsec/1000000;}
+ #endif
+-static RNetLanRoomPeer* p[5];
++static RNetLanRoomPeer* p[RNET_LAN_ROOM_MAX];
+ static const char* advertised_endpoint="127.0.0.1:19971";
+-static void pump_all(void) {int i;for(i=0;i<5;++i)if(p[i])rnet_lan_room_pump(p[i]);sleep_ms();}
+-static unsigned count(const RNetLanRoom* room){unsigned i,n=0;for(i=0;i<4;++i)n+=room->member[i].id!=0;return n;}
++static void pump_all(void) {int i;for(i=0;i<RNET_LAN_ROOM_MAX;++i)if(p[i])rnet_lan_room_pump(p[i]);sleep_ms();}
++static unsigned count(const RNetLanRoom* room){unsigned i,n=0;for(i=0;i<RNET_LAN_ROOM_MAX;++i)n+=room->member[i].id!=0;return n;}
+ static void settle(unsigned expected,unsigned ready) {
+     unsigned long long deadline=now()+4000;
+     for(;;) {
+         int i,okay=1;const RNetLanRoom* host;
+         pump_all();host=rnet_lan_room_state(p[0]);
+         if(count(host)!=expected || host->ready_mask!=ready)okay=0;
+-        for(i=1;i<4;++i)if(p[i]) {
++        for(i=1;i<RNET_LAN_ROOM_MAX;++i)if(p[i]) {
+             if(rnet_lan_room_local_slot(p[i])<0){okay=0;continue;}
+             const RNetLanRoom* guest=rnet_lan_room_state(p[i]);
+             if(guest->revision!=host->revision || memcmp(guest,host,sizeof(*host)))okay=0;
+@@ -51,6 +51,25 @@ static void expect_reject(int expected) {
+     do {pump_all();status=rnet_lan_room_pump(p[4]);assert(now()<deadline);}while(status>=0);
+     assert(status==expected);rnet_lan_room_close(&p[4]);
+ }
++/* MMMulti: a full room: eight players and the spare seat, which trades two taken seats. */
++static void full_room(void) {
++    RNetLanRoom room;unsigned i;unsigned long long deadline=now()+8000;int a,b;rnet_u32 ida,idb;
++    memset(&room,0,sizeof(room));strcpy(room.name,"Eight seats");strcpy(room.game,"Room test");strcpy(room.game_version,"test-v1");
++    strcpy(room.endpoint,advertised_endpoint);strcpy(room.member[0].name,"Same name");
++    room.max_slots=RNET_LAN_ROOM_MAX;room.input_delay=2;room.rollback=1;room.input_prediction=6;
++    assert(rnet_lan_room_host_open(&p[0],"127.0.0.1:19971",&room,"")==0);
++    for(i=1;i<8;++i){open_guest(i,RNET_LAN_ROOM_MAX,"");settle(i+1,0);}
++    a=rnet_lan_room_local_slot(p[2]);b=rnet_lan_room_local_slot(p[7]);
++    ida=rnet_lan_room_state(p[0])->member[a].id;idb=rnet_lan_room_state(p[0])->member[b].id;
++    assert(!rnet_lan_room_move(p[0],a,8)&&!rnet_lan_room_move(p[0],b,a)&&!rnet_lan_room_move(p[0],8,b));
++    settle(8,0);
++    assert(rnet_lan_room_state(p[5])->member[a].id==idb&&rnet_lan_room_state(p[5])->member[b].id==ida);
++    while(rnet_lan_room_local_slot(p[2])!=b||rnet_lan_room_local_slot(p[7])!=a){pump_all();assert(now()<deadline);}
++    for(i=0;i<8;++i)assert(rnet_lan_room_set_ready(p[i],1)==0);
++    settle(8,255);assert(rnet_lan_room_start(p[0])==0);
++    for(;;){int ready=1;pump_all();for(i=0;i<8;++i)ready&=rnet_lan_room_launch_ready(p[i]);if(ready)break;assert(now()<deadline);}
++    for(i=0;i<8;++i)rnet_lan_room_close(&p[i]);
++}
+ int main(void) {
+     RNetLanRoom room;unsigned i;unsigned long long deadline;unsigned previous_revision;int previous_slot;
+     if(getenv("RNET_LAN_ROOM_TEST_ENDPOINT"))advertised_endpoint=getenv("RNET_LAN_ROOM_TEST_ENDPOINT");
+@@ -141,6 +160,7 @@ int main(void) {
+         for(i=1;i<4;++i){assert(rnet_lan_room_state(p[i])->session_id==session);rnet_lan_room_close(&p[i]);}
+     }
+     }
+-    puts("lan_room_test: four sockets, same-name identities, readiness/caps, kick/moves, duplicate requests and start handoff passed");
++    full_room();
++    puts("lan_room_test: four and eight sockets, same-name identities, readiness/caps, kick/moves, duplicate requests and start handoff passed");
+     return 0;
+ }

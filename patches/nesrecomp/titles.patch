@@ -14,6 +14,19 @@ index bf569ab..01914c2 100644
  - **SRAM**: host-authoritative, transferred before any guest code runs
    (`nes_netplay_boot_barrier`; RNET_STATE_OP_SRAM); guests persist only to
    `saves/netplay/`.
+diff --git a/runner/cyc/CMakeLists.txt b/runner/cyc/CMakeLists.txt
+index af223fa..488e488 100644
+--- a/runner/cyc/CMakeLists.txt
++++ b/runner/cyc/CMakeLists.txt
+@@ -169,7 +169,7 @@ if(SDL2_FOUND)
+     add_executable(cyc_input_four_test input_test.c cyc_input.c cyc_settings.c)
+     target_include_directories(cyc_input_four_test PRIVATE ${NESRECOMP_CYC_INCLUDE_DIRS})
+     target_link_libraries(cyc_input_four_test PRIVATE SDL2::SDL2)
+-    target_compile_definitions(cyc_input_four_test PRIVATE SDL_MAIN_HANDLED CYC_INPUT_PLAYERS=4 _CRT_SECURE_NO_WARNINGS NESRECOMP_CYCLE_HDPACK=1)
++    target_compile_definitions(cyc_input_four_test PRIVATE SDL_MAIN_HANDLED CYC_INPUT_PLAYERS=8 _CRT_SECURE_NO_WARNINGS NESRECOMP_CYCLE_HDPACK=1)
+     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/input-four")
+     add_test(NAME cyc_input_four_test COMMAND cyc_input_four_test "${CMAKE_CURRENT_BINARY_DIR}/input-four")
+     # The window itself, on the standalone interpreter host: production and dev
 diff --git a/runner/cyc/cyc.cmake b/runner/cyc/cyc.cmake
 index a63eb2c..44878de 100644
 --- a/runner/cyc/cyc.cmake
@@ -82,18 +95,84 @@ index a63eb2c..44878de 100644
  id = \"nesrecomp.twitch-chat\"
  version = \"1.0.0\"
 diff --git a/runner/cyc/cyc_host.c b/runner/cyc/cyc_host.c
-index c5dcb56..ad14746 100644
+index c5dcb56..80b4a01 100644
 --- a/runner/cyc/cyc_host.c
 +++ b/runner/cyc/cyc_host.c
-@@ -189,6 +189,7 @@
+@@ -189,6 +189,8 @@
  #include "cyc_render.h"
  #include "cyc_run.h"
  #include "cyc_session.h"
 +#include "cyc_titles.h"
++#include "logical_input.h"
  #ifdef NESRECOMP_CYCLE_HDPACK_MODS
  #include "cyc_hdpack.h"
  #endif
-@@ -1094,6 +1095,24 @@ bool cyc_game_image_accepted(uint32_t prg_hash) {
+@@ -340,14 +342,15 @@ typedef struct {
+ static InputStep *input_steps;
+ static int        input_count, input_next;
+ static bool       window_scripted_input;
+-static uint8_t    input_held[4];
++bool cyc_host_players_given;   /* --players: the seats are not the settings' */
++static uint8_t    input_held[NES_LOGICAL_SEATS];
+ /* A logical seat (what mods see, cyc_session.h) normally equals the pad; a
+  * diagnostic replay (cyc_replay.h) records the rare frames where the window's
+  * menu-release gate made them differ, as `L<n>:` lines. */
+-static uint8_t    input_logical[4];
+-static bool       input_logical_set[4];
+-static uint32_t   input_game[4];
+-static bool       input_game_set[4];
++static uint8_t    input_logical[NES_LOGICAL_SEATS];
++static bool       input_logical_set[NES_LOGICAL_SEATS];
++static uint32_t   input_game[NES_LOGICAL_SEATS];
++static bool       input_game_set[NES_LOGICAL_SEATS];
+ static bool       replay_exact;   /* --replay-exact: the drive changes only as the input file says */
+ 
+ #ifndef CYC_ORACLE
+@@ -540,10 +543,10 @@ static bool load_input(const char *path) {
+             continue;
+         }
+         uint8_t port = 0, logical = 0;
+-        if ((p[0] == 'X' || p[0] == 'x') && p[1] >= '1' && p[1] <= '4' && p[2] == ':')
++        if ((p[0] == 'X' || p[0] == 'x') && p[1] >= '1' && p[1] <= '0' + NES_LOGICAL_SEATS && p[2] == ':')
+             port = (uint8_t)(p[1]-'1'), p += 3, logical = 3;
+-        else if (p[0] >= '1' && p[0] <= '4' && p[1] == ':') port = (uint8_t)(p[0]-'1'), p += 2;
+-        else if ((p[0] == 'L' || p[0] == 'l') && p[1] >= '1' && p[1] <= '4' && p[2] == ':') {
++        else if (p[0] >= '1' && p[0] <= '0' + NES_LOGICAL_SEATS && p[1] == ':') port = (uint8_t)(p[0]-'1'), p += 2;
++        else if ((p[0] == 'L' || p[0] == 'l') && p[1] >= '1' && p[1] <= '0' + NES_LOGICAL_SEATS && p[2] == ':') {
+             port = (uint8_t)(p[1]-'1'), p += 3;
+             logical = *p == '=' ? 2 : 1;
+         }
+@@ -580,10 +583,10 @@ static void input_tick(long frame) {
+     }
+     uint8_t buttons[2] = {input_held[0], input_held[1]};
+ #ifndef CYC_ORACLE
+-    uint8_t logical[4];
+-    for (int i = 0; i < 4; ++i) logical[i] = input_logical_set[i] ? input_logical[i] : input_held[i];
+-    cyc_session_logical_input(logical,4);
+-    cyc_session_game_input(input_game,4);
++    uint8_t logical[NES_LOGICAL_SEATS];
++    for (int i = 0; i < NES_LOGICAL_SEATS; ++i) logical[i] = input_logical_set[i] ? input_logical[i] : input_held[i];
++    cyc_session_logical_input(logical,NES_LOGICAL_SEATS);
++    cyc_session_game_input(input_game,NES_LOGICAL_SEATS);
+     cyc_session_input(buttons);
+ #endif
+     cyc_set_controller(0, buttons[0]);
+@@ -631,12 +634,12 @@ bool cyc_host_window_replay(long frame, uint8_t *buttons, size_t count)
+         } else if (!input_steps[input_next].logical) input_held[input_steps[input_next].port] = input_steps[input_next].buttons;
+         ++input_next;
+     }
+-    memcpy(buttons, input_held, count < 4 ? count : 4);
++    memcpy(buttons, input_held, count < NES_LOGICAL_SEATS ? count : NES_LOGICAL_SEATS);
+     if (disk_event_count) disk_tick(frame);
+     return true;
+ }
+ void cyc_host_window_game_input(uint32_t *buttons, size_t count) {
+-    for (size_t p = 0; p < count && p < 4; p++) if (input_game_set[p]) buttons[p] = input_game[p];
++    for (size_t p = 0; p < count && p < NES_LOGICAL_SEATS; p++) if (input_game_set[p]) buttons[p] = input_game[p];
+ }
+ /* ---- the FDS HLE tier: requests, capability facts, the plan ---- */
+ static NesFdsHleRequest hle_req;
+@@ -1094,6 +1097,24 @@ bool cyc_game_image_accepted(uint32_t prg_hash) {
      return false;
  }
  
@@ -118,7 +197,7 @@ index c5dcb56..ad14746 100644
  #ifdef CYC_ORACLE
  int main(int argc, char **argv) {
  #else
-@@ -1139,6 +1158,7 @@ static int host_main(int argc, char **argv) {
+@@ -1139,6 +1160,7 @@ static int host_main(int argc, char **argv) {
      cyc_ring_dump_at_exit_from_env();
  #endif
  #endif
@@ -126,7 +205,20 @@ index c5dcb56..ad14746 100644
      for (int i = 1; i < argc; i++) {
          if (!strcmp(argv[i], "--spam") && i + 2 < argc) {
              spam_page = atoi(argv[++i]);
-@@ -1784,7 +1804,20 @@ session_restart:
+@@ -1164,6 +1186,12 @@ static int host_main(int argc, char **argv) {
+         }
+         else if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
+         else if (!strcmp(argv[i], "--headless")) headless = true;
++        else if (!strcmp(argv[i], "--players") && i + 1 < argc) {
++            if (!nes_seats_parse(argv[++i], &g_nes_seats)) {
++                fprintf(stderr, "--players: two to eight letters, m or p for each player and - for an empty seat\n"); return 2;
++            }
++            cyc_host_players_given = true;
++        }
+         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]), frames_given = headless = true;
+ #ifndef CYC_ORACLE
+         else if (!strcmp(argv[i], "--zapper-port") && i + 1 < argc) {
+@@ -1784,7 +1812,20 @@ session_restart:
          }
  #endif
          if(result==3)result=net_error[0]?2:0;
@@ -141,13 +233,13 @@ index c5dcb56..ad14746 100644
 +            host_reset_inputs();
 +            cyc_sdl_force_launcher=true;free(image);goto session_restart;
 +        }
-+#endif
  #endif
++#endif
 +        if(result==4)result=0;
          return saves_ok?result:2;
      }
  #else
-@@ -2194,6 +2227,30 @@ session_restart:
+@@ -2194,6 +2235,30 @@ session_restart:
      return 0;
  }
  
@@ -178,7 +270,7 @@ index c5dcb56..ad14746 100644
  #ifndef CYC_ORACLE
  int main(int argc, char **argv)
  {
-@@ -2201,7 +2258,12 @@ int main(int argc, char **argv)
+@@ -2201,7 +2266,12 @@ int main(int argc, char **argv)
      /* Capture even failures in argument parsing, settings or launcher setup. */
      cyc_diagnostics_startup();
  #endif
@@ -193,9 +285,18 @@ index c5dcb56..ad14746 100644
      cyc_diagnostics_exit(result);
      return result;
 diff --git a/runner/cyc/cyc_input.c b/runner/cyc/cyc_input.c
-index 1519bfc..a5fa210 100644
+index 1519bfc..e710772 100644
 --- a/runner/cyc/cyc_input.c
 +++ b/runner/cyc/cyc_input.c
+@@ -61,7 +61,7 @@ void cyc_bindings_default(CycBindings *b)
+     b->source[0] = 1;
+     b->source[1] = 2;
+     for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) {
+-        if(p>1)b->source[p]=2;
++        if(p>1)b->source[p]=0;   /* MMMulti: players 3 to 8 join when given a device */
+         b->deadzone[p] = 30;
+         for (int i = 0; i < CYC_INPUT_BUTTONS; ++i) {
+             b->button[p][i].key = p == 0 ? KEYS[i] : 0;
 @@ -248,7 +248,25 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
      }
  }
@@ -280,10 +381,21 @@ index 1519bfc..a5fa210 100644
 +    eval(b, f, row, out);
 +}
 diff --git a/runner/cyc/cyc_input.h b/runner/cyc/cyc_input.h
-index bf44ed0..2a4efa6 100644
+index bf44ed0..633666c 100644
 --- a/runner/cyc/cyc_input.h
 +++ b/runner/cyc/cyc_input.h
-@@ -83,6 +83,15 @@ typedef struct {
+@@ -40,8 +40,8 @@ extern "C" {
+ #ifndef CYC_INPUT_PLAYERS
+ #define CYC_INPUT_PLAYERS 2
+ #endif
+-#if CYC_INPUT_PLAYERS < 2 || CYC_INPUT_PLAYERS > 4
+-#error CYC_INPUT_PLAYERS must be between 2 and 4
++#if CYC_INPUT_PLAYERS < 2 || CYC_INPUT_PLAYERS > 8
++#error CYC_INPUT_PLAYERS must be between 2 and 8
+ #endif
+ #define CYC_INPUT_BUTTONS 8      /* NES bit order, MSB first: A B Select Start Up Down Left Right */
+ #define CYC_INPUT_MAX_PADS 8
+@@ -83,14 +83,25 @@ typedef struct {
      int pad;   /* portable encoding, 0 = unbound */
  } CycBinding;
  
@@ -299,7 +411,9 @@ index bf44ed0..2a4efa6 100644
  typedef struct {
      int  source[CYC_INPUT_PLAYERS];            /* 0 none, 1 keyboard, 2 gamepad */
      char device[CYC_INPUT_PLAYERS][40];        /* preferred controller GUID ("" = any free one) */
-@@ -91,6 +100,7 @@ typedef struct {
+     int  deadzone[CYC_INPUT_PLAYERS];          /* 0..100 percent of full stick travel */
++    int  character[CYC_INPUT_PLAYERS];         /* MMMulti: NES_CHARACTER_* (logical_input.h) */
+     CycBinding button[CYC_INPUT_PLAYERS][CYC_INPUT_BUTTONS];
      CycBinding shortcut[CYC_SC_COUNT];
      CycBinding game_button[CYC_INPUT_PLAYERS][CYC_GAME_BUTTONS];
      unsigned shortcut_off;                     /* bitmask to deactivate CycShortcuts the system cannot use */
@@ -307,7 +421,7 @@ index bf44ed0..2a4efa6 100644
  } CycBindings;
  
  void cyc_bindings_default(CycBindings *b);
-@@ -135,6 +145,14 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
+@@ -135,6 +146,14 @@ void cyc_input_assign(const CycBindings *b, const CycInputFrame *f, int player_p
  
  void cyc_input_eval(const CycBindings *b, const CycInputFrame *f, CycInputState *out);
  
@@ -363,8 +477,227 @@ index 4f90cfa..5026449 100644
   * calls and pokes changed - CPU, RAM, PRG/work RAM, CHR RAM, PPU, APU, mapper
   * and FDS drive state, compiled-view validity - bit for bit, so the game's
   * time line is exactly as if nothing ran. Hook sites do not fire and device
+diff --git a/runner/cyc/cyc_net.c b/runner/cyc/cyc_net.c
+index f13d924..4c14e8e 100644
+--- a/runner/cyc/cyc_net.c
++++ b/runner/cyc/cyc_net.c
+@@ -18,7 +18,7 @@
+ #include "retro_presentation/png.h"
+ #endif
+ 
+-static NesNetplayInput s_rows[4];
++static NesNetplayInput s_rows[NES_NETPLAY_MAX_SLOTS];
+ static bool s_replay,s_guest;
+ static int s_width=256,s_offline_mode=-1,s_offline_width;
+ static Uint64 s_tick_start;
+@@ -60,7 +60,7 @@ void nes_runner_register_session_keys(void){
+     if(!nes_netplay_session_has("vw"))nes_netplay_session_register("vw",width_get,width_apply,width_restore);
+ }
+ static void publish(const NesNetplayInput *rows,int slots,int replay) {
+-    memset(s_rows,0,sizeof s_rows);if(slots>4)slots=4;if(slots>0)memcpy(s_rows,rows,(size_t)slots*sizeof *rows);
++    memset(s_rows,0,sizeof s_rows);if(slots>NES_NETPLAY_MAX_SLOTS)slots=NES_NETPLAY_MAX_SLOTS;if(slots>0)memcpy(s_rows,rows,(size_t)slots*sizeof *rows);
+     s_replay=replay!=0;
+     cyc_audio_output_unobserved(CYC_AUDIO_UNOBSERVED_REPLAY,s_replay&&!cyc_session_audio_consumers());
+     cyc_picture_unobserved(CYC_PICTURE_UNOBSERVED_REPLAY,s_replay);
+@@ -88,7 +88,7 @@ int cyc_net_boot(void) {
+     cyc_trace_hash=0;cyc_trace_cycle=0;
+     cyc_audio_enable(cyc_session_audio_rate(48000));
+     cyc_video_apply_pending();
+-    memset(g_logical_input,0,4);memset(g_game_input,0,sizeof g_game_input);nes_rb_state_invalidate();
++    memset(g_logical_input,0,sizeof g_logical_input);memset(g_game_input,0,sizeof g_game_input);nes_rb_state_invalidate();
+     int boot=nes_netplay_boot_barrier();
+ #ifdef NESRECOMP_NET_TEST_BOOT
+     const char *fixture=getenv("NES_NET_TEST_BOOT");
+@@ -121,13 +121,13 @@ int cyc_net_admit_game(uint8_t local,uint32_t game) {
+     nes_netplay_stage_local(nes_netplay_input(test_pad(local),game));
+     return admit_staged();
+ }
+-int cyc_net_admit_players(const uint8_t pads[4],const uint32_t game[4],bool muted) {
++int cyc_net_admit_players(const uint8_t *pads,const uint32_t *game,int players,bool muted) {
+     int first=nes_netplay_input_player(),count=nes_netplay_local_player_count();
+     if(!nes_netplay_bundled_inputs())count=1;
+     NesNetplayInput inputs[3]={0};
+     for(int i=0;i<count&&i<3;i++) {
+         int p=first+i;
+-        if(!muted&&p>=0&&p<4)inputs[i]=nes_netplay_input(i?pads[p]:test_pad(pads[p]),game[p]);
++        if(!muted&&p>=0&&p<players)inputs[i]=nes_netplay_input(i?pads[p]:test_pad(pads[p]),game[p]);
+     }
+     if(nes_netplay_bundled_inputs())nes_netplay_stage_local_players(inputs);
+     else nes_netplay_stage_local(inputs[0]);
+@@ -135,10 +135,15 @@ int cyc_net_admit_players(const uint8_t pads[4],const uint32_t game[4],bool mute
+ }
+ int cyc_net_admit(uint8_t local) {return cyc_net_admit_game(local,0);}
+ void cyc_net_input(uint8_t buttons[2]) {
+-    uint8_t pads[4];uint32_t game[4];
+-    for(int i=0;i<4;i++){pads[i]=(uint8_t)s_rows[i];game[i]=(s_rows[i]>>8)&3u;}
+-    cyc_session_game_input(game,4);
+-    cyc_session_logical_input(pads,4);buttons[0]=pads[0];buttons[1]=pads[1];cyc_session_input(buttons);
++    uint8_t pads[NES_LOGICAL_SEATS];uint32_t game[NES_LOGICAL_SEATS];
++    memset(pads,0,sizeof pads);memset(game,0,sizeof game);
++    /* Rows are session slots; a slot's player has the seat they took in the room. */
++    for(int i=0;i<NES_NETPLAY_MAX_SLOTS;i++) {
++        int seat=nes_netplay_slot_seat(i);if(seat<0)continue;
++        pads[seat]=(uint8_t)s_rows[i];game[seat]=(s_rows[i]>>8)&3u;
++    }
++    cyc_session_game_input(game,NES_LOGICAL_SEATS);
++    cyc_session_logical_input(pads,NES_LOGICAL_SEATS);buttons[0]=pads[0];buttons[1]=pads[1];cyc_session_input(buttons);
+     cyc_set_controller(0,buttons[0]);cyc_set_controller(1,buttons[1]);
+ }
+ void cyc_net_finish(void) {
+diff --git a/runner/cyc/cyc_net.h b/runner/cyc/cyc_net.h
+index ec32c29..2c691ad 100644
+--- a/runner/cyc/cyc_net.h
++++ b/runner/cyc/cyc_net.h
+@@ -11,7 +11,7 @@ int cyc_net_start(const NesNetplayConfig *cfg, const char *rom);
+ int cyc_net_boot(void);
+ int cyc_net_admit(uint8_t local);
+ int cyc_net_admit_game(uint8_t local,uint32_t game);
+-int cyc_net_admit_players(const uint8_t pads[4],const uint32_t game[4],bool muted);
++int cyc_net_admit_players(const uint8_t *pads,const uint32_t *game,int players,bool muted);
+ void cyc_net_input(uint8_t buttons[2]);
+ void cyc_net_finish(void);
+ bool cyc_net_replaying(void);
+diff --git a/runner/cyc/cyc_rb_state.c b/runner/cyc/cyc_rb_state.c
+index 0b1b43c..b6fca15 100644
+--- a/runner/cyc/cyc_rb_state.c
++++ b/runner/cyc/cyc_rb_state.c
+@@ -1,4 +1,4 @@
+-/* Rollback keeps the complete cycle save domain plus the four logical seats.
++/* Rollback keeps the complete cycle save domain plus the logical seats.
+  * Digests exclude local audio output continuation from that cached image.
+  * No native stack is saved:
+  * cyc_run_frame returns, so loading at the next admit is the continuation. */
+@@ -11,7 +11,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
+-#define TRAILER 16u
++#define TRAILER (12u+2u*NES_LOGICAL_SEATS) /* magic, who left (4), pads, game buttons */
+ static uint8_t *s_image;
+ static size_t s_len;
+ static int s_valid;
+@@ -82,8 +82,9 @@ const uint8_t *nes_rb_state_image(size_t *len) {
+         }
+         uint8_t *grown=(uint8_t *)realloc(raw,n+TRAILER);
+         if(!grown){free(raw);if(len)*len=0;return NULL;}
+-        memcpy(grown+n,"CYCRBIN2",8);memcpy(grown+n+8,g_logical_input,4);
+-        for(int i=0;i<4;i++)grown[n+12+i]=(uint8_t)(g_game_input[i]&3u);
++        memcpy(grown+n,"CYCRBIN3",8);memset(grown+n+8,0,4);grown[n+8]=g_nes_seats.left;
++        memcpy(grown+n+12,g_logical_input,NES_LOGICAL_SEATS);
++        for(int i=0;i<NES_LOGICAL_SEATS;i++)grown[n+12+NES_LOGICAL_SEATS+i]=(uint8_t)(g_game_input[i]&3u);
+         free(s_image);s_image=grown;s_len=n+TRAILER;s_valid=1;
+         measured(0,begin);nes_rb_digest_image(s_image,s_len,&s_digest);
+     }
+@@ -95,12 +96,13 @@ size_t nes_rb_state_save(uint8_t *buf,size_t cap,size_t *need) {
+ }
+ int nes_rb_state_load(const uint8_t *buf,size_t len) {
+     Uint64 begin=SDL_GetPerformanceCounter();char err[256];
+-    if(!buf||len<32+TRAILER||memcmp(buf+len-TRAILER,"CYCRBIN2",8))return 0;
++    if(!buf||len<32+TRAILER||memcmp(buf+len-TRAILER,"CYCRBIN3",8))return 0;
+     if(!cyc_state_load(buf,len-TRAILER,err,sizeof err)) {
+         fprintf(stderr,"[cycle rollback] load: %s\n",err);return 0;
+     }
+-    memcpy(g_logical_input,buf+len-8,4);
+-    for(int i=0;i<4;i++)g_game_input[i]=buf[len-4+i]&3u;
++    g_nes_seats.left=buf[len-TRAILER+8];
++    memcpy(g_logical_input,buf+len-2*NES_LOGICAL_SEATS,NES_LOGICAL_SEATS);
++    for(int i=0;i<NES_LOGICAL_SEATS;i++)g_game_input[i]=buf[len-NES_LOGICAL_SEATS+i]&3u;
+     cyc_session_state_loaded();
+     nes_rb_state_invalidate();measured(1,begin);return 1;
+ }
+diff --git a/runner/cyc/cyc_replay.c b/runner/cyc/cyc_replay.c
+index 73a4dd5..eacb43b 100644
+--- a/runner/cyc/cyc_replay.c
++++ b/runner/cyc/cyc_replay.c
+@@ -58,7 +58,7 @@ void cyc_replay_mods_applied(void)
+ void cyc_replay_set_config_path(const char *path) { (void)path; }
+ bool cyc_replay_init(const char *title) { (void)title; return false; }
+ void cyc_replay_set_policy(uint32_t digest) { (void)digest; }
+-void cyc_replay_frame_begin(const uint8_t phys[2], const uint8_t logical[4], const uint8_t final_pads[2])
++void cyc_replay_frame_begin(const uint8_t phys[2], const uint8_t logical[NES_LOGICAL_SEATS], const uint8_t final_pads[2])
+ { (void)phys; (void)logical; (void)final_pads; }
+ void cyc_replay_frame_end(void) {}
+ void cyc_replay_suspend(const char *why) { (void)why; }
+@@ -396,7 +396,7 @@ static bool open_segment_impl(unsigned why, uint32_t frame)
+     size_t cap = 6144, at = 0;
+ #define H(...) do { int w_ = snprintf(h + at, cap - at, __VA_ARGS__); if (w_ > 0 && (size_t)w_ < cap - at) at += (size_t)w_; } while (0)
+     const NesFdsHlePlan *plan = cyc_is_fds() ? cyc_host_hle_plan() : NULL;
+-    H("CYCREPLAY 2\nSEGMENT %u\nSESSION %s\nFIRST_FRAME %u\nWHY %s\n", segment, S.stem, frame,
++    H("CYCREPLAY 3\nSEGMENT %u\nSESSION %s\nFIRST_FRAME %u\nWHY %s\n", segment, S.stem, frame,
+       WHY_NAME[why < sizeof(WHY_NAME) / sizeof(WHY_NAME[0]) ? why : 0]);
+     H("PROGRAM %s prg=%08X cart=%08X\n", cyc_native_program_name ? cyc_native_program_name : "", cyc_native_prg_hash,
+       cyc_native_cart_hash);
+@@ -413,6 +413,9 @@ static bool open_segment_impl(unsigned why, uint32_t frame)
+     char opts[2048];
+     cyc_session_taken_options(opts, sizeof(opts));
+     H("%s", opts);
++    char seats[NES_LOGICAL_SEATS + 1];
++    nes_seats_text(&g_nes_seats, seats);
++    H("OPTION --players %s\n", seats);
+     H("BEGIN\n");
+ #undef H
+     /* copied beside the segment when present: <segment>.config.ini, <segment>.mods.toml */
+@@ -469,7 +472,7 @@ static void pause_for_mods(void)
+     ring_event(CYC_REPLAY_EV_SUSPEND, segment_number(), cyc_ring_frame);
+ }
+ 
+-static void frame_begin_impl(const uint8_t phys[2], const uint8_t logical[4], const uint8_t final_pads[2])
++static void frame_begin_impl(const uint8_t phys[2], const uint8_t logical[NES_LOGICAL_SEATS], const uint8_t final_pads[2])
+ {
+     S.pending_hash = false;
+     if (!S.enabled || S.failed) return;
+@@ -507,10 +510,13 @@ static void frame_begin_impl(const uint8_t phys[2], const uint8_t logical[4], co
+     S.ev_len = 0;
+     zapper_line(buf, sizeof(buf), frame, S.first_row);
+     size_t n = strlen(buf);
+-    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "E %u %08X %08X %08X %08X\n", frame,
+-        (unsigned)g_game_input[0], (unsigned)g_game_input[1], (unsigned)g_game_input[2], (unsigned)g_game_input[3]);
+-    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "I %u %02X %02X %02X %02X %02X %02X %02X %02X\n", frame, phys[0], phys[1],
+-                          logical[0], logical[1], logical[2], logical[3], final_pads[0], final_pads[1]);
++    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "E %u", frame);
++    for (int s = 0; s < NES_LOGICAL_SEATS; s++)
++        n += (size_t)snprintf(buf + n, sizeof(buf) - n, " %08X", (unsigned)g_game_input[s]);
++    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "\nI %u %02X %02X", frame, phys[0], phys[1]);
++    for (int s = 0; s < NES_LOGICAL_SEATS; s++)
++        n += (size_t)snprintf(buf + n, sizeof(buf) - n, " %02X", logical[s]);
++    n += (size_t)snprintf(buf + n, sizeof(buf) - n, " %02X %02X\n", final_pads[0], final_pads[1]);
+     if (!line(buf)) { check_writer(); return; }
+     S.first_row = false;
+     S.pending_hash = true;
+@@ -533,7 +539,7 @@ static void frame_end_impl(void)
+     S.last_cycles = cyc_cycle_count();
+ }
+ 
+-void cyc_replay_frame_begin(const uint8_t phys[2], const uint8_t logical[4], const uint8_t final_pads[2])
++void cyc_replay_frame_begin(const uint8_t phys[2], const uint8_t logical[NES_LOGICAL_SEATS], const uint8_t final_pads[2])
+ {
+     if (!S.enabled) return;
+     uint64_t t = SDL_GetPerformanceCounter();
+diff --git a/runner/cyc/cyc_replay.h b/runner/cyc/cyc_replay.h
+index 4ee5dc4..77cf3d1 100644
+--- a/runner/cyc/cyc_replay.h
++++ b/runner/cyc/cyc_replay.h
+@@ -70,6 +70,7 @@
+ #include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
++#include "../include/logical_input.h"
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -111,8 +112,8 @@ void cyc_replay_set_policy(uint32_t digest);
+ /* Just before the machine runs a frame (after the inputs, Zapper and cheats
+  * for it are in place): decide whether a new segment opens, write the frame's
+  * events and its input line. phys: pads before the game's input hook (2),
+- * logical: the seats mods see (4), final: the bytes the machine latches (2). */
+-void cyc_replay_frame_begin(const uint8_t phys[2], const uint8_t logical[4], const uint8_t final_pads[2]);
++ * logical: the seats mods see (8), final: the bytes the machine latches (2). */
++void cyc_replay_frame_begin(const uint8_t phys[2], const uint8_t logical[NES_LOGICAL_SEATS], const uint8_t final_pads[2]);
+ /* After the frame ran (and its frame_end hooks): its hashes. */
+ void cyc_replay_frame_end(void);
+ /* Online play has the machine: pause recording (once logged). */
 diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
-index 002ebb7..b04f410 100644
+index 002ebb7..024e77d 100644
 --- a/runner/cyc/cyc_sdl.c
 +++ b/runner/cyc/cyc_sdl.c
 @@ -58,6 +58,7 @@
@@ -375,7 +708,15 @@ index 002ebb7..b04f410 100644
  #include "cyc_hooks.h"
  #include "cyc_input.h"
  #include "cyc_mod.h"
-@@ -175,15 +176,55 @@ void cyc_sdl_present_out(const char *path, long every)
+@@ -68,6 +69,7 @@
+ #include "cyc_render.h"
+ #include "cyc_run.h"
+ #include "cyc_session.h"
++#include "logical_input.h"
+ #include "cyc_settings.h"
+ #include "cyc_interpolation.h"
+ #include "cyc_shader.h"
+@@ -175,15 +177,55 @@ void cyc_sdl_present_out(const char *path, long every)
      s_present_every = every;
  }
  
@@ -432,7 +773,7 @@ index 002ebb7..b04f410 100644
  }
  static const CycSettingsGame GAME_KEYS = { NULL, game_load, game_save };
  
-@@ -213,8 +254,33 @@ static void exe_path(char *out, size_t n, const char *name)
+@@ -213,8 +255,33 @@ static void exe_path(char *out, size_t n, const char *name)
  int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk *saved_hle,
                        const char **saved_bios)
  {
@@ -467,7 +808,7 @@ index 002ebb7..b04f410 100644
      cyc_settings_default(&s_set);
      if (s_extras) cyc_bindings_profile(&s_set.bind, s_extras->input_profile);
      bool had_config = cyc_settings_load(&s_set, s_set_path, stderr, &GAME_KEYS);
-@@ -228,12 +294,15 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+@@ -228,12 +295,15 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
          if (!(s_set.zapper_keys & 1) && (legacy.zapper_keys & 1)) s_set.zapper_mouse = legacy.zapper_mouse;
          if (!(s_set.zapper_keys & 2) && (legacy.zapper_keys & 2)) s_set.zapper_crosshair = legacy.zapper_crosshair;
      }
@@ -484,7 +825,7 @@ index 002ebb7..b04f410 100644
          *rom_path=remembered_rom;
  #endif
      s_fds = looks_fds(*rom_path);
-@@ -253,7 +322,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+@@ -253,7 +323,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
  #ifdef CYC_WITH_RECOMP_UI
      const char *no = getenv("NESRECOMP_NO_LAUNCHER");
      extern bool cyc_sdl_force_launcher;
@@ -493,7 +834,7 @@ index 002ebb7..b04f410 100644
          cyc_sdl_force_launcher=false;
          /* The launcher's BIOS state runs the host's own lookup (cyc_fds_bios.h);
           * its pick comes back in s_set.fds_bios. PLAY commits the Mods
-@@ -263,6 +332,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
+@@ -263,6 +333,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk
          cyc_diagnostics_note("launcher handoff result=%d", r);
          save_settings();
          if (r != 0) return r;
@@ -501,7 +842,7 @@ index 002ebb7..b04f410 100644
          s_fds = looks_fds(*rom_path);
      }
  #else
-@@ -483,6 +553,10 @@ static bool renderer_synced(void)
+@@ -483,6 +554,10 @@ static bool renderer_synced(void)
  static uint64_t now_ms(void) { return SDL_GetTicks64(); }
  static long     frames_done(void) { return s_frames_done; }
  static void     request_quit(void) { s_running = false; }
@@ -512,7 +853,7 @@ index 002ebb7..b04f410 100644
  
  /* Whether the last picture() came from cyc_render_present (the native frame or
   * a game compositor's), whose native origin cyc_render_native_origin knows. */
-@@ -544,6 +618,11 @@ static void state_slot(char *out, size_t n)
+@@ -544,6 +619,11 @@ static void state_slot(char *out, size_t n)
      if (base_path) { snprintf(dir, sizeof(dir), "%ssaves", base_path); SDL_free(base_path); }
      else exe_path(dir, sizeof(dir), "saves");
      make_dir(dir);
@@ -524,7 +865,7 @@ index 002ebb7..b04f410 100644
      snprintf(out, n, "%s/%s.%s", dir, stem, s_fds ? "state" : "cycstate");
  }
  
-@@ -1358,6 +1437,16 @@ static bool review_control_allowed(int id) {
+@@ -1358,6 +1438,16 @@ static bool review_control_allowed(int id) {
  #endif
      return true;
  }
@@ -541,7 +882,7 @@ index 002ebb7..b04f410 100644
  static void review_status(int id) {
      char fields[96];
      snprintf(fields,sizeof fields,"\"frame\":%ld,\"paused\":%s",
-@@ -1528,6 +1617,9 @@ static void tcp_setup(void)
+@@ -1528,6 +1618,9 @@ static void tcp_setup(void)
      cyc_tcp_register("mod_stats", "hook sites, isolated calls, compositor counts", tcp_mod_stats);
  #ifdef CYC_WITH_RECOMP_UI
      cyc_tcp_register("mod_feature", "a Mods feature on/off as the menu does: package, feature, enabled", tcp_mod_feature);
@@ -551,7 +892,7 @@ index 002ebb7..b04f410 100644
  #endif
      cyc_tcp_register("quit", "close the window (the disk save is written first)", tcp_quit);
      cyc_chat_register_tcp();
-@@ -1880,6 +1972,7 @@ static bool emu_start(void)
+@@ -1880,6 +1973,7 @@ static bool emu_start(void)
          if (!s_emu_done) s_emu_done = SDL_CreateSemaphore(0);
          if (!s_emu_go || !s_emu_done) return false;
          cyc_affinity_pin(CYC_PIN_MAIN);         /* before the thread: the plan is made here */
@@ -559,7 +900,7 @@ index 002ebb7..b04f410 100644
          s_emu_thread = SDL_CreateThread(emu_main, "nes-emulation", NULL);
          if (!s_emu_thread) return false;
      }
-@@ -1956,6 +2049,10 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -1956,6 +2050,10 @@ int cyc_sdl_main(const char *title_in, int scale)
          fprintf(stderr, "--uncapped requires a positive --exit-after frame limit\n");
          return 2;
      }
@@ -570,7 +911,24 @@ index 002ebb7..b04f410 100644
      s_running=true;s_frames_done=(long)cyc_ring_frame;s_pres=NULL;s_tex_ok=false;s_pad_count=0;s_vpad_joy=NULL;
      /* a path names the game by its file's stem */
      char title[256];
-@@ -2051,6 +2148,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -1991,6 +2089,16 @@ int cyc_sdl_main(const char *title_in, int scale)
+     memset(s_sc_hold, 0, sizeof s_sc_hold);
+ #endif
+     if (scale > 0) s_set.window_scale = scale;
++    {
++        /* MMMulti: everybody with a device plays (--players decides instead). */
++        extern bool cyc_host_players_given;
++        bool online = false;
++#ifdef NESRECOMP_NET
++        online = nes_netplay_active();
++#endif
++        if (!online && !cyc_host_players_given)
++            g_nes_seats = nes_seats_offline(s_set.bind.source, s_set.bind.character, CYC_INPUT_PLAYERS);
++    }
+     s_fds = cyc_is_fds();
+     s_set.bind.shortcut_off = s_fds ? 0u : (1u << CYC_SC_DISK);
+ #ifdef CYC_DEV_UI
+@@ -2051,6 +2159,7 @@ int cyc_sdl_main(const char *title_in, int scale)
      host.state_restore = restore_state_blob;
      host.states_available = states_available;
      host.frame_seconds = cyc_host_frame_seconds();
@@ -578,7 +936,7 @@ index 002ebb7..b04f410 100644
      cyc_state_ui_configure(s_set.rewind_enabled, s_set.rewind_depth, s_set.rewind_interval);
      s_have_menu = cyc_ui_init(s_win, s_ren, &host);
  #endif
-@@ -2207,6 +2305,11 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2207,6 +2316,11 @@ int cyc_sdl_main(const char *title_in, int scale)
          CycInputFrame in;
          CycInputState st;
          read_frame(&in);
@@ -590,7 +948,27 @@ index 002ebb7..b04f410 100644
          cyc_input_eval(&s_set.bind, &in, &st);
          if (st.shortcut[CYC_SC_FAST_FORWARD] && s_extras && s_extras->fast_forward_allowed &&
              !s_extras->fast_forward_allowed(s_extras->ctx))
-@@ -2425,7 +2528,12 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2314,7 +2428,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+             const uint8_t phys[2] = {pad0, pad1};
+ #ifdef NESRECOMP_NET
+             if(online) {
+-                int admit=cyc_net_admit_players(st.buttons,st.game_buttons,open||inactive||hold_input);
++                int admit=cyc_net_admit_players(st.buttons,st.game_buttons,CYC_INPUT_PLAYERS,open||inactive||hold_input);
+                 if(!admit){SDL_Delay(1);continue;}
+                 s_frames_done=(long)cyc_ring_frame;replay=cyc_net_replaying();cyc_net_input(buttons);
+                 cyc_replay_suspend("online play");
+@@ -2331,8 +2445,8 @@ int cyc_sdl_main(const char *title_in, int scale)
+             cyc_cheat_frame(s_frames_done);
+             {
+                 /* diagnostic replay: the inputs the machine is about to consume */
+-                uint8_t logical[4] = {0, 0, 0, 0};
+-                for (int p = 0; p < CYC_INPUT_PLAYERS && p < 4; ++p) logical[p] = st.buttons[p];
++                uint8_t logical[NES_LOGICAL_SEATS] = {0};
++                for (int p = 0; p < CYC_INPUT_PLAYERS; ++p) logical[p] = st.buttons[p];
+                 cyc_replay_set_policy(s_extras && s_extras->get_view_mode ? (uint32_t)s_extras->get_view_mode(s_extras->ctx) : 0);
+                 cyc_replay_frame_begin(phys, logical, buttons);
+             }
+@@ -2425,7 +2539,12 @@ int cyc_sdl_main(const char *title_in, int scale)
          bool unpaced = fast || s_uncapped;
          cyc_interpolation_window(s_win);
          const bool high_refresh=s_extras && s_extras->present_phase && s_extras->present_rate;
@@ -604,7 +982,7 @@ index 002ebb7..b04f410 100644
          bool present = cyc_frame_present_due(tnow, next, frame_ticks, shown,
                                               s_vsync_active, unpaced || open || inactive);
          if (present && !(unpaced && s_vsync_active) &&
-@@ -2618,6 +2726,9 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2618,6 +2737,9 @@ int cyc_sdl_main(const char *title_in, int scale)
      SDL_Quit();
  #ifdef NESRECOMP_NET
      if(nes_netplay_active())return 3;
@@ -615,7 +993,7 @@ index 002ebb7..b04f410 100644
      return 0;
  }
 diff --git a/runner/cyc/cyc_session.c b/runner/cyc/cyc_session.c
-index fd0bef3..dcce02b 100644
+index fd0bef3..c701e2d 100644
 --- a/runner/cyc/cyc_session.c
 +++ b/runner/cyc/cyc_session.c
 @@ -12,6 +12,8 @@
@@ -711,8 +1089,74 @@ index fd0bef3..dcce02b 100644
  bool cyc_session_prepare_options(void)
  {
      if (s_options_prepared) return true;
+@@ -201,20 +242,59 @@ bool cyc_session_start(void)
+     return true;
+ }
+ 
+-uint8_t g_logical_input[4];
+-uint32_t g_game_input[4];
+-uint32_t nes_input_game_buttons(int seat) { return seat >= 1 && seat <= 4 ? g_game_input[seat-1] : 0; }
++uint8_t g_logical_input[NES_LOGICAL_SEATS];
++uint32_t g_game_input[NES_LOGICAL_SEATS];
++NesSeats g_nes_seats = { 3, 2, 0 };
++int nes_seat_plays_second(int seat0, int character) {
++    return character == NES_CHARACTER_AUTO ? seat0 & 1 : character == NES_CHARACTER_SECOND;
++}
++int nes_seats_parse(const char *text, NesSeats *out) {
++    NesSeats s = { 0, 0, 0 };
++    int count = 0;
++    if (!text) return 0;
++    size_t n = strlen(text);
++    if (!n || n > NES_LOGICAL_SEATS) return 0;
++    for (size_t i = 0; i < n; i++) {
++        if (text[i] == '-') continue;
++        if (text[i] != 'm' && text[i] != 'p') return 0;
++        s.present |= (uint8_t)(1u << i);
++        if (text[i] == 'p') s.proto |= (uint8_t)(1u << i);
++        count++;
++    }
++    if (count < 2) return 0;
++    *out = s;
++    return 1;
++}
++void nes_seats_text(const NesSeats *seats, char out[NES_LOGICAL_SEATS + 1]) {
++    int n = 0;
++    for (int i = 0; i < NES_LOGICAL_SEATS; i++) {
++        out[i] = !((seats->present >> i) & 1) ? '-' : (seats->proto >> i) & 1 ? 'p' : 'm';
++        if (out[i] != '-') n = i + 1;
++    }
++    out[n] = 0;
++}
++NesSeats nes_seats_offline(const int *source, const int *character, int count) {
++    NesSeats s = { 0, 0, 0 };
++    int n = 0;
++    if (count > NES_LOGICAL_SEATS) count = NES_LOGICAL_SEATS;
++    for (int i = 0; i < count; i++) if (source[i]) { s.present |= (uint8_t)(1u << i); n++; }
++    if (n < 2) s.present = 3;
++    for (int i = 0; i < count; i++)
++        if (((s.present >> i) & 1) && nes_seat_plays_second(i, character[i])) s.proto |= (uint8_t)(1u << i);
++    return s;
++}
++uint32_t nes_input_game_buttons(int seat) { return seat >= 1 && seat <= NES_LOGICAL_SEATS ? g_game_input[seat-1] : 0; }
+ void cyc_session_game_input(const uint32_t *buttons, unsigned seats) {
+     memset(g_game_input, 0, sizeof g_game_input);
+-    if (seats > 4) seats = 4;
++    if (seats > NES_LOGICAL_SEATS) seats = NES_LOGICAL_SEATS;
+     if (buttons) memcpy(g_game_input, buttons, seats * sizeof *buttons);
+ }
+ uint8_t nes_input_seat(int seat) {
+-    return seat >= 1 && seat <= 4 ? g_logical_input[seat-1] : 0;
++    return seat >= 1 && seat <= NES_LOGICAL_SEATS ? g_logical_input[seat-1] : 0;
+ }
+ void cyc_session_logical_input(const uint8_t *buttons, unsigned seats) {
+     memset(g_logical_input,0,sizeof g_logical_input);
+-    if (seats>4) seats=4;
++    if (seats>NES_LOGICAL_SEATS) seats=NES_LOGICAL_SEATS;
+     if (buttons) memcpy(g_logical_input,buttons,seats);
+ }
+ void cyc_session_input(uint8_t buttons[2]) {
 diff --git a/runner/cyc/cyc_settings.c b/runner/cyc/cyc_settings.c
-index b18ddc3..8df4ad2 100644
+index b18ddc3..940d367 100644
 --- a/runner/cyc/cyc_settings.c
 +++ b/runner/cyc/cyc_settings.c
 @@ -138,6 +138,7 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
@@ -740,21 +1184,22 @@ index b18ddc3..8df4ad2 100644
                  else sec = SEC_NONE;
              }
              continue;
-@@ -222,6 +226,13 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+@@ -221,6 +225,14 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+                 if (eq_ci(what, "Source")) bad = !parse_int(val, &v) || (s->bind.source[p] = clampi(v, 0, 2), 0);
                  else if (eq_ci(what, "Deadzone")) bad = !parse_int(val, &v) || (s->bind.deadzone[p] = clampi(v, 0, 100), 0);
                  else if (eq_ci(what, "Device")) snprintf(s->bind.device[p], sizeof(s->bind.device[p]), "%s", val);
-             }
++                else if (eq_ci(what, "Character")) s->bind.character[p] = eq_ci(val, "megaman") ? 1 : eq_ci(val, "protoman") ? 2 : 0;
++            }
 +            if (!strncmp(key, "Online", 6) && key[6] >= '1' && key[6] < '1' + CYC_INPUT_PLAYERS) {
 +                CycOnlineControls *o = &s->bind.online[key[6] - '1'];
 +                const char *what = key + 7;
 +                if (eq_ci(what, "Source")) bad = !parse_int(val, &v) || (o->source = clampi(v, 0, 2), o->set = 1, 0);
 +                else if (eq_ci(what, "Deadzone")) bad = !parse_int(val, &v) || (o->deadzone = clampi(v, 0, 100), 0);
 +                else if (eq_ci(what, "Device")) snprintf(o->device, sizeof(o->device), "%s", val);
-+            }
+             }
              break;
          case SEC_GAME:
-             if (eq_ci(key, "ViewMode")) bad = !parse_int(val, &v) || (s->view_mode = clampi(v, 0, 2), 0);
-@@ -254,7 +265,12 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
+@@ -254,7 +266,12 @@ bool cyc_settings_load(CycSettings *s, const char *path, FILE *log, const CycSet
          case SEC_KEYS:
          case SEC_PADS: {
              CycBinding *target = NULL;
@@ -768,10 +1213,15 @@ index b18ddc3..8df4ad2 100644
                  for (int i = 0; i < CYC_INPUT_BUTTONS; ++i)
                      if (eq_ci(key, cyc_button_key(i))) target = &s->bind.button[player][i];
                  for (int i = 0; i < CYC_GAME_BUTTONS; ++i)
-@@ -299,6 +315,10 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+@@ -297,8 +314,13 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+     fprintf(f, "[Input]\n");
+     if (s->input_profile[0]) fprintf(f, "GameProfile = %s\n", s->input_profile);
      for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
-         fprintf(f, "Player%dSource = %d\nPlayer%dDevice = %s\nPlayer%dDeadzone = %d\n", p + 1, s->bind.source[p], p + 1,
-                 s->bind.device[p], p + 1, s->bind.deadzone[p]);
+-        fprintf(f, "Player%dSource = %d\nPlayer%dDevice = %s\nPlayer%dDeadzone = %d\n", p + 1, s->bind.source[p], p + 1,
+-                s->bind.device[p], p + 1, s->bind.deadzone[p]);
++        fprintf(f, "Player%dSource = %d\nPlayer%dDevice = %s\nPlayer%dDeadzone = %d\nPlayer%dCharacter = %s\n", p + 1, s->bind.source[p], p + 1,
++                s->bind.device[p], p + 1, s->bind.deadzone[p], p + 1,
++                s->bind.character[p] == 1 ? "megaman" : s->bind.character[p] == 2 ? "protoman" : "auto");
 +    for (int p = 0; p < CYC_INPUT_PLAYERS; ++p)
 +        if (s->bind.online[p].set)
 +            fprintf(f, "Online%dSource = %d\nOnline%dDevice = %s\nOnline%dDeadzone = %d\n", p + 1,
@@ -779,7 +1229,7 @@ index b18ddc3..8df4ad2 100644
      fprintf(f, "[Launcher]\nSkipLauncher = %d\n", s->skip_launcher);
      fprintf(f, "[Rewind]\nEnabled = %d\nDepth = %d\nInterval = %d\n", s->rewind_enabled, s->rewind_depth, s->rewind_interval);
      fprintf(f,"[Netplay]\nPlayerName = %s\n",s->netplay_player_name);
-@@ -333,6 +353,22 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
+@@ -333,6 +355,22 @@ bool cyc_settings_save(const CycSettings *s, const char *path, const CycSettings
              fprintf(f, "%s = %s\n", cyc_game_button_key(i), text);
          }
      }
@@ -1637,7 +2087,7 @@ index f3fb0c5..bde49e3 100644
      logical_seats();
      persistence(argc > 1 ? argv[1] : ".");
 diff --git a/runner/cyc/project.cmake b/runner/cyc/project.cmake
-index 750dea4..303f3cf 100644
+index 750dea4..5f7ae52 100644
 --- a/runner/cyc/project.cmake
 +++ b/runner/cyc/project.cmake
 @@ -172,10 +172,17 @@ function(nesrecomp_add_cycle_game target)
@@ -1659,6 +2109,130 @@ index 750dea4..303f3cf 100644
      if(_nes_images)
          target_compile_definitions(${target} PRIVATE CYC_MULTI_PROGRAM=1)
      endif()
+@@ -250,8 +257,8 @@ function(nesrecomp_add_cycle_game target)
+         endif()
+     endif()
+     if(CYC_PLAYERS)
+-        if(NOT CYC_PLAYERS MATCHES "^[1234]$")
+-            message(FATAL_ERROR "PLAYERS must be 1, 2, 3 or 4 (logical input seats; two physical NES ports)")
++        if(NOT CYC_PLAYERS MATCHES "^[1-8]$")
++            message(FATAL_ERROR "PLAYERS must be 1 to 8 (logical input seats; two physical NES ports)")
+         endif()
+         target_compile_definitions(${target} PRIVATE CYC_GAME_PLAYERS=${CYC_PLAYERS})
+         target_compile_definitions(${target} PRIVATE NESRECOMP_GAME_PLAYERS=${CYC_PLAYERS})
+diff --git a/runner/cyc/tests/rb_digest_selftest.c b/runner/cyc/tests/rb_digest_selftest.c
+index be962c5..603fa32 100644
+--- a/runner/cyc/tests/rb_digest_selftest.c
++++ b/runner/cyc/tests/rb_digest_selftest.c
+@@ -11,17 +11,18 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++enum { SEATS = NES_LOGICAL_SEATS, TAIL = 12 + 2 * SEATS };
+ static uint32_t reference_hash(const uint8_t *p, size_t n, uint32_t h) {
+     for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 16777619u;
+     return h;
+ }
+ static void reference(const uint8_t *img, size_t len, NesRbDigest *out) {
+     memset(out, 0, sizeof *out);
+-    if (!img || len < 48) return;
++    if (!img || len < 32 + TAIL) return;
+     out->master = reference_hash(img, 32, 2166136261u);
+     for (int i = 0; i < 3; ++i) out->part[i] = 2166136261u;
+     out->part[0] = reference_hash(img, 32, out->part[0]);
+-    size_t at = 32, end = len - 16;
++    size_t at = 32, end = len - TAIL;
+     while (end - at >= 8) {
+         uint32_t n; memcpy(&n, img + at + 4, 4);
+         if (n > end - at - 8) break;
+@@ -33,7 +34,7 @@ static void reference(const uint8_t *img, size_t len, NesRbDigest *out) {
+         out->part[part] = reference_hash(img+at, 8+n, out->part[part]); at += 8+n;
+     }
+     out->master = reference_hash(img+at, len-at, out->master);
+-    out->part[2] = reference_hash(img+end, 16, out->part[2]);
++    out->part[2] = reference_hash(img+end, TAIL, out->part[2]);
+ }
+ static void check(const uint8_t *image, size_t len) {
+     NesRbDigest want, got;
+@@ -131,24 +132,25 @@ static void config_reference(void) {
+ }
+ extern unsigned rb_test_loaded;
+ static void input_snapshot(void) {
+-    uint8_t image[48];size_t n=0;NesRbDigest before,after;
+-    for(int seat=0;seat<4;seat++){g_logical_input[seat]=(uint8_t)(0x11u<<seat);g_game_input[seat]=(unsigned)seat;}
+-    nes_rb_state_invalidate();assert(nes_rb_state_save(image,sizeof image,&n)==sizeof image);assert(n==48);
+-    assert(!memcmp(image+32,"CYCRBIN2",8));
+-    for(int seat=0;seat<4;seat++)assert(image[44+seat]==seat);
++    uint8_t image[32+TAIL];size_t n=0;NesRbDigest before,after;
++    for(int seat=0;seat<SEATS;seat++){g_logical_input[seat]=(uint8_t)(0x11u<<seat);g_game_input[seat]=(unsigned)seat&3u;}
++    g_nes_seats.left=5;
++    nes_rb_state_invalidate();assert(nes_rb_state_save(image,sizeof image,&n)==sizeof image);assert(n==sizeof image);
++    assert(!memcmp(image+32,"CYCRBIN3",8));
++    for(int seat=0;seat<SEATS;seat++)assert(image[44+SEATS+seat]==(seat&3));assert(image[40]==5);
+     nes_rb_digest_image(image,n,&before);
+-    for(int seat=0;seat<4;seat++) {
+-        image[44+seat]^=1;nes_rb_digest_image(image,n,&after);assert(before.master!=after.master);assert(before.part[2]!=after.part[2]);
+-        assert(before.part[0]==after.part[0]&&before.part[1]==after.part[1]);image[44+seat]^=1;
++    for(int seat=0;seat<SEATS;seat++) {
++        image[44+SEATS+seat]^=1;nes_rb_digest_image(image,n,&after);assert(before.master!=after.master);assert(before.part[2]!=after.part[2]);
++        assert(before.part[0]==after.part[0]&&before.part[1]==after.part[1]);image[44+SEATS+seat]^=1;
+     }
+-    memset(g_logical_input,0,4);memset(g_game_input,0,sizeof g_game_input);
+-    assert(nes_rb_state_load(image,n));assert(rb_test_loaded==1);
+-    for(int seat=0;seat<4;seat++){assert(g_logical_input[seat]==(uint8_t)(0x11u<<seat));assert(g_game_input[seat]==seat);}
++    memset(g_logical_input,0,sizeof g_logical_input);g_nes_seats.left=0;memset(g_game_input,0,sizeof g_game_input);
++    assert(nes_rb_state_load(image,n));assert(rb_test_loaded==1);assert(g_nes_seats.left==5);
++    for(int seat=0;seat<SEATS;seat++){assert(g_logical_input[seat]==(uint8_t)(0x11u<<seat));assert(g_game_input[seat]==(unsigned)(seat&3));}
+     image[32]='X';assert(!nes_rb_state_load(image,n));assert(rb_test_loaded==1);
+ }
+ static void audio_presentation(void) {
+     /* Same simulation, independently drained host PCM queues. */
+-    uint8_t image[32+8+24+8+32+16]={0};
++    uint8_t image[32+8+24+8+32+TAIL]={0};
+     uint32_t n=24;memcpy(image+32,"AOUT",4);memcpy(image+36,&n,4);
+     n=32;memcpy(image+64,"APU ",4);memcpy(image+68,&n,4);
+     NesRbDigest before,after;nes_rb_digest_image(image,sizeof image,&before);
+@@ -181,7 +183,7 @@ static void audio_presentation(void) {
+ static void picture_presentation(void) {
+     /* A picture drawn or skipped (an unobserved frame) never desynchronizes
+      * peers; the CPU-visible PPU chunk still does. */
+-    uint8_t image[32+8+24+8+24+8+32+16]={0};
++    uint8_t image[32+8+24+8+24+8+32+TAIL]={0};
+     uint32_t n=24;memcpy(image+32,"PICI",4);memcpy(image+36,&n,4);
+     memcpy(image+64,"PICR",4);memcpy(image+68,&n,4);
+     n=32;memcpy(image+96,"PPU ",4);memcpy(image+100,&n,4);
+@@ -213,10 +215,10 @@ int main(void) {
+             memcpy(image+n+4, &len, 4); n+=8;
+             for (uint32_t i = 0; i < len; ++i) image[n++] = (uint8_t)random32();
+         }
+-        for (unsigned i = 0; i < 16; ++i) image[n++] = (uint8_t)random32();
++        for (unsigned i = 0; i < TAIL; ++i) image[n++] = (uint8_t)random32();
+         check(image, n);
+         for (unsigned i = 0; i < 5; ++i) check(image, random32()%n);
+-        if (n >= 52) {
++        if (n >= 36+TAIL) {
+             uint32_t bad = UINT32_MAX; memcpy(image+36, &bad, 4); check(image, n);
+         }
+     }
+diff --git a/runner/cyc/tests/rb_digest_stubs.c b/runner/cyc/tests/rb_digest_stubs.c
+index 266f418..3b5f2c3 100644
+--- a/runner/cyc/tests/rb_digest_stubs.c
++++ b/runner/cyc/tests/rb_digest_stubs.c
+@@ -1,10 +1,12 @@
+ /* Small deterministic machine fixture for rollback image/input ownership. */
+ #include "cyc_state.h"
++#include "logical_input.h"
+ #include <stdlib.h>
+ #include <stdint.h>
+ #include <string.h>
+-uint8_t g_logical_input[4];
+-uint32_t g_game_input[4];
++uint8_t g_logical_input[NES_LOGICAL_SEATS];
++uint32_t g_game_input[NES_LOGICAL_SEATS];
++NesSeats g_nes_seats;
+ unsigned rb_test_loaded;
+ bool cyc_state_save(uint8_t **out,size_t *len,char *err,size_t err_len) {
+     (void)err;(void)err_len;*len=32;*out=calloc(1,*len);return *out!=NULL;
 diff --git a/runner/include/coop_cue.h b/runner/include/coop_cue.h
 new file mode 100644
 index 0000000..5775fc1
@@ -1700,6 +2274,62 @@ index 0000000..5775fc1
 +    }
 +}
 +#endif
+diff --git a/runner/include/logical_input.h b/runner/include/logical_input.h
+index ecc6533..0ab069f 100644
+--- a/runner/include/logical_input.h
++++ b/runner/include/logical_input.h
+@@ -4,22 +4,46 @@
+ extern "C" {
+ #endif
+ 
++/* MMMulti: every table of logical seats has this many rows (was 4). */
++#define NES_LOGICAL_SEATS 8
++
+ /* Game capability, independent of the NES's two physical controller ports. */
+ #ifndef NESRECOMP_INPUT_SEATS
+ #define NESRECOMP_INPUT_SEATS 2
+ #endif
+-#if NESRECOMP_INPUT_SEATS < 2 || NESRECOMP_INPUT_SEATS > 4
+-#error NESRECOMP_INPUT_SEATS must be between 2 and 4
++#if NESRECOMP_INPUT_SEATS < 2 || NESRECOMP_INPUT_SEATS > NES_LOGICAL_SEATS
++#error NESRECOMP_INPUT_SEATS must be between 2 and 8
+ #endif
+ 
+ /* One-based seats. Published once per outer frame after script overrides. */
+-extern uint8_t g_logical_input[4];
++extern uint8_t g_logical_input[NES_LOGICAL_SEATS];
+ uint8_t nes_input_seat(int seat);
+ /* Optional host game actions (bit 0 L, bit 1 R), published with the seat.
+  * These are distinct from the NES byte. Version 2 online seat payloads carry
+- * both bits, and rollback snapshots/digests retain them for all four seats. */
+-extern uint32_t g_game_input[4];
++ * both bits, and rollback snapshots/digests retain them for every seat. */
++extern uint32_t g_game_input[NES_LOGICAL_SEATS];
+ uint32_t nes_input_game_buttons(int seat);
++
++/* MMMulti: who takes part, one bit per seat (bit 0 = player 1). present and
++ * proto are fixed when a game or an online match starts; left grows when a
++ * player leaves an online match, on the same frame for everybody, and is part
++ * of the rollback image. */
++typedef struct NesSeats {
++    uint8_t present;   /* seats with a player */
++    uint8_t proto;     /* of those, the ones who play the second character */
++    uint8_t left;      /* present seats whose player has gone */
++} NesSeats;
++extern NesSeats g_nes_seats;
++enum { NES_CHARACTER_AUTO, NES_CHARACTER_FIRST, NES_CHARACTER_SECOND };
++/* One letter per seat: m (first character), p (second), - (nobody), such as
++ * "mp" or "mpm-p". At least two players; parse returns 0 and changes nothing
++ * for anything else. */
++int  nes_seats_parse(const char *text, NesSeats *out);
++void nes_seats_text(const NesSeats *seats, char out[NES_LOGICAL_SEATS + 1]);
++/* Automatic choice: odd players the first character, even the second. */
++int  nes_seat_plays_second(int seat0, int character);
++/* Seats with a device, and each seat's choice. Fewer than two: players 1 and 2. */
++NesSeats nes_seats_offline(const int *source, const int *character, int count);
+ #ifdef __cplusplus
+ }
+ #endif
 diff --git a/runner/include/mod_runtime.h b/runner/include/mod_runtime.h
 index a511817..5f9d42f 100644
 --- a/runner/include/mod_runtime.h
@@ -1951,7 +2581,7 @@ index ff6986f..5200d55 100644
 +    return s_count;
 +}
 diff --git a/runner/src/netplay/nes_host_lobby.c b/runner/src/netplay/nes_host_lobby.c
-index c1d7c13..b35294a 100644
+index c1d7c13..e57efbe 100644
 --- a/runner/src/netplay/nes_host_lobby.c
 +++ b/runner/src/netplay/nes_host_lobby.c
 @@ -50,6 +50,7 @@ void nes_runner_register_session_keys(void);   /* main_runner.c */
@@ -1962,19 +2592,24 @@ index c1d7c13..b35294a 100644
  
  /* ---- match caps: the session configuration image ------------------------
   * ext holds a NUL-terminated full SHA-256 reference (50 characters). The
-@@ -234,6 +235,11 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
+@@ -232,8 +233,15 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
+     h.max_players = NESRECOMP_GAME_PLAYERS < 2 ? 2
+                   : (NESRECOMP_GAME_PLAYERS > NESRECOMP_INPUT_SEATS
                           ? NESRECOMP_INPUT_SEATS : NESRECOMP_GAME_PLAYERS);
-     h.slot_policy = nes_netplay_bundled_inputs() ? RECOMP_NETPLAY_SLOTS_HOST_FIRST : RECOMP_NETPLAY_SLOTS_SEAT;
+-    h.slot_policy = nes_netplay_bundled_inputs() ? RECOMP_NETPLAY_SLOTS_HOST_FIRST : RECOMP_NETPLAY_SLOTS_SEAT;
++    /* The room's host is session slot 0, whatever seat they took: three or more
++     * players meet at slot 0. Seats reach the game as player numbers. */
++    h.slot_policy = RECOMP_NETPLAY_SLOTS_HOST_FIRST;
      h.input_player = 0;
 +    /* recomp-net's LAN rooms with a ready state per player, for the lobby's
 +     * Ready button; MMMulti's spare seat keeps the seat trades. */
-+    h.lan_max_players = h.max_players > 3 ? 3 : h.max_players;
++    h.lan_max_players = h.max_players;
 +    h.lan_seat_swaps = 1;
 +    h.ready_button = 1;
      h.exe_dir_path = exe_dir_path;
      h.name_store = name_store;
      h.name_load = name_load;
-@@ -251,12 +257,30 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
+@@ -251,12 +259,30 @@ const RecompLauncherCNetplayCallbacks *nes_host_lobby_init(const char *game_name
      if (recomp_netplay_host_init(&h) != 0)
          return NULL;
      s_inited = 1;
@@ -2005,6 +2640,15 @@ index c1d7c13..b35294a 100644
  int nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
                                        NesNetplayConfig *c)
  {
+@@ -265,6 +291,8 @@ int nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
+     nes_netplay_config_defaults(c);
+     c->enabled = 1;
+     c->local_slot = l->local_slot;
++    c->seat = l->slot_port_valid && l->local_slot >= 0 && l->local_slot < RECOMP_LAUNCHER_NETPLAY_MAX_MEMBERS + 1 ?
++        l->slot_port[l->local_slot] : -1;
+     c->slot_count = l->player_count > 0 ? l->player_count : (l->max_slots > 0 ? l->max_slots : 2);
+     c->occupied_mask = l->occupied_mask;
+     c->spectator = l->is_spectator;
 diff --git a/runner/src/netplay/nes_host_lobby.h b/runner/src/netplay/nes_host_lobby.h
 index baddae1..42f3ef3 100644
 --- a/runner/src/netplay/nes_host_lobby.h
@@ -2019,8 +2663,289 @@ index baddae1..42f3ef3 100644
  void nes_host_lobby_shutdown(void);
  /* A launch -> the runner's session config (session image from the caps). */
  int  nes_host_lobby_config_from_launch(const RecompLauncherCNetplayLaunch *l,
+diff --git a/runner/src/netplay/nes_netplay.c b/runner/src/netplay/nes_netplay.c
+index 98aa5a6..6622ec2 100644
+--- a/runner/src/netplay/nes_netplay.c
++++ b/runner/src/netplay/nes_netplay.c
+@@ -35,6 +35,8 @@ typedef struct {
+     int      active;
+     int      slot_count;
+     int      local_slot;
++    int      local_seat,character;
++    int8_t   seat_of[NES_NETPLAY_MAX_SLOTS];
+     int      spectator;
+     int      input_player;
+     int      input_delay;
+@@ -45,7 +47,7 @@ typedef struct {
+     int      relay, hub, lobby_ice;
+     uint32_t staged;
+     int local_players;
+-    uint8_t player_counts[4];
++    uint8_t player_counts[NES_NETPLAY_MAX_SLOTS];
+     int      admitted;          /* a tick was admitted and has not finished */
+     int      sram_needed, sram_done, sram_sent;
+     int      guest_sandbox;
+@@ -54,7 +56,7 @@ typedef struct {
+     char     last_error[96];
+     char     session_text[512];
+     char     expected_reference[64];
+-    uint8_t  local_caps[96],caps[4][96];
++    uint8_t  local_caps[96],caps[NES_NETPLAY_MAX_SLOTS][96];
+     uint32_t caps_seen;
+     int caps_started,caps_sent,boot_sent;
+     uint8_t *boot_blob;
+@@ -102,9 +104,9 @@ uint32_t nes_netplay_local_seat_mask(void){
+     if(!nes_netplay_active()||g_np.spectator)return 0;
+     int first=0;for(int i=0;i<g_np.local_slot;i++)first+=nes_netplay_peer_player_count(i);
+     int count=nes_netplay_peer_player_count(g_np.local_slot);
+-    return count>0&&first+count<=4?((1u<<count)-1u)<<first:0;
++    return count>0&&first+count<=NES_NETPLAY_MAX_SLOTS?((1u<<count)-1u)<<first:0;
+ }
+-void nes_netplay_set_input_player(int player){if(player>=0&&g_np.cur_tick)return;s_input_override=player>=0&&player<4?player:-1;if(g_np.active&&s_input_override>=0)g_np.input_player=s_input_override;}
++void nes_netplay_set_input_player(int player){if(player>=0&&g_np.cur_tick)return;s_input_override=player>=0&&player<NES_NETPLAY_MAX_SLOTS?player:-1;if(g_np.active&&s_input_override>=0)g_np.input_player=s_input_override;}
+ void nes_netplay_require_capabilities(int required){s_require_caps=required!=0;}
+ void nes_netplay_require_player_count(int required){s_required_players=required;}
+ static const char *core_contract(void) {
+@@ -119,6 +121,12 @@ static int seats_get(char *out,int cap){
+     int n=0;for(int i=0;i<g_np.slot_count&&n<cap;i++)n+=snprintf(out+n,(size_t)(cap-n),"%s%u",i?",":"",g_np.player_counts[i]);
+     return n;
+ }
++static int players_get(char *out,int cap){
++    if(!g_np.player_counts[0])return snprintf(out,cap,"auto");
++    char text[NES_LOGICAL_SEATS+1];nes_seats_text(&g_nes_seats,text);return snprintf(out,cap,"%s",text);
++}
++static int players_offer(char *out,int cap){return snprintf(out,cap,"auto");}
++static int players_apply(const char *v){char mine[32];players_get(mine,sizeof mine);return !strcmp(v,mine);}
+ static int seats_apply(const char *v){char mine[32];seats_get(mine,sizeof mine);return !strcmp(v,mine);}
+ #if NESRECOMP_ENABLE_MODS
+ /* The mod set is part of the session's identity. Peers run the same build, so
+@@ -151,6 +159,8 @@ static void mods_restore(void){nes_mod_runtime_end_temporary_c();}
+ void nes_netplay_register_input_contract(void){
+     nes_netplay_session_register("input",contract_get,contract_apply,NULL);
+     nes_netplay_session_register("seats",seats_get,seats_apply,NULL);
++    nes_netplay_session_register("players",players_get,players_apply,NULL);
++    nes_netplay_session_set_offer("players",players_offer);
+ #if NESRECOMP_ENABLE_MODS
+     nes_netplay_session_register("mods",mods_get,mods_apply,mods_restore);
+     nes_netplay_session_set_offer("mods",mods_offer);
+@@ -187,6 +197,7 @@ void nes_netplay_config_defaults(NesNetplayConfig *c)
+     if (!c) return;
+     memset(c, 0, sizeof(*c));
+     c->slot_count = 2;
++    c->seat = -1;
+     c->input_delay = 2;
+     c->rollback = 1;
+     c->session_id = 1;
+@@ -211,6 +222,8 @@ void nes_netplay_config_apply_env(NesNetplayConfig *c)
+     v = getenv("NES_NETPLAY");
+     if (v && *v) c->enabled = atoi(v) != 0;
+     c->local_slot = env_int("NES_NET_SLOT", c->local_slot);
++    c->seat = env_int("NES_NET_SEAT", c->seat);
++    c->character = env_int("NES_NET_CHARACTER", c->character);
+     c->local_players = env_int("NES_NET_LOCAL_PLAYERS",c->local_players);
+     c->slot_count = env_int("NES_NET_SLOTS", c->slot_count);
+     c->input_player = env_int("NES_NET_INPUT_PLAYER", c->input_player);
+@@ -373,6 +386,10 @@ int nes_netplay_start(const NesNetplayConfig *cfg)
+     g_np.local_players=cfg->local_players?cfg->local_players:s_local_players;
+     if(g_np.local_players<1||g_np.local_players>3){np_set_error("local_players_unsupported");return -1;}
+     g_np.slot_count=seats;
++    g_np.local_seat=cfg->seat>=0?cfg->seat:cfg->local_slot<0?0:cfg->local_slot;
++    g_np.character=cfg->character;
++    if(g_np.local_seat>=NES_LOGICAL_SEATS||g_np.character<0||g_np.character>2){np_set_error("seats_unsupported");return -1;}
++    g_nes_seats.left=0;
+ 
+     /* The lobby carries a full SHA-256 reference. The reliable preboot blob
+      * carries the full image, so source identities never get truncated. */
+@@ -567,30 +584,37 @@ static void make_caps(uint8_t out[96]) {
+     if(nes_netplay_apu_profile(portable_profile())&&cyc_apu_operation_available())backend|=8u;
+     if(cyc_native_wait_available())backend|=16u;
+     put32(out+8,arch);put32(out+12,features);put32(out+16,backend);put32(out+20,available_profiles());
+-    put32(out+24,1u|((uint32_t)g_np.local_players<<8));put32(out+28,(uint32_t)SDL_GetCPUCount());
++    put32(out+24,1u|((uint32_t)g_np.local_players<<8)|((uint32_t)g_np.character<<16)|((uint32_t)g_np.local_seat<<24));put32(out+28,(uint32_t)SDL_GetCPUCount());
+     memcpy(out+32,nes_netplay_identity_build_sha256(),32);
+     const char *hex=nes_netplay_identity_rom_sha256();
+     for(int i=0;i<32 && strlen(hex)==64;i++){unsigned v=0;sscanf(hex+i*2,"%2x",&v);out[64+i]=(uint8_t)v;}
+ }
+ static int accept_caps(const uint8_t *p,size_t n) {
+     unsigned declared=n==96?get32(p+24):0;
+-    if(n!=96||memcmp(p,"NESCAP3",8)||(declared&255u)!=1||(declared>>8)<1||(declared>>8)>3||!nes_netplay_profile_compatible(portable_profile(),available_profiles(),get32(p+20))||
++    if(n!=96||memcmp(p,"NESCAP3",8)||(declared&255u)!=1||((declared>>8)&255u)<1||((declared>>8)&255u)>3||((declared>>16)&255u)>2||(declared>>24)>=NES_LOGICAL_SEATS||!nes_netplay_profile_compatible(portable_profile(),available_profiles(),get32(p+20))||
+        memcmp(p+32,g_np.local_caps+32,64))return 0;
+     uint8_t any=0;for(int i=32;i<64;i++)any|=p[i];return any!=0;
+ }
+ static void log_caps(int seat,const uint8_t *p) {
+     fprintf(stderr,"NET_HOST_CAPS seat=%d compiled_arch=%u cpu_features=%08x backends=%x qualified_profiles=%x cores=%u local_players=%u\n",
+-        seat,get32(p+8),get32(p+12),get32(p+16),get32(p+20),get32(p+28),get32(p+24)>>8);
++        seat,get32(p+8),get32(p+12),get32(p+16),get32(p+20),get32(p+28),(get32(p+24)>>8)&255u);
+ }
+ static int settle_seats(const uint8_t *caps,uint32_t mask) {
+     unsigned total=0;
+-    if(g_np.slot_count<2||g_np.slot_count>4||(!g_np.spectator&&(g_np.local_slot<0||g_np.local_slot>=g_np.slot_count)))return 0;
++    if(g_np.slot_count<2||g_np.slot_count>NES_NETPLAY_MAX_SLOTS||(!g_np.spectator&&(g_np.local_slot<0||g_np.local_slot>=g_np.slot_count)))return 0;
+     memset(g_np.player_counts,0,sizeof g_np.player_counts);
+-    for(int peer=0;peer<g_np.slot_count&&peer<4;peer++)if(mask&(1u<<peer)) {
+-        unsigned count=get32(caps+96*peer+24)>>8;
++    memset(g_np.seat_of,-1,sizeof g_np.seat_of);
++    NesSeats seats={0,0,0};
++    for(int peer=0;peer<g_np.slot_count&&peer<NES_NETPLAY_MAX_SLOTS;peer++)if(mask&(1u<<peer)) {
++        unsigned declared=get32(caps+96*peer+24),count=(declared>>8)&255u;
++        int seat=(int)(declared>>24);
++        if(seat>=NES_LOGICAL_SEATS||(seats.present&(1u<<seat)))return 0;
++        g_np.seat_of[peer]=(int8_t)seat;seats.present|=(uint8_t)(1u<<seat);
++        if(nes_seat_plays_second(seat,(int)((declared>>16)&255u)))seats.proto|=(uint8_t)(1u<<seat);
+         if(count<1||count>3||total+count>NESRECOMP_INPUT_SEATS)return 0;
+         g_np.player_counts[peer]=(uint8_t)count;total+=count;
+     }
++    if(!s_bundled)g_nes_seats=seats;
+     return g_np.spectator || g_np.player_counts[g_np.local_slot]==g_np.local_players;
+ }
+ static void requested_reference(const char *text,char ref[64]) {
+@@ -603,28 +627,34 @@ static void requested_reference(const char *text,char ref[64]) {
+         char *end=strchr(at+7,'\n');
+         if(end){size_t tail=strlen(end);memmove(at+7+4,end,tail+1);memcpy(at+7,"auto",4);}
+     }
++    at=strstr(request,"\nplayers=");
++    if(at) {
++        char *end=strchr(at+9,'\n');
++        if(end){size_t tail=strlen(end);memmove(at+9+4,end,tail+1);memcpy(at+9,"auto",4);}
++    }
+     nes_netplay_session_reference(request,ref);
+ }
++#define BOOT_HEAD (64u+96u*NES_NETPLAY_MAX_SLOTS)
+ static int bootstrap_apply(const uint8_t *p,size_t n) {
+-    if(n<448||memcmp(p,"NESBOOT2",8)||(get32(p+8)!=2&&get32(p+8)!=3)||
++    if(n<BOOT_HEAD||memcmp(p,"NESBOOT2",8)||(get32(p+8)!=2&&get32(p+8)!=3)||
+        get32(p+12)!=(uint32_t)g_np.slot_count)return 0;
+     uint32_t selected=get32(p+20);
+     if(!nes_netplay_profile_compatible(selected,available_profiles(),available_profiles()))return 0;
+     uint32_t mask=g_np.occupied_mask?g_np.occupied_mask:(1u<<g_np.slot_count)-1u;
+     if(get32(p+16)!=mask)return 0;
+     uint32_t config_len=get32(p+24),storage_len=get32(p+28);
+-    if(config_len<2||config_len>sizeof g_np.session_text||n!=448u+config_len+storage_len||p[448+config_len-1]||
+-       memchr(p+448,0,config_len-1))return 0;
+-    uint8_t hash[32];nes_netplay_profile_identity((const char *)p+448,selected,hash);if(memcmp(hash,p+32,32))return 0;
++    if(config_len<2||config_len>sizeof g_np.session_text||n!=BOOT_HEAD+config_len+storage_len||p[BOOT_HEAD+config_len-1]||
++       memchr(p+BOOT_HEAD,0,config_len-1))return 0;
++    uint8_t hash[32];nes_netplay_profile_identity((const char *)p+BOOT_HEAD,selected,hash);if(memcmp(hash,p+32,32))return 0;
+     for(int seat=0;seat<g_np.slot_count;seat++)if(mask&(1u<<seat)) {
+         if(!accept_caps(p+64+96*seat,96)||
+            !nes_netplay_profile_compatible(selected,available_profiles(),get32(p+64+96*seat+20)))return 0;
+         log_caps(seat,p+64+96*seat);
+     }
+     if(!settle_seats(p+64,mask))return 0;
+-    char ref[64],why[160];requested_reference((const char *)p+448,ref);
++    char ref[64],why[160];requested_reference((const char *)p+BOOT_HEAD,ref);
+     if(g_np.expected_reference[0]&&strcmp(ref,g_np.expected_reference))return 0;
+-    if(!nes_netplay_session_apply((const char *)p+448,why,sizeof why)) {
++    if(!nes_netplay_session_apply((const char *)p+BOOT_HEAD,why,sizeof why)) {
+         fprintf(stderr,"nes_netplay: host configuration unavailable: %s\n",why);return 0;
+     }
+     if(get32(p+8)!=input_version())return 0;
+@@ -635,7 +665,7 @@ static int bootstrap_apply(const uint8_t *p,size_t n) {
+     if(s_required_players && (nes_netplay_logical_player_count()!=s_required_players || mask!=((1u<<g_np.slot_count)-1u))){np_set_error("profile_player_count");return 0;}
+     if(g_np.spectator&&s_require_caps){np_set_error("capabilities_spectator_unqualified");return 0;}
+     int len=nes_netplay_session_describe(g_np.session_text,sizeof g_np.session_text);
+-    if(len<=0||len>=sizeof g_np.session_text||strcmp(g_np.session_text,(const char *)p+448))return 0;
++    if(len<=0||len>=sizeof g_np.session_text||strcmp(g_np.session_text,(const char *)p+BOOT_HEAD))return 0;
+ #if NESRECOMP_ENABLE_MODS
+     extern const char *nes_mod_local_only_reason(void);
+     /* Never a refusal: registered local-only plugins were left out at the
+@@ -645,7 +675,7 @@ static int bootstrap_apply(const uint8_t *p,size_t n) {
+     if(local)fprintf(stderr,"nes_netplay: '%s' asked for local play while activating; it stays on in this session "
+                             "(its plugin should call nes_mod_register_local_only_plugin to be left out online)\n",local);
+ #endif
+-    if(storage_len&&!np_sram_load(p+448+config_len,storage_len))return 0;
++    if(storage_len&&!np_sram_load(p+BOOT_HEAD+config_len,storage_len))return 0;
+     if(!cyc_apu_operation_select((selected&~NES_NET_CAP_NATIVE_WAIT)==nes_netplay_apu_profile(portable_profile()))||
+        !cyc_native_wait_select((selected&NES_NET_CAP_NATIVE_WAIT)!=0))return 0;
+     char identity[65];for(unsigned i=0;i<32;i++)snprintf(identity+2*i,3,"%02x",hash[i]);
+@@ -688,13 +718,13 @@ static int np_sram_barrier_step(void) {
+         unsigned selected=nes_netplay_profile_choose(portable_profile(),common);
+         if(!selected){np_set_error("common_profile_unavailable");return -1;}
+         size_t storage_len=0;const uint8_t *storage=g_np.sram_needed?np_sram(&storage_len):NULL;
+-        size_t config_len=strlen(g_np.session_text)+1,total=448+config_len+storage_len;
++        size_t config_len=strlen(g_np.session_text)+1,total=BOOT_HEAD+config_len+storage_len;
+         if((g_np.sram_needed&&!storage)||config_len>512){np_set_error("bootstrap_storage");return -1;}
+         free(g_np.boot_blob);g_np.boot_blob=(uint8_t *)calloc(1,total);if(!g_np.boot_blob)return -1;
+         uint8_t *p=g_np.boot_blob;memcpy(p,"NESBOOT2",8);put32(p+8,input_version());put32(p+12,g_np.slot_count);
+         put32(p+16,mask);put32(p+20,selected);put32(p+24,(uint32_t)config_len);put32(p+28,(uint32_t)storage_len);
+         nes_netplay_profile_identity(g_np.session_text,selected,p+32);memcpy(p+64,g_np.caps,sizeof g_np.caps);
+-        memcpy(p+448,g_np.session_text,config_len);if(storage_len)memcpy(p+448+config_len,storage,storage_len);
++        memcpy(p+BOOT_HEAD,g_np.session_text,config_len);if(storage_len)memcpy(p+BOOT_HEAD+config_len,storage,storage_len);
+         if(!bootstrap_apply(p,total)){np_set_error("host_profile_refused");return -1;}
+         if(rnet_session_state_begin(g_np.session,RNET_STATE_OP_SRAM,0,p,total)!=0)return 0;
+         g_np.boot_sent=1;
+@@ -768,6 +798,8 @@ int nes_netplay_active(void) { return g_np.active && g_np.session != NULL; }
+ int nes_netplay_is_running(void) { return nes_netplay_active() && rnet_session_is_running(g_np.session); }
+ int nes_netplay_rollback_active(void) { return nes_netplay_active() && g_np.rollback; }
+ int nes_netplay_local_slot(void) { return nes_netplay_active() ? g_np.local_slot : -1; }
++int nes_netplay_slot_seat(int slot) { return nes_netplay_active() && slot>=0 && slot<g_np.slot_count ? g_np.seat_of[slot] : -1; }
++int nes_netplay_local_seat(void) { return nes_netplay_active() && !g_np.spectator ? g_np.local_seat : -1; }
+ int nes_netplay_slot_count(void) { return nes_netplay_active() ? g_np.slot_count : 2; }
+ int nes_netplay_is_spectator(void) { return nes_netplay_active() && g_np.spectator; }
+ int nes_netplay_is_host(void) { return nes_netplay_active() && g_np.local_slot == 0; }
+diff --git a/runner/src/netplay/nes_netplay.h b/runner/src/netplay/nes_netplay.h
+index f361ded..f77b8cc 100644
+--- a/runner/src/netplay/nes_netplay.h
++++ b/runner/src/netplay/nes_netplay.h
+@@ -38,7 +38,7 @@ typedef uint16_t NesNetplayInput;
+ static inline NesNetplayInput nes_netplay_input(uint8_t pad,uint32_t game) {
+     return (NesNetplayInput)(pad|((game&3u)<<8));
+ }
+-#define NES_NETPLAY_MAX_SLOTS 4
++#define NES_NETPLAY_MAX_SLOTS 8 /* MMMulti: was 4 */
+ 
+ enum {
+     NES_NETPLAY_ADMIT_STALL = 0,
+@@ -62,6 +62,10 @@ typedef struct NesNetplayConfig {
+     char     peer_hostport[64];
+     int      transport;           /* 0 auto, 1 legacy ICE, 2 UDP, 3 lobby ICE handover */
+     int      ice_lobby_slot[NES_NETPLAY_MAX_SLOTS]; /* session slot -> lobby seat */
++    /* MMMulti: the room seat (player number - 1) this peer plays, -1 = its
++     * session slot; and the character it chose (NES_CHARACTER_*). */
++    int      seat;
++    int      character;
+     int      force_turn;
+     int      force_input_relay;
+     int      local_players;       /* physical bindings, 1..3; 0 uses saved choice */
+@@ -103,6 +107,9 @@ int  nes_netplay_is_running(void);
+ int  nes_netplay_rollback_active(void);
+ int  nes_netplay_local_slot(void);
+ int  nes_netplay_slot_count(void);
++/* The room seat of a session slot, -1 for an empty slot; the local one. */
++int  nes_netplay_slot_seat(int slot);
++int  nes_netplay_local_seat(void);
+ int  nes_netplay_is_spectator(void);
+ int  nes_netplay_is_host(void);
+ int  nes_netplay_input_player(void);
+diff --git a/runner/src/netplay/nes_netplay_rb.c b/runner/src/netplay/nes_netplay_rb.c
+index b4343e0..652a801 100644
+--- a/runner/src/netplay/nes_netplay_rb.c
++++ b/runner/src/netplay/nes_netplay_rb.c
+@@ -31,7 +31,7 @@
+ 
+ void nes_rb_log_bridge(void);   /* main_runner.c */
+ 
+-#define RB_MAX_SLOTS 4
++#define RB_MAX_SLOTS NES_NETPLAY_MAX_SLOTS
+ /* NES pads are 8 bits, active high (A=0x80 B=0x40 Select=0x20 Start=0x10
+  * Up=0x08 Down=0x04 Left=0x02 Right=0x01; keybinds.c). input_hist's default
+  * invent neutral is 0xFFFF (PSX, active low); 8-bit rows can never be 0xFFFF,
+@@ -180,9 +180,10 @@ static void rb_host_publish(void *ctx, uint32_t tick, const RNetRbFrame *rows,
+     }
+     g_rb.last_admit_tick = tick;
+     if (getenv("NES_RB_DEBUG_ROWS"))
+-        fprintf(stderr, "RB_ROWS tick=%u replay=%d rows=%02x %02x %02x %02x\n",
++        fprintf(stderr, "RB_ROWS tick=%u replay=%d rows=%02x %02x %02x %02x %02x %02x %02x %02x\n",
+                 (unsigned)tick, replay, g_rb.resolved[0], g_rb.resolved[1],
+-                g_rb.resolved[2], g_rb.resolved[3]);
++                g_rb.resolved[2], g_rb.resolved[3], g_rb.resolved[4],
++                g_rb.resolved[5], g_rb.resolved[6], g_rb.resolved[7]);
+     if (g_rb.b.publish)
+         g_rb.b.publish(tick, g_rb.resolved, logical, replay);
+ }
 diff --git a/runner/src/netplay/nes_netplay_seat.c b/runner/src/netplay/nes_netplay_seat.c
-index 67c91fc..21a9cc2 100644
+index 67c91fc..421e8d0 100644
 --- a/runner/src/netplay/nes_netplay_seat.c
 +++ b/runner/src/netplay/nes_netplay_seat.c
 @@ -8,22 +8,9 @@
@@ -2052,17 +2977,20 @@ index 67c91fc..21a9cc2 100644
  #endif
      if (!getenv("NES_NET_INPUT_PLAYER"))
 -        nes_netplay_set_input_player(binding_row(package, feature));
-+        nes_netplay_set_input_player(nes_netplay_local_slot());
++        nes_netplay_set_input_player(nes_netplay_local_seat());
      nes_netplay_require_capabilities(1);
      nes_netplay_require_player_count(players);
      return 1;
 diff --git a/runner/src/netplay/nes_netplay_seat.h b/runner/src/netplay/nes_netplay_seat.h
-index ae56940..8d79682 100644
+index ae56940..f5a53b2 100644
 --- a/runner/src/netplay/nes_netplay_seat.h
 +++ b/runner/src/netplay/nes_netplay_seat.h
-@@ -6,10 +6,9 @@
+@@ -4,12 +4,11 @@
+  * session key's apply / restore, so every co-op title seats players online
+  * the same way instead of each carrying its own copy.
   *
-  *   enter: every peer plays `players` seats (one player per instance online),
+- *   enter: every peer plays `players` seats (one player per instance online),
++ *   enter: every peer plays `players` seats, or any number when it is 0 (one player per instance online),
   *          the occupied-seat capability exchange is required, and this
 - *          peer's local binding row follows the feature's "online-input"
 - *          choice: "seat" (default: the binding row of this peer's room
@@ -2087,3 +3015,68 @@ index e05a6ac..de81b0f 100644
 +    if (count >= 0 && count < s_key_count) { memset(&s_keys[count], 0, sizeof s_keys[0] * (size_t)(s_key_count - count)); s_key_count = count; }
 +    return s_key_count;
 +}
+diff --git a/tools/cyc/replay_diagnostic.py b/tools/cyc/replay_diagnostic.py
+index eae0f5a..44f4431 100644
+--- a/tools/cyc/replay_diagnostic.py
++++ b/tools/cyc/replay_diagnostic.py
+@@ -64,7 +64,7 @@ class Segment:
+         self.path = Path(path)
+         self.header = {}
+         self.options = []
+-        self.inputs = []        # (frame, [b0,b1,l0,l1,l2,l3,f0,f1])
++        self.inputs = []        # (frame, [b0,b1,l0..l7,f0,f1]); four seats (l0..l3) before version 3
+         self.game_inputs = {}   # frame -> host game-action bits for each logical seat
+         self.pokes = []         # (frame, addr, value)
+         self.drive = []         # (frame, 'E'|'I', side)
+@@ -82,9 +82,10 @@ class Segment:
+         # the writer flushes whole lines but a killed process can leave a partial last one
+         if lines:
+             lines.pop()                      # the terminator after the last whole line, or a partial line
+-        if not lines or lines[0] not in ('CYCREPLAY 1', 'CYCREPLAY 2'):
++        if not lines or lines[0] not in ('CYCREPLAY 1', 'CYCREPLAY 2', 'CYCREPLAY 3'):
+             raise CaptureError(f'{self.path.name}: not a supported CYCREPLAY file')
+         version = int(lines[0].split()[1])
++        seats = 8 if version >= 3 else 4
+         i = 1
+         while i < len(lines) and lines[i] != 'BEGIN':
+             key, _, value = lines[i].partition(' ')
+@@ -114,12 +115,12 @@ class Segment:
+                     self.drive.append((int(f[1]), f[2], int(f[3]) if len(f) == 4 else 0))
+                 elif kind == 'Z' and len(f) == 5:
+                     self.zapper.append((int(f[1]), int(f[2]), int(f[3]), int(f[4])))
+-                elif kind == 'E' and len(f) == 6:
++                elif kind == 'E' and len(f) == 2 + seats:
+                     frame = int(f[1])
+                     if frame in self.game_inputs:
+                         raise CaptureError(f'{self.path.name}: duplicate game input frame {frame}')
+                     self.game_inputs[frame] = [int(x, 16) for x in f[2:]]
+-                elif kind == 'I' and len(f) == 10:
++                elif kind == 'I' and len(f) == 6 + seats:
+                     if open_frame is not None:
+                         raise CaptureError(f'{self.path.name}: input for frame {f[1]} while frame {open_frame} is open')
+                     frame = int(f[1])
+@@ -192,10 +193,10 @@ def find_segments(target, only=None):
+ 
+ def write_input_files(seg, until, work):
+     """The headless host's --input / --zapper-input files for one segment."""
+-    names = ['', '2:', '3:', '4:']
+-    held = [0, 0, 0, 0]
++    names = [''] + [f'{n}:' for n in range(2, 9)]
++    held = [0] * 8
+     logical_set = [False, False]
+-    game_held = [None] * 4
++    game_held = [None] * 8
+     lines = []
+     for frame, v in seg.inputs[:until]:
+         for port, value in enumerate(seg.game_inputs.get(frame, [])):
+@@ -205,8 +206,8 @@ def write_input_files(seg, until, work):
+                 text = '+'.join(n for n, bit in [('L', 1), ('R', 2)] if value & bit) or '-'
+                 lines.append(f'{frame} X{port + 1}:{text}')
+                 game_held[port] = value
+-        b0, b1, l0, l1, l2, l3, _f0, _f1 = v
+-        for port, value in ((0, b0), (1, b1), (2, l2), (3, l3)):
++        b0, b1, l0, l1 = v[:4]
++        for port, value in ((0, b0), (1, b1), *enumerate(v[4:-2], 2)):
+             if held[port] != value:
+                 held[port] = value
+                 lines.append(f'{frame} {names[port]}{buttons_text(value)}')

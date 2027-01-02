@@ -70,6 +70,8 @@ patch = "patches/mm6/mmmulti.patch"
 repo = "https://github.com/mstan/nesrecomp"
 commit = "5f75feebe70be032e3f6f6a9c5824dbf70c65560"
 path = "nesrecomp"
+submodules = { "lib/recomp-net" = "1982ad0a085c9373d738f7e5d756e1ff2197f00c" }
+submodule_patches = { "lib/recomp-net" = "patches/nesrecomp/recomp-net.patch" }
 patches = ["patches/nesrecomp/mm2-coop.patch", "patches/nesrecomp/titles.patch"]
 
 [tools.recomp-ui]

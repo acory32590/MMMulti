@@ -8,6 +8,7 @@ not sent upstream. Apply them in this order:
 |-------|------|---------|
 | `mm2-coop.patch` | An `order` field for mod features, and a way for a game to block fast-forward (`patches/mm2/README.md`) | the combined program and MM2's separate build |
 | `titles.patch` | Several different games in one program, picture writes in private calls, and a co-op message (below) | the combined program |
+| `recomp-net.patch` | LAN rooms of eight, and players leaving during a match; for the `lib/recomp-net` submodule | the combined program |
 
 ## titles.patch
 
@@ -83,9 +84,30 @@ for the one before. Check: `tools/rom_folder_check.py`.
   most pictures: 9 to 20 a second instead of 60. MM2 wasn't affected with its
   High Refresh Rate mod on, which turns VSync off.
 
+## Up to eight players
+
+Plan 9, 2027-01-01. Who plays is one record, `g_nes_seats` in
+`runner/include/logical_input.h`: a bit per seat that has a player, a bit for the
+ones who play Proto Man, and a bit for the ones who left. Everything reads it.
+
+- **Offline:** every player with a device takes part when a game starts; with
+  fewer than two, players 1 and 2. Players 3 to 8 have no device by default.
+  `config.ini` keeps each player's character (`PlayerNCharacter`).
+- **Online:** each player's computer sends its room seat and character with its
+  capabilities, and the host's start message seals the list, so all computers agree
+  on it. The room's host is always session slot 0, whatever seat they took.
+- **`--players mpmp`:** one letter per seat, `m`, `p` or `-`. Checks use it, and
+  replay recordings store it.
+- **Rollback images** hold eight seats' buttons and who left. **Replay
+  recordings** are version 3 with eight seats; `replay_diagnostic.py` still reads
+  versions 1 and 2. Old save states load as before.
+- **LAN rooms** hold eight players. One seat more stays hidden, as before: two
+  taken seats trade through it.
+
 ## Refresh a patch
 
-`titles.patch` is the clone's changes on top of `mm2-coop.patch`. After
+`recomp-net.patch` is `git -C nesrecomp/lib/recomp-net diff`. `titles.patch` is
+the clone's other changes on top of `mm2-coop.patch`. After
 editing the clone, in Git Bash from the MMMulti folder:
 
 ```sh
@@ -93,7 +115,7 @@ export GIT_INDEX_FILE=$(mktemp -u)
 git -C nesrecomp read-tree HEAD
 git -C nesrecomp apply --cached "$PWD/patches/nesrecomp/mm2-coop.patch"
 base=$(git -C nesrecomp write-tree)
-git -C nesrecomp add -u
+git -C nesrecomp add -u -- . ":!lib/recomp-net"
 git -C nesrecomp add runner/cyc/cyc_title* runner/include/coop_cue.h
 git -C nesrecomp diff --cached $base > patches/nesrecomp/titles.patch
 unset GIT_INDEX_FILE
