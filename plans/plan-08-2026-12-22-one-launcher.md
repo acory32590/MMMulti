@@ -24,7 +24,7 @@ The developer reworked goals 1, 3, 4, 5 and 6 and added 13 and 14 on
 | 4 | Full-session logging for developers only | Chunk 1, built 2027-01-01 |
 | 5 | One window for launcher and game | Dropped for now |
 | 6 | MM1's old widescreen tests | Dropped |
-| 7 | Return to the launcher from a running game | Chunk 5 |
+| 7 | Return to the launcher from a running game | Chunk 5, built 2027-01-01 |
 | 8-12 | Online lobbies | Done |
 | 13 | Volume slider | Chunk 1, built 2027-01-01 |
 | 14 | Ready button in lobbies | Chunk 4, built 2027-01-01 |
@@ -257,6 +257,16 @@ One pull request for each chunk, each on top of the one before.
    lobbies use the same rules but need the lobby server, so they are tested by
    hand.
 5. **Return to the launcher** (goal 7).
+   *Built 2027-01-01.* In the in-game menu under System; press it twice, like
+   Quit. Not offered during an online match, where Quit goes back to the lobby.
+   Two older bugs came up and are fixed:
+   - Mega Man 3's "Slowdown reduction" was saved as off before the game had
+     started, and its saved choice was lost when another game was used last.
+     Now each game's own settings are kept, with this one on by default
+     (developer, 2027-01-01). Copies that saved it as off stay off until it is
+     turned on in the in-game menu.
+   - The second launcher in one run crashed on the first emoji it hadn't drawn
+     before, for example when leaving a room after a match.
 
 The changes are in `nesrecomp`, `recomp-ui` and the six co-op mods, so they go
 in their patches.

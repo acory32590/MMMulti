@@ -79,6 +79,9 @@ the game. Internet lobbies may ask you to sign in with Discord; local network
 play doesn't. In the lobby, open **Controls** in your row and press Done; then
 guests press **Ready**, and the host can press Play.
 
+**Changing games:** open the in-game menu, choose System, then **Return to
+launcher**, and press it twice. Save first: unsaved progress is lost.
+
 ## Reporting a problem
 
 Open an [issue](https://github.com/acory32590/MMMulti/issues) with the MMMulti

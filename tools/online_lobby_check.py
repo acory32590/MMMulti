@@ -133,6 +133,8 @@ def check(exe, out, game, port):
                     'netplay:controls', f'netplay:controls-pad=6,{PAD_Y}', 'netplay:controls-done', 'wait:60',
                     'netplay:ready', 'netplay:wait-start', 'netplay:wait-players=2', 'wait:180',
                     'netplay:ready', 'netplay:wait-start', 'wait:30', 'quit']
+    if game == 'mm3':       # a match uses the host's setting; each player keeps their own
+        (guest / 'config.ini').write_text('[Game]\nViewMode = 0\nReduceSlowdown = 0\nNoSpriteFlicker = 1\n')
     procs = [start(host, host_script, None), start(guest, guest_script, '0 -\n60 y\n66 -\n120 y\n126 -\n180 y\n')]
     problems, hands_off = [], False
     deadline = time.monotonic() + TIMEOUT
@@ -170,6 +172,8 @@ def check(exe, out, game, port):
         if Path((here / 'rom.cfg').read_text().strip()) != rom:
             problems.append(f"{role}'s game was not saved")
         config = (here / 'config.ini').read_text(encoding='utf-8')
+        if game == 'mm3' and config.count(f'ReduceSlowdown = {int(role == "host")}') != 1:
+            problems.append(f"{role}'s slowdown setting was not kept")
         sections = {name: dict(re.findall(r'^(\w+) = (.*)$', body, re.M))
                     for name, body in re.findall(r'^\[(.+?)\]\n((?:[^\[].*\n)*)', config, re.M)}
         online = {k for k in config.split() if re.fullmatch(r'Online\dSource', k)}

@@ -1197,6 +1197,80 @@ index d1b9c05..cf76a35 100644
          if (stepped_value && enabled) {
              const float button_h = touch_friendly
                  ? std::max(ImGui::GetFrameHeight(), row_h * 0.72f)
+diff --git a/src/common/emoji/recomp_emoji_win32.cpp b/src/common/emoji/recomp_emoji_win32.cpp
+index 234d937..1b2c65d 100644
+--- a/src/common/emoji/recomp_emoji_win32.cpp
++++ b/src/common/emoji/recomp_emoji_win32.cpp
+@@ -27,7 +27,6 @@ namespace {
+ struct Factories {
+     ID2D1Factory*       d2d = nullptr;
+     IDWriteFactory*     dw = nullptr;
+-    IWICImagingFactory* wic = nullptr;
+     bool                tried = false;
+     bool                ok = false;
+ };
+@@ -40,23 +39,36 @@ template <class T> void release(T*& p) {
+ bool init() {
+     if (g.tried) return g.ok;
+     g.tried = true;
+-    /* Whatever apartment the host already chose is fine; only a failure that
+-     * is not "already initialized differently" is fatal. */
+-    HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+-    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) return false;
+     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory),
+                                  nullptr, reinterpret_cast<void**>(&g.d2d))))
+         return false;
+     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                    reinterpret_cast<IUnknown**>(&g.dw))))
+         return false;
+-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+-                                IID_PPV_ARGS(&g.wic))))
+-        return false;
+     g.ok = true;
+     return true;
+ }
+ 
++/* WIC, for one picture. It is not kept: COM ends with the launcher's window,
++ * which unloads it, and the next launcher in this process crashed on the first
++ * emoji it had not drawn before. Callers cache the pictures. */
++struct Wic {
++    /* Whatever apartment the host already chose is fine. */
++    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
++    IWICImagingFactory* factory = nullptr;
++    Wic() {
++        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
++                                    IID_PPV_ARGS(&factory))))
++            factory = nullptr;
++    }
++    ~Wic() {
++        release(factory);
++        if (SUCCEEDED(com)) CoUninitialize();
++    }
++    Wic(const Wic&) = delete;
++    Wic& operator=(const Wic&) = delete;
++};
++
+ } // namespace
+ 
+ extern "C" int recomp_emoji_render_win32(const char* utf8, size_t len, int px,
+@@ -64,6 +76,8 @@ extern "C" int recomp_emoji_render_win32(const char* utf8, size_t len, int px,
+     if (!out || !utf8 || !len || px <= 0) return 0;
+     std::memset(out, 0, sizeof(*out));
+     if (!init()) return 0;
++    const Wic wic;
++    if (!wic.factory) return 0;
+ 
+     /* UTF-8 -> UTF-16. */
+     const int wlen = MultiByteToWideChar(CP_UTF8, 0, utf8, (int)len, nullptr, 0);
+@@ -94,7 +108,7 @@ extern "C" int recomp_emoji_render_win32(const char* utf8, size_t len, int px,
+         const int w = (int)std::ceil(tm.widthIncludingTrailingWhitespace);
+         const int h = (int)std::ceil(tm.height);
+         if (w <= 0 || h <= 0 || w > 1024 || h > 1024) goto done;
+-        if (FAILED(g.wic->CreateBitmap((UINT)w, (UINT)h, GUID_WICPixelFormat32bppPBGRA,
++        if (FAILED(wic.factory->CreateBitmap((UINT)w, (UINT)h, GUID_WICPixelFormat32bppPBGRA,
+                                        WICBitmapCacheOnDemand, &bmp)))
+             goto done;
+         D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
 diff --git a/src/common/launcher_debug.c b/src/common/launcher_debug.c
 index 941b104..840e3d5 100644
 --- a/src/common/launcher_debug.c
