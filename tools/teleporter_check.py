@@ -2,11 +2,13 @@
 
 usage:
   python tools/teleporter_check.py --exe build/mmmulti/MMMulti.exe --out DIR
-                                   [--game mm4 ...] [--case alone ...] [--keep]
+                                   [--game mm4 ...] [--case alone ...] [--players N] [--keep]
 
 The rule, in every game and with every setting: a teleporter works only when
-both living players stand in it, so nobody starts a boss fight alone. Each case
-runs once with each player first in the teleporter:
+every living player stands in it, so nobody starts a boss fight alone. Each case
+runs once with each of players 1 and 2 first in the teleporter. With --players 3
+to 8 the others go with the first one: 'alone' then means one player is missing.
+
 
 alone     One player stands in it; the other elsewhere in the room. Nobody goes.
 wait      The same with "Wait for both players" on.
@@ -44,9 +46,9 @@ from pathlib import Path
 from boss_clear_check import MM6, PAD, at, route, tap
 from port_checks import GAMES, ROMS, env
 
-OWN = (20, 9)       # health before the trip
+OWN = (20, 9, 12, 15, 18, 11, 14, 17)       # health before the trip
 CASES = ('alone', 'wait', 'both', 'dead', 'dead-off', 'back', 'lost', 'lost-off', 'final')
-AMMO = (20, 7)      # Mega Man 6: the first weapon's energy
+AMMO = (20, 7, 9, 11, 13, 15, 17, 19)      # Mega Man 6: the first weapon's energy
 
 # Each hall says how to get there and how to read the game's log:
 #   first   number of player 1 in the test pokes
@@ -212,6 +214,7 @@ def energy(path, seat):
 def play(a, game, case, seat):
     """Run one case. Returns what was wrong and what was seen."""
     g, other = HALLS[game], seat ^ 1
+    everyone, extra = range(a.players), range(2, a.players)     # extra: players 3 to 8 go with the first one
     flags, lines = list(g.flags), g.lines()
     d = a.out / f'{game}-{case}-{seat + 1}'
     shutil.rmtree(d, ignore_errors=True)
@@ -219,7 +222,7 @@ def play(a, game, case, seat):
 
     def poke(frame, who, values):
         flags.extend(x for k, v in values.items() for x in (g.poke, f'{frame}:{who + g.first}:{k:X}:{v:X}'))
-    for s in (seat,) if game == 'mm1' and case.startswith('dead') else (0, 1):
+    for s in (seat,) if game == 'mm1' and case.startswith('dead') else everyone:
         poke(g.set, s, g.health(OWN[s]) | ({0x689: 0x80 | AMMO[s]} if game == 'mm6' else {}))
     end, joins = g.there, None
     if case == 'final':     # all eight bosses beaten: the middle tube, x 128
@@ -229,21 +232,28 @@ def play(a, game, case, seat):
         joins, end = g.go + 150, g.there + 150
         poke(g.go, seat, {0x486: 128, 0x4CB: 60})
         poke(joins, other, {0x486: 128, 0x4CB: 60})
+        for s in extra:
+            poke(g.go - 10, s, {0x486: 60, 0x4CB: 148})
+            poke(g.go, s, {0x486: 128, 0x4CB: 60})
     else:
         poke(g.go, seat, g.tube)
+        for s in extra if not case.startswith('dead') else ():
+            poke(g.go, s, g.tube)
     if case in ('both', 'back', 'lost', 'lost-off'):
         poke(g.go, other, g.tube)
     if case == 'wait':
         flags += g.wait
     if case.startswith('dead') and game != 'mm1':
-        poke(g.set + 5, other, g.out)
+        for s in (other, *extra):
+            poke(g.set + 5, s, g.out)
     if game == 'mm1':       # the boss defeats the partner: this room has no pit
         for f in range(1360, 2150, 105):
             poke(f, seat, g.shield)
-            if not case.startswith('dead'):
-                poke(f, other, g.shield)
+            for s in (other, *extra) if not case.startswith('dead') else ():
+                poke(f, s, g.shield)
         if case.startswith('dead'):
-            poke(1360, other, g.out)
+            for s in (other, *extra):
+                poke(1360, s, g.out)
     if case.endswith('-off'):
         flags += ['--coop-checkpoint-respawn', 'off']
     if case in ('back', 'lost', 'lost-off'):
@@ -251,17 +261,21 @@ def play(a, game, case, seat):
         lines += [f'{first} HOLD_MAX {b} 01' for b in g.boss] + [f'{last} UNHOLD {b}' for b in g.boss]
         lines += g.shoot(first, last)
         end = last + 500
-        guarded = (0, 1)
+        guarded = everyone
         if case != 'back':
-            poke(first - 5, other, g.out)
+            for s in (other, *extra):
+                poke(first - 5, s, g.out)
             guarded = (seat,)
             poke(first - 5, seat, g.away)
         elif g.away:        # Mega Man 6 has no teleporter back
             joins = last + 200
             for f in (first - 20, first - 10):
-                poke(f, other, g.away)
+                for s in (other, *extra):
+                    poke(f, s, g.away)
             poke(last + 20, other, g.away)
             poke(joins, other, g.back)
+            for s in extra:
+                poke(last + 20, s, g.back)
         if g.away:
             poke(last + 20, seat, g.back)
         for f in range(g.there - 60, last, 50):
@@ -270,7 +284,7 @@ def play(a, game, case, seat):
     (d / 'input.txt').write_text('\n'.join(sorted(lines, key=at)) + '\n')
     r = subprocess.run([str(a.exe), str(ROMS / GAMES[game][1]), '--no-save', '--config', str(d / 'config.ini'),
                         '--frames', str(end + 1), '--input', str(d / 'input.txt'), '--coop', 'on',
-                        '--no-flicker', 'on', g.log, str(d / 'frames.jsonl'), *flags,
+                        '--players', ('mp' * 4)[:a.players], '--no-flicker', 'on', g.log, str(d / 'frames.jsonl'), *flags,
                         '--save-state', f'{end}:{d}/end.cycstate', '--present-out', str(d / 'end.png')],
                        cwd=a.exe.parent, env=env(), capture_output=True, text=True, timeout=150)
     (d / 'run.log').write_text(r.stdout + r.stderr)
@@ -288,29 +302,29 @@ def play(a, game, case, seat):
     def screens(frame):
         return [p[0] for p in rows[frame]]
     if not case.startswith('dead'):
-        need(screens(g.go - 1) == [g.hall] * 2, 'did not start in the hall')
+        need(screens(g.go - 1) == [g.hall] * a.players, 'did not start in the hall')
     if joins:
-        need(screens(joins) == ([g.hall] * 2 if case == 'final' else [g.room] * 2), 'one player alone was enough')
+        need(screens(joins) == ([g.hall] * a.players if case == 'final' else [g.room] * a.players), 'one player alone was enough')
     if case == 'final':
-        need(any(screens(f) == [0, 0] for f in rows if f > joins), 'the final stage did not start')
+        need(any(screens(f) == [0] * a.players for f in rows if f > joins), 'the final stage did not start')
     elif case in ('alone', 'wait'):
-        need(pages == [g.hall] * 2 and all(alive), 'one player alone was enough')
-        need(health == list(OWN), 'health changed')
+        need(pages == [g.hall] * a.players and all(alive), 'one player alone was enough')
+        need(health == list(OWN[:a.players]), 'health changed')
     elif case == 'dead-off' or case == 'dead' and not g.respawns or case == 'lost-off':
-        need(alive[seat] and not alive[other], 'the dead partner must stay out')
+        need(alive[seat] and not any(alive[s] for s in (other, *extra)), 'the dead partner must stay out')
         need(pages[seat] == (g.hall if case == 'lost-off' else g.room), 'did not arrive')
         need(case == 'lost-off' or health[seat] == OWN[seat], 'the survivor lost their own health')
     else:
         goal = g.hall if case in ('back', 'lost') else g.room
         need(all(alive), 'both must be alive')
-        need(pages == [goal] * 2 and abs(xs[0] - xs[1]) <= 32, f'both must be together on screen {goal}')
-        need(health[seat] >= OWN[seat] and (case != 'both' or health == list(OWN)), 'lost their own health')
+        need(pages == [goal] * a.players and max(xs) - min(xs) <= 32, f'both must be together on screen {goal}')
+        need(health[seat] >= OWN[seat] and (case != 'both' or health == list(OWN[:a.players])), 'lost their own health')
         need(case != 'back' or health[other] >= OWN[other], 'the partner lost their own health')
     if case in ('back', 'lost', 'lost-off'):
-        need(any(screens(f) == [g.room] * 2 for f in rows), 'never reached the rematch')
+        need(any(screens(f) == [g.room] * a.players for f in rows), 'never reached the rematch')
     if game == 'mm6' and case != 'final':
-        info['energy'] = [energy(d / 'end.cycstate', s) & 31 for s in (0, 1)]
-        need(case == 'back' or info['energy'] == list(AMMO), 'weapon energy was not kept')
+        info['energy'] = [energy(d / 'end.cycstate', s) & 31 for s in everyone]
+        need(case == 'back' or info['energy'] == list(AMMO[:a.players]), 'weapon energy was not kept')
     if not bad and not a.keep:
         shutil.rmtree(d)
     return bad, info
@@ -322,6 +336,7 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--game', nargs='+', choices=list(HALLS), default=list(HALLS))
     p.add_argument('--case', nargs='+', choices=CASES, default=CASES)
+    p.add_argument('--players', type=int, default=2, choices=range(2, 9))
     p.add_argument('--keep', action='store_true')
     a = p.parse_args()
     a.exe, a.out = a.exe.resolve(), a.out.resolve()

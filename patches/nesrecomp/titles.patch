@@ -436,6 +436,78 @@ index bf44ed0..633666c 100644
  #ifdef __cplusplus
  }
  #endif
+diff --git a/runner/cyc/cyc_interpolation.c b/runner/cyc/cyc_interpolation.c
+index ceb4848..fd3ba92 100644
+--- a/runner/cyc/cyc_interpolation.c
++++ b/runner/cyc/cyc_interpolation.c
+@@ -21,7 +21,7 @@ typedef struct {
+ typedef struct {
+     int x,width,camera,count,painter;
+     size_t capacity;
+-    uint32_t *background,*overlay,*before;
++    uint32_t *background,*overlay,*underlay,*before;
+     uint8_t *opaque;
+     Sprite sprites[SPRITES];
+ } View;
+@@ -119,14 +119,15 @@ int cyc_interpolation_view(int index,int canvas_x,int width,int camera,bool pain
+     if(n>v->capacity) {
+         /* Allocate as one transaction: a failed optional capture never leaves
+          * a partly resized snapshot available to the presentation thread. */
+-        uint32_t *bg=calloc(n,sizeof *bg),*ov=calloc(n,sizeof *ov),*before=calloc(n,sizeof *before);
++        uint32_t *bg=calloc(n,sizeof *bg),*ov=calloc(n,sizeof *ov),*un=calloc(n,sizeof *un),*before=calloc(n,sizeof *before);
+         uint8_t *op=calloc(n,1);
+-        if(!bg || !ov || !before || !op) {free(bg);free(ov);free(before);free(op);s_frames[s_work].failed=1;return -1;}
+-        free(v->background);free(v->overlay);free(v->before);free(v->opaque);
+-        v->background=bg;v->overlay=ov;v->before=before;v->opaque=op;v->capacity=n;
++        if(!bg || !ov || !un || !before || !op) {free(bg);free(ov);free(un);free(before);free(op);s_frames[s_work].failed=1;return -1;}
++        free(v->background);free(v->overlay);free(v->underlay);free(v->before);free(v->opaque);
++        v->background=bg;v->overlay=ov;v->underlay=un;v->before=before;v->opaque=op;v->capacity=n;
+     }
+     v->x=canvas_x;v->width=width;v->camera=camera;v->count=0;v->painter=painter;
+     memset(v->overlay,0,(size_t)width*HEIGHT*sizeof *v->overlay);
++    memset(v->underlay,0,(size_t)width*HEIGHT*sizeof *v->underlay);
+     if(index+1>s_frames[s_work].views)s_frames[s_work].views=index+1;
+     return index;
+ }
+@@ -153,6 +154,13 @@ void cyc_interpolation_overlay_end(int view,const uint32_t *pixels) {
+         for(size_t i=0;i<(size_t)v->width*HEIGHT;i++)if(v->before[i]!=pixels[i])v->overlay[i]=pixels[i];
+     }
+ }
++void cyc_interpolation_underlay_begin(int view,const uint32_t *pixels) {cyc_interpolation_overlay_begin(view,pixels);}
++void cyc_interpolation_underlay_end(int view,const uint32_t *pixels) {
++    if(view>=0 && view<s_frames[s_work].views) {
++        View *v=&s_frames[s_work].view[view];
++        for(size_t i=0;i<(size_t)v->width*HEIGHT;i++)if(v->before[i]!=pixels[i])v->underlay[i]=pixels[i];
++    }
++}
+ void cyc_interpolation_complete(const uint32_t *pixels,int width,int height) {
+     if(!s_enabled || !pixels || height!=HEIGHT || width<1 || width>CYC_VIDEO_MAX_WIDTH)return;
+     Frame *f=&s_frames[s_work];size_t n=(size_t)width*height;
+@@ -205,6 +213,9 @@ static const uint32_t *present(void *ctx,int *width,int *height) {
+             int camera=lerp(p->camera,q->camera,s_phase),stride=q->width+2*CYC_INTERPOLATION_MARGIN;
+             int offset=CYC_INTERPOLATION_MARGIN+camera-q->camera;
+             for(int y=0;y<HEIGHT;y++)memcpy(s_output+y*b->width+q->x,q->background+y*stride+offset,(size_t)q->width*sizeof(uint32_t));
++            for(int y=0;y<HEIGHT;y++)for(int x=0;x<q->width;x++) {
++                uint32_t color=q->underlay[y*q->width+x];if(color>>24)s_output[y*b->width+q->x+x]=color;
++            }
+             for(int k=0;k<q->count;k++) {
+                 const Sprite *s=&q->sprites[k],*old=previous_root(q,s->source)?previous_root(p,s->source):NULL;
+                 int x=s->x,y=s->y;
+diff --git a/runner/cyc/cyc_interpolation.h b/runner/cyc/cyc_interpolation.h
+index 66f761c..c0e59fb 100644
+--- a/runner/cyc/cyc_interpolation.h
++++ b/runner/cyc/cyc_interpolation.h
+@@ -28,6 +28,10 @@ void cyc_interpolation_sprite(int view,uint64_t source,int root_x,int root_y,
+ /* Snapshot only the pixels an overlay changes; it stays fixed on screen. */
+ void cyc_interpolation_overlay_begin(int view,const uint32_t *pixels);
+ void cyc_interpolation_overlay_end(int view,const uint32_t *pixels);
++/* MMMulti: the same for what stands behind the sprites (co-op's bars). Call it
++ * after the background and before the first sprite. */
++void cyc_interpolation_underlay_begin(int view,const uint32_t *pixels);
++void cyc_interpolation_underlay_end(int view,const uint32_t *pixels);
+ void cyc_interpolation_complete(const uint32_t *pixels,int width,int height);
+ #ifdef __cplusplus
+ }
 diff --git a/runner/cyc/cyc_mod.c b/runner/cyc/cyc_mod.c
 index 1334507..2ec6853 100644
 --- a/runner/cyc/cyc_mod.c
@@ -697,7 +769,7 @@ index 4ee5dc4..77cf3d1 100644
  void cyc_replay_frame_end(void);
  /* Online play has the machine: pause recording (once logged). */
 diff --git a/runner/cyc/cyc_sdl.c b/runner/cyc/cyc_sdl.c
-index 002ebb7..024e77d 100644
+index 002ebb7..03fbe38 100644
 --- a/runner/cyc/cyc_sdl.c
 +++ b/runner/cyc/cyc_sdl.c
 @@ -58,6 +58,7 @@
@@ -948,7 +1020,28 @@ index 002ebb7..024e77d 100644
          cyc_input_eval(&s_set.bind, &in, &st);
          if (st.shortcut[CYC_SC_FAST_FORWARD] && s_extras && s_extras->fast_forward_allowed &&
              !s_extras->fast_forward_allowed(s_extras->ctx))
-@@ -2314,7 +2428,7 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2254,6 +2368,20 @@ int cyc_sdl_main(const char *title_in, int scale)
+             snprintf(name, sizeof(name), "cyc_shot_%04d.png", shot++);
+             if (rp_png_write_argb(name, pic, pw, ph, pw) == 0) printf("saved %s\n", name);
+         }
++        /* MMMulti: an online match's picture, for tools/online_players_check.py. */
++        static const char *net_shot;
++        static uint32_t net_shot_tick;
++        if (!net_shot) {
++            const char *t = getenv("NES_NET_SHOT_TICK");
++            net_shot = getenv("NES_NET_SHOT_PATH");
++            if (!net_shot || !t) net_shot = ""; else net_shot_tick = (uint32_t)strtoul(t, NULL, 10);
++        }
++        if (*net_shot && nes_netplay_sim_tick() >= net_shot_tick) {
++            int pw, ph;
++            const uint32_t *pic = picture(&pw, &ph);
++            (void)rp_png_write_argb(net_shot, pic, pw, ph, pw);
++            net_shot = "";
++        }
+         open = menu_open();
+         if (open) audio_silence();
+         if (was_open && !open) {
+@@ -2314,7 +2442,7 @@ int cyc_sdl_main(const char *title_in, int scale)
              const uint8_t phys[2] = {pad0, pad1};
  #ifdef NESRECOMP_NET
              if(online) {
@@ -957,7 +1050,7 @@ index 002ebb7..024e77d 100644
                  if(!admit){SDL_Delay(1);continue;}
                  s_frames_done=(long)cyc_ring_frame;replay=cyc_net_replaying();cyc_net_input(buttons);
                  cyc_replay_suspend("online play");
-@@ -2331,8 +2445,8 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2331,8 +2459,8 @@ int cyc_sdl_main(const char *title_in, int scale)
              cyc_cheat_frame(s_frames_done);
              {
                  /* diagnostic replay: the inputs the machine is about to consume */
@@ -968,7 +1061,7 @@ index 002ebb7..024e77d 100644
                  cyc_replay_set_policy(s_extras && s_extras->get_view_mode ? (uint32_t)s_extras->get_view_mode(s_extras->ctx) : 0);
                  cyc_replay_frame_begin(phys, logical, buttons);
              }
-@@ -2425,7 +2539,12 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2425,7 +2553,12 @@ int cyc_sdl_main(const char *title_in, int scale)
          bool unpaced = fast || s_uncapped;
          cyc_interpolation_window(s_win);
          const bool high_refresh=s_extras && s_extras->present_phase && s_extras->present_rate;
@@ -982,7 +1075,7 @@ index 002ebb7..024e77d 100644
          bool present = cyc_frame_present_due(tnow, next, frame_ticks, shown,
                                               s_vsync_active, unpaced || open || inactive);
          if (present && !(unpaced && s_vsync_active) &&
-@@ -2618,6 +2737,9 @@ int cyc_sdl_main(const char *title_in, int scale)
+@@ -2618,6 +2751,9 @@ int cyc_sdl_main(const char *title_in, int scale)
      SDL_Quit();
  #ifdef NESRECOMP_NET
      if(nes_netplay_active())return 3;
@@ -2235,19 +2328,30 @@ index 266f418..3b5f2c3 100644
      (void)err;(void)err_len;*len=32;*out=calloc(1,*len);return *out!=NULL;
 diff --git a/runner/include/coop_cue.h b/runner/include/coop_cue.h
 new file mode 100644
-index 0000000..5775fc1
+index 0000000..3ac26bd
 --- /dev/null
 +++ b/runner/include/coop_cue.h
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,109 @@
 +#ifndef COOP_CUE_H
 +#define COOP_CUE_H
-+/* MMMulti: the co-op message at a teleporter that waits for the other player.
-+ * Same words, letters and place as Mega Man 2's own (mm2_coop_view.c). It is
-+ * drawn on the finished picture and holds no state. */
++/* MMMulti: what every game's co-op draws the same way on the finished picture:
++ * the message at a teleporter that waits for others, the players' P1 to P8
++ * labels, and the places of the health and weapon bars. It holds no state. */
 +#include <stdint.h>
 +#include <string.h>
++#include "logical_input.h"
 +static inline uint64_t coop_cue_letter(char c) {
 +    switch(c) {
++    case '1':return 0x3884210c4ULL;
++    case '2':return 0x7c226422eULL;
++    case '3':return 0x3a306422eULL;
++    case '4':return 0x211f4a988ULL;
++    case '5':return 0x3a3083c3fULL;
++    case '6':return 0x3a317842eULL;
++    case '7':return 0x10842221fULL;
++    case '8':return 0x3a317462eULL;
++    case 'F':return 0x04217843fULL;
++    case 'W':return 0x4775ac631ULL;
 +    case 'A':return 0x4631fc62eULL;
 +    case 'E':return 0x7c217843fULL;
 +    case 'G':return 0x3a31e862eULL;
@@ -2273,12 +2377,75 @@ index 0000000..5775fc1
 +        for(int y=0;y<7;y++)for(int x=0;x<5;x++)if(bits&(1ULL<<(y*5+x)))out[(top+y)*width+left+i*6+x]=0xFFFFFFFFu;
 +    }
 +}
++static inline void coop_dot(uint32_t *out,int width,int height,int x,int y,uint32_t color) {
++    if(x>=0 && x<width && y>=0 && y<height)out[y*width+x]=color;
++}
++/* White letters with a black edge, readable on any background. */
++static inline void coop_text(uint32_t *out,int width,int height,int left,int top,const char *text) {
++    for(int pass=0;pass<2;pass++)for(int i=0;text[i];i++) {
++        uint64_t bits=coop_cue_letter(text[i]);
++        for(int y=0;y<7;y++)for(int x=0;x<5;x++)if(bits&(1ULL<<(y*5+x))) {
++            if(pass)coop_dot(out,width,height,left+i*6+x,top+y,0xFFFCFCFCu);
++            else for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)coop_dot(out,width,height,left+i*6+x+dx,top+y+dy,0xFF000000u);
++        }
++    }
++}
++/* Labels appear only in matches with three or more players. */
++static inline int coop_labels(void) {
++    int count=0;
++    for(int i=0;i<NES_LOGICAL_SEATS;i++)count+=(g_nes_seats.present>>i)&1;
++    return count>2;
++}
++enum { COOP_LABEL_W=11 };
++/* "P3" with a small arrow under it; the arrow ends just above `head`. */
++static inline void coop_label_player(uint32_t *out,int width,int height,int seat,int center,int head) {
++    char text[3]={'P',(char)('1'+seat),0};
++    if(!coop_labels() || center < -8 || center>=width+8)return;
++    int left=center-COOP_LABEL_W/2,top=head-12;
++    if(left<1)left=1;if(left>width-COOP_LABEL_W-1)left=width-COOP_LABEL_W-1;if(top<1)top=1;
++    for(int y=-1;y<4;y++) {
++        int half=y<0?2:2-y,edge=half+1;
++        for(int x=-edge;x<=edge;x++)coop_dot(out,width,height,left+COOP_LABEL_W/2+x,top+8+y,0xFF000000u);
++        if(y>=0 && half>=0)for(int x=-half;x<=half;x++)coop_dot(out,width,height,left+COOP_LABEL_W/2+x,top+8+y,0xFFFCFCFCu);
++    }
++    coop_text(out,width,height,left,top,text);
++}
++/* Health (meter 0) and weapon (meter 1) bars: odd players on top, even players
++ * below. Full width up to four places, half width for more. */
++static inline int coop_bar_half(void) {return nes_seat_span()>4;}
++static inline void coop_bar_place(int seat,int meter,int *x,int *y) {
++    *x=8+seat/2*(coop_bar_half()?16:32)+meter*(coop_bar_half()?8:16);*y=20+(seat&1)*76;
++}
++/* pixels: 8 by 56, 0 where nothing is drawn. A half-width bar keeps both edges
++ * and two columns of the filling. */
++static inline void coop_bar_draw(uint32_t *out,int width,int height,int seat,int meter,const uint32_t pixels[8*56]) {
++    static const int keep[4]={0,2,4,7};int left,top;
++    coop_bar_place(seat,meter,&left,&top);
++    for(int y=0;y<56;y++)for(int x=0;x<(coop_bar_half()?4:8);x++) {
++        uint32_t color=pixels[y*8+(coop_bar_half()?keep[x]:x)];
++        if(color)coop_dot(out,width,height,left+x,top+y,color);
++    }
++}
++static inline void coop_bar_label(uint32_t *out,int width,int height,int seat) {
++    char text[3]={'P',(char)('1'+seat),0};int left,top;
++    if(!coop_labels())return;
++    coop_bar_place(seat,0,&left,&top);coop_text(out,width,height,left,top-9,text);
++}
++/* Three or more players: "WAIT FOR P3 P5", the players a teleporter still needs. */
++static inline void coop_cue_wait(uint32_t *out,int width,int height,unsigned missing) {
++    char text[40]="WAIT FOR";int n=8;
++    for(int i=0;i<NES_LOGICAL_SEATS;i++)if((missing>>i)&1){text[n++]=' ';text[n++]='P';text[n++]=(char)('1'+i);}
++    text[n]=0;
++    int left=(width-n*6+1)/2,top=height-11;
++    for(int y=top-2;y<top+9;y++)for(int x=left-3;x<left+n*6+1;x++)coop_dot(out,width,height,x,y,0xFF000000u);
++    coop_text(out,width,height,left,top,text);
++}
 +#endif
 diff --git a/runner/include/logical_input.h b/runner/include/logical_input.h
-index ecc6533..0ab069f 100644
+index ecc6533..6a62775 100644
 --- a/runner/include/logical_input.h
 +++ b/runner/include/logical_input.h
-@@ -4,22 +4,46 @@
+@@ -4,22 +4,61 @@
  extern "C" {
  #endif
  
@@ -2317,6 +2484,21 @@ index ecc6533..0ab069f 100644
 +    uint8_t left;      /* present seats whose player has gone */
 +} NesSeats;
 +extern NesSeats g_nes_seats;
++/* Zero-based seat with a player who is still here. */
++static inline int nes_seat_playing(int seat0) {
++    return seat0 >= 0 && seat0 < NES_LOGICAL_SEATS && (((g_nes_seats.present & ~g_nes_seats.left) >> seat0) & 1);
++}
++/* The first player still here: leads menus and stage entries. */
++static inline int nes_seat_first(void) {
++    for (int i = 0; i < NES_LOGICAL_SEATS; i++) if (nes_seat_playing(i)) return i;
++    return 0;
++}
++/* Places the health bars are laid out for: the highest seat in the match. */
++static inline int nes_seat_span(void) {
++    int n = 2;
++    for (int i = 2; i < NES_LOGICAL_SEATS; i++) if ((g_nes_seats.present >> i) & 1) n = i + 1;
++    return n;
++}
 +enum { NES_CHARACTER_AUTO, NES_CHARACTER_FIRST, NES_CHARACTER_SECOND };
 +/* One letter per seat: m (first character), p (second), - (nobody), such as
 + * "mp" or "mpm-p". At least two players; parse returns 0 and changes nothing

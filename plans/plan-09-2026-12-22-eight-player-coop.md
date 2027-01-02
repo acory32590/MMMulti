@@ -272,6 +272,23 @@ None.
 - **MM5's M-tanks:** separate together with the E-tanks, 2027-01-01.
 - **Difficulty:** unchanged, perhaps again after playtesting, 2027-01-01.
 
+## Choices to revisit
+
+Questions that came up while the code was written (from 2027-01-01). Each has the
+answer that was built, so nothing waits on them; the developer decides after
+playtesting whether to keep it.
+
+| # | Question | Built | Why |
+|---|---|---|---|
+| 1 | The bars' layout when seats are skipped, such as players 1, 3 and 6 | The highest player number present decides: 3-4 uses full-width bars, 5-8 half-width | A player's bar is always at the place of their number, so "P6" is where it is in any match |
+| 2 | Who takes part offline | Every player who has a device. With fewer than two, players 1 and 2 | Nothing to set up for two players; a third joins by choosing a device |
+| 3 | Who can use a pause menu on the shared screen | Only the player who opened it. Its player label is shown above it with three or more players | Eight people pressing buttons in one menu would fight over it |
+| 4 | Save states from a match with other players or characters | Refused, and nothing changes | Loading one would leave players without a character, or characters without a player |
+| 5 | The camera when the player at the edge of the group is defeated or withdraws | It moves to the new middle at the game's own scroll speed limit, or at once where the original does | Same as with two players; easing would be a new camera rule |
+| 6 | Labels when players stand on the same spot | They overlap; the lowest number is in front | Moving labels apart makes them point at the wrong character |
+| 7 | Where players start a stage | Side by side, 24 pixels apart, odd players to the left and even ones to the right of player 1 | All eight fit on the screen and can be told apart at once |
+| 8 | Who leads the menus and the stage select when player 1 isn't there | The lowest player number present | Somebody always can |
+
 ## Affected games
 
 All six.
@@ -299,4 +316,17 @@ game's implementation plan defines its own tests. All of them include:
 
 ## Outcome
 
-(Filled in afterwards.)
+**Chunk 1, the engine** (2027-01-01): seats for eight players everywhere, LAN rooms
+of eight. `recomp-net` keeps its spare seat for trades: a ninth seat was a smaller
+change than a new trade.
+
+**Chunk 2, Mega Man 2** (2027-01-02): two to eight players, offline and online.
+
+- A frame takes 1.65 ms with two players and 2.7 ms with eight, of 16.6 ms.
+- Eight copies of the program played one match on the developer's computer, with
+  a simulated connection (40 ms each way): the same state on all eight, at 59
+  frames a second.
+- The full Mega Man 2 checks (121) give the same results as before for one and
+  two players.
+- New: `tools/players_check.py` and `tools/online_players_check.py`;
+  `tools/teleporter_check.py` takes `--players`.

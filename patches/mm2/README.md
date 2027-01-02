@@ -56,6 +56,25 @@ build does not know the `order` field.
 | **Same mod names in every game:** "Slowdown reduction" (was "Reduce Slowdown"), "Slide" and "Charged Mega Buster" (were "… (from Mega Man 4)"), "No sprite flicker" (capitals). | their `manifest.toml` files | – |
 | **Player 2 Learner Mode removed:** MMMulti doesn't maintain it (developer, 2026-12-27). Netplay settings go to version 6. Co-op save states keep their layout (three reserved bytes), so ones made without Learner Mode still load. | its mod package, `mods/coop_plugin.c`, `src/mm2_coop.c`, `src/mm2_coop.h`, `src/mm2_coop_view.c`, `src/mm2_net.c`, `src/mm2_proto.c`, `README.md` | – |
 
+**Up to eight players** (plan 9, 2027-01-02). Every list of two players in
+`src/mm2_coop*.c` and the files around it now has eight places, and every "the
+other player" goes over all others. With two players nothing changes except the
+bars.
+
+- **Who plays** comes from the engine's list of players (`g_nes_seats`). The
+  co-op mod's "Player one character" option is gone; a saved one is ignored.
+- **Bars, labels and the boss's bar** are drawn between the background and the
+  sprites, so nothing dangerous is hidden behind them (`mm2_coop_hud_back`).
+  Places and labels are shared by all games: `coop_cue.h` in the nesrecomp patch.
+- **Camera:** with three or more players, the middle between the two outermost.
+- **"Wait for everyone"** and the teleporters need every living player who hasn't
+  withdrawn. The hint at a teleporter says who is missing ("WAIT FOR P3 P5");
+  with two players it still names the character.
+- **No sprite flicker** is always on in co-op.
+- **A player who left** an online match beams out and doesn't return.
+- Versions: netplay settings 7, co-op save-state record `CO22`. Older co-op save
+  states are refused.
+
 The transition fixes keep upstream's design: when one player changes rooms,
 the others move onto that player and copy their climbing or falling.
 
