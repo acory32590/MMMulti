@@ -1,9 +1,9 @@
 # 2026-12-22 — Eight-player co-op design
 
-**Status:** Draft, waiting for review. Written 2026-12-22 for four players;
-raised to **eight** for v1.0 on 2027-01-01 (developer). Split from plan 5
-(goals 4 and 5). Starts after plan 5b (the combined program), plan 6 (the co-op
-rules in every game) and plan 6b (Proto Man's Rush suits in MM6).
+**Status:** Reviewed against the v0.5 code and all questions answered by the
+developer, 2027-01-01; ready to start. Written 2026-12-22 for four players;
+raised to **eight** for v1.0 on 2027-01-01. Split from plan 5 (goals 4 and 5).
+The plans it waited for (5b, 6, 6b, 7 and 8) are done.
 
 Every port has 2-player co-op of the same design (plan 4): each player has a
 personal copy of the player-owned RAM, the game's world code runs once per
@@ -15,7 +15,8 @@ it produces one implementation plan per game.
 
 1. **Roster:** up to eight players, each choosing Mega Man or Proto Man
    (DESIGN.md, Features: Co-op, eight players). Several players can be the same
-   character.
+   character. Today only player 1's character can be chosen, and player 2 gets
+   the other one. See "Choosing a character".
 2. **Seats and input:** lobbies for up to eight players, online and on a local
    network, and up to eight on one computer with enough controllers. The
    launcher gets a button for each player. See "Design"; the engine doesn't
@@ -32,17 +33,23 @@ it produces one implementation plan per game.
 5. **Netplay and save states:** each game's netplay settings record and
    co-op save-state records (plan 4, goal 4 table) grow by seat; versions
    bump.
-6. **P1–P8 labels** above each player, drawn in the compositor layer used by
-   No sprite flicker, so they use no NES sprite slots and can't desync
-   netplay.
-7. **Separate E-tanks in every game,** as MM2's co-op option (developer,
-   2026-12-27; left out of plan 6).
+6. **P1–P8 labels** above each player with three or more players, drawn in the
+   compositor layer used by No sprite flicker, so they use no NES sprite slots
+   and can't desync netplay.
+7. **Separate E-tanks in MM3 to MM6,** as MM2's co-op option (developer,
+   2026-12-27; left out of plan 6). See "Separate tanks".
 8. **Settle MM1's netplay test items** (PLANS.md): 5 (`coop/net_admission`,
    recovery after a refused online join) and 10 (`coop/net_seat`, online
    co-op over LAN with lag).
 9. **Speed with eight players.** Every added player is one more step of the
    game's player code each frame. Online, rollback repeats several frames at
-   once, so that cost is multiplied. Measure it early, on one game.
+   once, so that cost is multiplied. Measure it early, on one game. See "First
+   speed measurement".
+10. **A match goes on when a player leaves.** Today one player leaving ends it
+   for everyone. See "When a player leaves".
+11. **Pause menus and teleporter hints** work with more than two players: each
+   game's co-op menu code has two seats, and MM2's hint names the character to
+   join ("JOIN PROTO MAN"), which isn't enough when several players share one.
 
 ## Non-goals
 
@@ -59,9 +66,9 @@ four today.
 | Part | Limit today | Where |
 |---|---|---|
 | Co-op code in every game | **2** | the six ports (goal 3) |
-| Players the engine reads controls for | 2 as built, at most **4** | `CYC_INPUT_PLAYERS`, `cyc_input.h` |
+| Players the engine reads controls for | 2 as built, at most **4** | `CYC_INPUT_PLAYERS`, `cyc_input.h`; `NESRECOMP_INPUT_SEATS`, `logical_input.h` |
 | Players in an online match | at most **4** | `nes_netplay.c`, `cyc_net.c` |
-| LAN and Direct Join rooms | **2** as used, **4** in the newer kind | `RNET_LAN_ROOM_MAX`, `lan_room.h` |
+| LAN and Direct Join rooms | **4** seats: 2 players and a spare seat for trades | `RNET_LAN_ROOM_MAX`, `lan_room.h`; also written as a plain 4 in `rnet_lan_room.c` and `recomp_netplay_host.c` |
 | Online lobbies and rollback | **8** | `RNET_LOBBY_MAX_PLAYERS`, `RNET_RB_MAX_SLOTS` |
 | Controllers on one computer | **8** | `CYC_INPUT_MAX_PADS` |
 | Launcher's players and lobby rows | **8** | `RECOMP_LAUNCHER_MAX_PLAYERS` |
@@ -72,6 +79,19 @@ four today.
   The developer agreed to change it (2027-01-01). It needs a patch of its own in
   `patches/`, and `tools/check_pins.py` and `docs/building.md` must know it.
 - Eight is also the most `recomp-net` allows, so v1.0 uses all of it.
+- **LAN seat trades:** the newer rooms can't trade two taken seats, so MMMulti
+  opens each room with one seat nobody sees and trades through it (plan 8, chunk
+  4). Eight players would need a ninth seat. Since `recomp-net` is changed
+  anyway, add a real trade there and remove the spare seat.
+
+### First speed measurement
+
+2027-01-01, `tools/shared_view_check.py`'s start-up with a stage chosen, hidden
+window, on the developer's computer: a frame takes about 1 to 2 ms, and a second
+player adds up to about 0.35 ms. The runs differ by about as much, so this is a
+rough size, not a result per game. Eight players should fit in a frame's 16.6 ms
+offline. Online, rollback repeats several frames within one, so that is the part
+to test first.
 
 ## Design
 
@@ -111,6 +131,8 @@ Odd players are in the top row and even players in the bottom row, where player
 - **5 to 8 players:** bars are half as wide, for everyone.
 - **The number of players in the match decides the size,** not how many are alive,
   so the bars don't change size during a stage.
+- **Height, as today:** the top row starts 20 pixels from the top and the bottom
+  row 96, in all six games.
 
 Positions in the original 256-pixel picture, from the left:
 
@@ -130,11 +152,81 @@ still be behind the bars: list them per game.
 
 ### Telling players apart
 
-The label "P1" to "P8" stands above each character, and the same label above
-that player's health bar. There are only two characters, so several players look
-alike. The label above a half-width bar has 16 pixels of room, and the top row's
-bars start as little as 8 pixels from the top of the picture, so its lettering
-must be small: try it in MM2 first.
+**With three or more players,** the label "P1" to "P8" stands above each
+character, and the same label above that player's health bar. Two-player co-op
+has no labels. There are only two characters, so several players look alike.
+
+- **Above a character:** the label with a small down arrow under it. The arrow is
+  at most as wide as the label.
+- **Style:** pixel art like the games' own lettering.
+- **Behind the game's sprites,** like the bars: enemies, shots and moving
+  platforms are drawn over labels and arrows, so they never hide a danger.
+- **Above a bar:** no arrow. A half-width bar has 16 pixels of room and the top
+  row 20 pixels above it. MM2's co-op hint already has lettering of 5 by 7 pixels
+  a letter, so a label is 11 wide and fits.
+
+### Choosing a character
+
+- **Lobby:** a column named **Character**, with a button in each player's row
+  like Kick. It shows the character's 1-up life icon and switches between Mega
+  Man and Proto Man. Players can press only their own.
+- **On one computer:** the same button beside each player's button on the main
+  screen.
+- Odd players start as Mega Man and even players as Proto Man. This replaces the
+  co-op mods' "Player one character" option.
+- **The icons:** Mega Man's is read from the player's own ROM while the program
+  runs, because ROM graphics can't be in the repository or a release. Proto Man's
+  comes from the sprite sheet the program already has.
+- The choices are part of what every player in a room must agree on before the
+  match starts.
+
+### Camera and players far apart
+
+The camera follows the middle of the group, and everyone stays on one screen, as
+with two players. A player who stands still can therefore hold up the others.
+**Nothing is done about that for now:** it is to be playtested first (developer,
+2027-01-01).
+
+### Doors and teleporters
+
+- The "Room transitions" option's second choice becomes **"Wait for everyone"**,
+  and the first "Any player can lead".
+- Teleporters in the last stages need every player who is alive and hasn't
+  withdrawn.
+
+### When a player leaves
+
+- The others play on. The player who left disappears from the match, as if they
+  had withdrawn.
+- The match ends if the host leaves, or if only one player is left online.
+- Nobody can join or rejoin during a match in v1.0.
+- **To confirm first:** today `nes_netplay.c` ends the match as soon as any
+  player is silent for 1.5 seconds. Every computer must remove the player on the
+  same frame, and the guests are connected through the host. Whether `recomp-net`
+  can go on with fewer players hasn't been checked.
+
+### Separate tanks
+
+| Game | Today | With the option |
+|---|---|---|
+| MM1 | The game has no tanks | Nothing to do |
+| MM2 | Option "Separate E-tanks", on by default | Done |
+| MM3, MM4, MM6 | One shared stock of E-tanks | The same option |
+| MM5 | One shared stock of E-tanks, and one of M-tanks | The same option, for both kinds |
+
+With it on, a tank goes only to the player who picks it up, and only they can use
+it. Each player can carry as many as the game allows. Off is one shared stock, as
+now.
+
+### No sprite flicker
+
+Co-op turns it on in every game. MM1, MM2 and MM4 to MM6 have it on the Mods page.
+MM3 has "Remove sprite flicker" in the in-game menu, on by default, written for
+enemies: check that players, shots and items are covered, and add what is missing.
+
+### Difficulty
+
+Enemies and bosses stay as they are. This may change after playtesting.
 
 ## Approach
 
@@ -147,29 +239,15 @@ must be small: try it in MM2 first.
    input, netplay seat admission, the labels, and the engine limits above.
 4. **Test the risky parts early in MM2:** eight players' speed and rollback
    cost, and what eight characters and their shots do to one screen.
-5. Write one implementation plan per game, in the agreed order (open
-   question 1). Write the code for any number of players up to eight, not for
+   Include one player leaving.
+5. Write one implementation plan per game, in this order: **MM2, MM3, MM1, MM6,
+   MM4, MM5.** Games with similar co-op code are together, and the best tested of
+   each group is first. Write the code for any number of players up to eight, not for
    four first, so nothing is done twice.
 
 ## Open questions
 
-1. **Order of the games.** With plan 4's maturity ratings: MM2, then MM1
-   and MM5 (Partial), then MM4, MM6 and MM3 (Thin; MM3 last because of
-   question 2). *Recommendation:* this order.
-2. **Co-op requires No sprite flicker, but MM3 has none.** DESIGN.md makes
-   No sprite flicker a requirement of co-op, built first; no port enforces
-   it, and MM3 has no such feature (its widescreen has its own compositor,
-   `mm3_widescreen.c`). *Options:* (a) build No sprite flicker for MM3
-   before its work for more players, giving it the compositor layer for P1–P8
-   labels too; (b) exempt MM3 and draw its labels another way; (c) drop the
-   requirement everywhere. *Recommendation:* (a), so every game follows the
-   same rule.
-3. **Camera with eight players:** the shared view today keeps two players
-   in frame. With up to eight, the camera can't always fit everyone. *Options:*
-   (a) follow the group's average and limit how far apart players can get,
-   as with two; (b) follow the leader and pull stragglers along. To be
-   designed per game; the question is which to try first.
-   *Recommendation:* (a), the closest to how the games work now.
+None.
 
 ### Answered
 
@@ -180,7 +258,19 @@ must be small: try it in MM2 first.
 - **Sprites over the bars with two players too:** yes, as part of this plan,
   2027-01-01.
 - **Telling eight players apart:** a label above each character and above each
-  health bar, 2027-01-01.
+  health bar, 2027-01-01. Only with three or more players, with a small arrow
+  above characters, and behind the game's sprites.
+- **Order of the games:** MM2, MM3, MM1, MM6, MM4, MM5, 2027-01-01.
+- **No sprite flicker:** co-op turns it on in every game, and MM3's own setting is
+  extended, 2027-01-01.
+- **Camera:** the middle of the group, everyone on one screen, 2027-01-01.
+- **Idle players and stragglers:** nothing for now; playtest first, 2027-01-01.
+- **Doors and teleporters:** wait for everyone, 2027-01-01.
+- **A player leaving a match:** the others play on, 2027-01-01.
+- **Choosing a character:** each player, with a button in the lobby's "Character"
+  column, 2027-01-01.
+- **MM5's M-tanks:** separate together with the E-tanks, 2027-01-01.
+- **Difficulty:** unchanged, perhaps again after playtesting, 2027-01-01.
 
 ## Affected games
 
@@ -194,7 +284,16 @@ game's implementation plan defines its own tests. All of them include:
 - pictures with 2, 3, 4, 5 and 8 players, with and without weapons selected, and
   during a boss fight;
 - an enemy and a moving platform passing in front of the bars;
-- every label readable, above the characters and above the bars;
+- every label readable, above the characters and above the bars, and none with two
+  players; an enemy, a shot and a moving platform passing in front of a label;
+- every mix of characters, including eight of the same;
+- a player leaving, and the host leaving, in the middle of a stage, a room change
+  and a boss fight;
+- a teleporter and "Wait for everyone" with players alive, defeated and withdrawn;
+- an E-tank picked up by one player doesn't appear in another's menu;
+- a LAN room with eight players where two trade seats;
+- one player standing still while the others go on, by hand, to decide whether
+  something must be done;
 - the launcher with no, one and eight controllers: players 3 to 8 start
   disconnected, and an old settings file keeps players 1 and 2.
 

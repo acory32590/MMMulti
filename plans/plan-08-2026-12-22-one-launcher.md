@@ -1,10 +1,9 @@
 # 2026-12-22 — One launcher for six games
 
-**Status:** Goals 1-7 reworked 2027-01-01 from the developer's answers; both
-open questions answered the same day. The chunks
-are built as stacked PRs and tested by hand together at the end (developer,
-2027-01-01). Split from plan 5 (goals 3 and 6). The online fixes (goals
-8-12) were done first and are finished (PR #58, 2026-12-30).
+**Status:** Done 2027-01-01, released in v0.5. Internet lobbies with the new
+Controls and Ready buttons still need a test by hand. Goals 1-7 were reworked
+2027-01-01 from the developer's answers. Split from plan 5 (goals 3 and 6). The
+online fixes (goals 8-12) were done first (PR #58, 2026-12-30).
 
 Each port has its own recomp-ui launcher: ROM picker, mods, controls and
 settings for one game. MMMulti needs one launcher that picks the game first,
@@ -324,4 +323,6 @@ All six.
 
 ## Outcome
 
-(Filled in afterwards.)
+Done 2027-01-01. The five chunks are PRs #64 to #68, merged after the developer's
+hand test and released in v0.5. Goals 5 and 6 were dropped. **Still to test by
+hand:** an internet lobby with the Controls and Ready buttons, and chat.

@@ -28,8 +28,8 @@ You need your own ROM of each game you want to play. **No ROMs are included.**
   slide in 1 and 2. These need your own *Mega Man 4* ROM in
   the same folder.
 - **Conveniences:** save states, rewind, fast-forward, controller support and
-  quick weapon switching. Every game but *Mega Man 3* can also reduce sprite
-  flicker and slowdown.
+  quick weapon switching. Every game can also reduce sprite flicker and
+  slowdown.
 
 ## Goals
 
