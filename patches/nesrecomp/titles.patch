@@ -94,8 +94,27 @@ index a63eb2c..44878de 100644
          CONTENT "format_version = 1
  id = \"nesrecomp.twitch-chat\"
  version = \"1.0.0\"
+diff --git a/runner/cyc/cyc_core.h b/runner/cyc/cyc_core.h
+index 363fac4..9a424c0 100644
+--- a/runner/cyc/cyc_core.h
++++ b/runner/cyc/cyc_core.h
+@@ -181,11 +181,13 @@ void cyc_set_zapper(int x, int y, bool trigger);
+ void cyc_zapper_state(CycZapperState *out);
+ /* CPU cycles since power-on, including cycles taken by DMAs. */
+ uint64_t cyc_cycle_count(void);
+-/* Enhancement: 0 restores stock hardware timing; 1..262 adds blank lines
++/* Enhancement: 0 restores stock hardware timing; 1..CYC_EXTRA_SCANLINES_MAX adds blank lines
+  * before NMI, increasing the game's CPU budget at the host's usual frame
+  * rate. Audio clocks pause during those lines. Currently supported only on
+  * MMC1, UxROM and MMC3 boards. This changes console timing and is separate from stock parity.
+  * Set between frames. The selection and progress are saved in cycle states. */
++/* MMMulti: 262 is one frame's worth. Co-op with up to eight players needs more. */
++#define CYC_EXTRA_SCANLINES_MAX 786
+ bool cyc_extra_scanlines_supported(void);
+ unsigned cyc_extra_scanlines(void);
+ bool cyc_set_extra_scanlines(unsigned lines);
 diff --git a/runner/cyc/cyc_host.c b/runner/cyc/cyc_host.c
-index c5dcb56..0fb109f 100644
+index c5dcb56..e945671 100644
 --- a/runner/cyc/cyc_host.c
 +++ b/runner/cyc/cyc_host.c
 @@ -189,6 +189,8 @@
@@ -143,7 +162,59 @@ index c5dcb56..0fb109f 100644
              port = (uint8_t)(p[1]-'1'), p += 3;
              logical = *p == '=' ? 2 : 1;
          }
-@@ -580,10 +584,11 @@ static void input_tick(long frame) {
+@@ -564,6 +568,51 @@ static bool load_input(const char *path) {
+     return true;
+ }
+ 
++#if defined(NESRECOMP_NET) && !defined(CYC_ORACLE)
++/* MMMulti, --replay-test EVERY:LENGTH[:DIR]: what an online match does when it
++ * guessed a button wrong, on one computer. Every EVERY frames: save, play
++ * LENGTH frames with other buttons, go back, and play them again unseen and
++ * unheard, as a match replays them. With DIR the state
++ * before each of these goes to DIR/FRAME.bin, so that a run with LENGTH 0 shows
++ * what going back forgot (tools/replay_check.py). */
++#include "nes_rb_state.h"
++static long s_replay_every, s_replay_length, s_replay_left, s_replay_unseen, s_replay_base = -1;
++static void replay_test_unseen(bool unseen) {
++    cyc_audio_output_unobserved(CYC_AUDIO_UNOBSERVED_REPLAY, unseen && !cyc_session_audio_consumers());
++    cyc_picture_unobserved(CYC_PICTURE_UNOBSERVED_REPLAY, unseen);
++}
++static const char *s_replay_dir;
++static uint8_t *s_replay_image;
++static size_t s_replay_size;
++static bool replay_test_begin(long frame) {
++    if (!s_replay_left && s_replay_unseen && !--s_replay_unseen) replay_test_unseen(false);
++    if (s_replay_left || !s_replay_every || frame % s_replay_every || frame == s_replay_base || frame < 60) return true;
++    size_t n;
++    nes_rb_state_invalidate();
++    const uint8_t *image = nes_rb_state_image(&n);
++    uint8_t *copy = image ? (uint8_t *)realloc(s_replay_image, n) : NULL;
++    if (!copy) return false;
++    memcpy(copy, image, n); s_replay_image = copy; s_replay_size = n; s_replay_base = frame; s_replay_left = s_replay_length;
++    if (s_replay_dir) {
++        char path[1024]; snprintf(path, sizeof path, "%s/%06ld.bin", s_replay_dir, frame);
++        FILE *f = fopen(path, "wb");
++        if (!f) return false;
++        fwrite(copy, 1, n, f); fclose(f);
++    }
++    return true;
++}
++static void replay_test_input(long frame) {
++    uint8_t other[NES_LOGICAL_SEATS];
++    for (int i = 0; i < NES_LOGICAL_SEATS; i++) {
++        uint32_t r = (uint32_t)(frame / 4 * 7919 + i * 104729 + 1) * 2654435761u; r ^= r >> 15;
++        other[i] = (uint8_t)((r & 0xC0) | (r & 0x100 ? 1 : r & 0x200 ? 2 : 0) | (r & 0xC00 ? 0 : 8) | (r & 0xF000 ? 0 : 0x10));
++    }
++    cyc_session_logical_input(other, NES_LOGICAL_SEATS);
++    uint8_t pads[2] = {other[0], other[1]};
++    cyc_session_input(pads); cyc_set_controller(0, pads[0]); cyc_set_controller(1, pads[1]);
++}
++#endif
++
+ static void input_tick(long frame) {
+     while (input_next < input_count && input_steps[input_next].frame <= frame) {
+         const InputStep *st = &input_steps[input_next];
+@@ -580,10 +629,11 @@ static void input_tick(long frame) {
      }
      uint8_t buttons[2] = {input_held[0], input_held[1]};
  #ifndef CYC_ORACLE
@@ -159,7 +230,7 @@ index c5dcb56..0fb109f 100644
      cyc_session_input(buttons);
  #endif
      cyc_set_controller(0, buttons[0]);
-@@ -631,12 +636,12 @@ bool cyc_host_window_replay(long frame, uint8_t *buttons, size_t count)
+@@ -631,12 +681,12 @@ bool cyc_host_window_replay(long frame, uint8_t *buttons, size_t count)
          } else if (!input_steps[input_next].logical) input_held[input_steps[input_next].port] = input_steps[input_next].buttons;
          ++input_next;
      }
@@ -174,7 +245,7 @@ index c5dcb56..0fb109f 100644
  }
  /* ---- the FDS HLE tier: requests, capability facts, the plan ---- */
  static NesFdsHleRequest hle_req;
-@@ -1094,6 +1099,24 @@ bool cyc_game_image_accepted(uint32_t prg_hash) {
+@@ -1094,6 +1144,24 @@ bool cyc_game_image_accepted(uint32_t prg_hash) {
      return false;
  }
  
@@ -199,7 +270,7 @@ index c5dcb56..0fb109f 100644
  #ifdef CYC_ORACLE
  int main(int argc, char **argv) {
  #else
-@@ -1139,6 +1162,7 @@ static int host_main(int argc, char **argv) {
+@@ -1139,6 +1207,7 @@ static int host_main(int argc, char **argv) {
      cyc_ring_dump_at_exit_from_env();
  #endif
  #endif
@@ -207,7 +278,7 @@ index c5dcb56..0fb109f 100644
      for (int i = 1; i < argc; i++) {
          if (!strcmp(argv[i], "--spam") && i + 2 < argc) {
              spam_page = atoi(argv[++i]);
-@@ -1164,6 +1188,19 @@ static int host_main(int argc, char **argv) {
+@@ -1164,6 +1233,29 @@ static int host_main(int argc, char **argv) {
          }
          else if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
          else if (!strcmp(argv[i], "--headless")) headless = true;
@@ -224,10 +295,40 @@ index c5dcb56..0fb109f 100644
 +            }
 +            s_left_at[p - 1] = f;
 +        }
++#if defined(NESRECOMP_NET) && !defined(CYC_ORACLE)
++        else if (!strcmp(argv[i], "--replay-test") && i + 1 < argc) {
++            int used = 0; const char *value = argv[++i];
++            if (sscanf(value, "%ld:%ld%n", &s_replay_every, &s_replay_length, &used) != 2 || s_replay_every < 1 ||
++                s_replay_length < 0 || (value[used] && value[used] != ':')) {
++                fprintf(stderr, "--replay-test: EVERY:LENGTH[:DIR]\n"); return 2;
++            }
++            if (value[used]) s_replay_dir = value + used + 1;
++        }
++#endif
          else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]), frames_given = headless = true;
  #ifndef CYC_ORACLE
          else if (!strcmp(argv[i], "--zapper-port") && i + 1 < argc) {
-@@ -1784,7 +1821,20 @@ session_restart:
+@@ -1183,8 +1275,8 @@ static int host_main(int argc, char **argv) {
+         else if (!strcmp(argv[i], "--extra-scanlines") && i + 1 < argc) {
+             char *end;
+             long value = strtol(argv[++i], &end, 10);
+-            if (!argv[i][0] || *end || value < 0 || value > 262) {
+-                fprintf(stderr, "--extra-scanlines: 0..262\n"); return 2;
++            if (!argv[i][0] || *end || value < 0 || value > CYC_EXTRA_SCANLINES_MAX) {
++                fprintf(stderr, "--extra-scanlines: 0..%d\n", CYC_EXTRA_SCANLINES_MAX); return 2;
+             }
+             extra_scanlines = (int)value;
+         }
+@@ -1411,7 +1503,7 @@ session_restart:
+                         "            [--fds-hle auto-swap,fast-load|all|off] [--realtime]\n"
+                         "       [--save-state F:FILE] [--load-state FILE] [--mods-root DIR]\n"
+                         "       [--region ntsc|pal] (game default, or NES 2.0 header)\n"
+-                        "       [--extra-scanlines N] MMC1/UxROM/MMC3 CPU budget enhancement, 0..262 (0: stock)\n"
++                        "       [--extra-scanlines N] MMC1/UxROM/MMC3 CPU budget enhancement, 0..786 (0: stock)\n"
+                         "       [--zapper-port N] [--zapper-input FILE] FRAME X Y TRIGGER schedule\n"
+                         "       window: [--pause-unfocused] [--config FILE]\n"
+ #if NESRECOMP_DEBUG_TCP && defined(CYC_WITH_SDL)
+@@ -1784,7 +1876,20 @@ session_restart:
          }
  #endif
          if(result==3)result=net_error[0]?2:0;
@@ -248,7 +349,37 @@ index c5dcb56..0fb109f 100644
          return saves_ok?result:2;
      }
  #else
-@@ -2194,6 +2244,30 @@ session_restart:
+@@ -1916,6 +2021,12 @@ session_restart:
+         if (barcode && frame==barcode_frame) cyc_scan_barcode(barcode,barcode_speed);
+         if (spam_page >= 0) cyc_set_controller(0, acccoin_spam_tick(&spam, cyc_cpu_ram(), stdout));
+         else if (acccoin) cyc_set_controller(0, acccoin_driver_tick(&drv, cyc_cpu_ram()));
++#if defined(NESRECOMP_NET) && !defined(CYC_ORACLE)
++        else if (!online && s_replay_every) {
++            if (!replay_test_begin(frame)) { fprintf(stderr, "--replay-test: cannot save the state\n"); return 2; }
++            if (s_replay_left) replay_test_input(frame); else input_tick(frame);
++        }
++#endif
+         else if(!online)input_tick(frame);
+         cyc_trace_file = (trace_f && frame == trace_frame) ? trace_f : NULL;
+ #ifdef CYC_ORACLE
+@@ -1971,6 +2082,16 @@ session_restart:
+         if(online)cyc_net_finish();
+ #endif
+ #ifndef CYC_ORACLE
++#ifdef NESRECOMP_NET
++        if (!online && s_replay_left) {
++            cyc_ring_host_frame_end(host_wait_ns, true); frame++;
++            if (!--s_replay_left) {
++                if (!nes_rb_state_load(s_replay_image, s_replay_size)) { fprintf(stderr, "--replay-test: cannot go back\n"); return 2; }
++                frame = s_replay_base; s_replay_unseen = s_replay_length + 1; replay_test_unseen(true);
++            }
++            continue;
++        }
++#endif
+         if(replay){cyc_ring_host_frame_end(host_wait_ns,true);frame=(long)cyc_ring_frame;next_frame=wall_seconds();continue;}
+ #endif
+         if (state_out && frame == state_frame) {
+@@ -2194,6 +2315,30 @@ session_restart:
      return 0;
  }
  
@@ -279,7 +410,7 @@ index c5dcb56..0fb109f 100644
  #ifndef CYC_ORACLE
  int main(int argc, char **argv)
  {
-@@ -2201,7 +2275,12 @@ int main(int argc, char **argv)
+@@ -2201,7 +2346,12 @@ int main(int argc, char **argv)
      /* Capture even failures in argument parsing, settings or launcher setup. */
      cyc_diagnostics_startup();
  #endif
@@ -519,7 +650,7 @@ index 66f761c..c0e59fb 100644
  #ifdef __cplusplus
  }
 diff --git a/runner/cyc/cyc_mod.c b/runner/cyc/cyc_mod.c
-index 1334507..2ec6853 100644
+index 1334507..b5f3eda 100644
 --- a/runner/cyc/cyc_mod.c
 +++ b/runner/cyc/cyc_mod.c
 @@ -91,7 +91,6 @@ void cyc_mod_clear_rom_read_overrides(void)
@@ -530,13 +661,15 @@ index 1334507..2ec6853 100644
  /* The captured picture is whole: a frame's last pixel was written, or a save state's record was loaded.  Enabling
   * the capture, or loading a state saved without it, leaves it unset until the next frame completes: a compositor
   * then declines (the native picture is shown) instead of drawing over a stale or empty background. */
-@@ -121,12 +120,11 @@ static int load_background(const uint8_t *in,int length) {
+@@ -121,12 +120,12 @@ static int load_background(const uint8_t *in,int length) {
      return 1;
  }
  void cyc_render_capture_background(bool enabled) {
 -    if(enabled&&!background_registered){
+-        if(!nes_mod_register_savestate_hook("cyc.background",save_background,load_background)||
 +    if(enabled){   /* again each time: selecting another game drops it (nes_mod_savestate_truncate) */
-         if(!nes_mod_register_savestate_hook("cyc.background",save_background,load_background)||
++        /* MMMulti: a presentation record, or online peers that replayed a frame (unseen, so not captured) seem forked. */
++        if(!nes_mod_register_presentation_savestate_hook("cyc.background",save_background,load_background)||
             !nes_mod_register_savestate_validator("cyc.background",validate_background)) {
              fprintf(stderr,"[cyc presentation] cannot register background state\n");abort();
          }
@@ -560,7 +693,7 @@ index 4f90cfa..5026449 100644
   * and FDS drive state, compiled-view validity - bit for bit, so the game's
   * time line is exactly as if nothing ran. Hook sites do not fire and device
 diff --git a/runner/cyc/cyc_net.c b/runner/cyc/cyc_net.c
-index f13d924..6fde171 100644
+index f13d924..bec7e17 100644
 --- a/runner/cyc/cyc_net.c
 +++ b/runner/cyc/cyc_net.c
 @@ -18,7 +18,7 @@
@@ -572,6 +705,15 @@ index f13d924..6fde171 100644
  static bool s_replay,s_guest;
  static int s_width=256,s_offline_mode=-1,s_offline_width;
  static Uint64 s_tick_start;
+@@ -36,7 +36,7 @@ static void width_restore(void) {
+     cyc_video_apply_pending();s_offline_mode=-1;
+ }
+ static int timing_get(char *out,int cap){return snprintf(out,cap,"%d:%u",(int)cyc_region(),cyc_extra_scanlines());}
+-static int timing_apply(const char *v){int region;unsigned lines;char tail;if(sscanf(v,"%d:%u%c",&region,&lines,&tail)!=2||region!=(int)cyc_region()||lines>262)return 0;return cyc_set_extra_scanlines(lines);}
++static int timing_apply(const char *v){int region;unsigned lines;char tail;if(sscanf(v,"%d:%u%c",&region,&lines,&tail)!=2||region!=(int)cyc_region()||lines>CYC_EXTRA_SCANLINES_MAX)return 0;return cyc_set_extra_scanlines(lines);}
+ #ifdef NESRECOMP_NET_TEST_BOOT
+ /* Test target only: both peers independently verify one build-specific fixture.
+  * The production target never reads this environment variable or registers it. */
 @@ -60,7 +60,7 @@ void nes_runner_register_session_keys(void){
      if(!nes_netplay_session_has("vw"))nes_netplay_session_register("vw",width_get,width_apply,width_restore);
  }
@@ -1385,7 +1527,7 @@ index 79e882a..812b551 100644
   *   [Game]     ViewMode (a game's view modes, cyc_host_extras.h), then the
   *              game's own keys (CycSettingsGame)
 diff --git a/runner/cyc/cyc_state.c b/runner/cyc/cyc_state.c
-index 0385fc5..74621f0 100644
+index 0385fc5..9159ec5 100644
 --- a/runner/cyc/cyc_state.c
 +++ b/runner/cyc/cyc_state.c
 @@ -202,6 +202,9 @@ bool cyc_state_save(uint8_t **out, size_t *len, char *err, size_t err_len)
@@ -1398,6 +1540,15 @@ index 0385fc5..74621f0 100644
          chunk(&b, nes_mod_savestate_hook_presentation_at(i)?TAG('M','O','U','T'):TAG('M','O','D',' '), blob, MOD_ID_BYTES + (size_t)n);
      }
      free(blob);
+@@ -309,7 +312,7 @@ bool cyc_state_load(const uint8_t *data, size_t len, char *err, size_t err_len)
+             memcpy(&header, data, sizeof(header));
+             ok = header.version == 1u ? !ctime : sized(ctime, sizeof(timing));
+             if (ok && ctime) memcpy(&timing, ctime->data, sizeof(timing));
+-            ok = ok && timing.extra_scanlines <= 262 && timing.line <= 262 && timing.active <= 1 &&
++            ok = ok && timing.extra_scanlines <= CYC_EXTRA_SCANLINES_MAX && timing.line <= CYC_EXTRA_SCANLINES_MAX && timing.active <= 1 &&
+                  (!timing.extra_scanlines || cyc_extra_scanlines_supported()) &&
+                  (!timing.active || timing.line != 0) &&
+                  (timing.active || timing.line == 0) &&
 diff --git a/runner/cyc/cyc_tcp.c b/runner/cyc/cyc_tcp.c
 index 8a16a31..2e17c13 100644
 --- a/runner/cyc/cyc_tcp.c
@@ -2124,6 +2275,32 @@ index de18335..a55f51f 100644
  int cyc_widescreen_mode(const char *aspect)
  {
      if (aspect && !strcmp(aspect, "16-9")) return NES_VIDEO_16_9;
+diff --git a/runner/cyc/hw_internal.h b/runner/cyc/hw_internal.h
+index 53db36b..7533b8c 100644
+--- a/runner/cyc/hw_internal.h
++++ b/runner/cyc/hw_internal.h
+@@ -436,7 +436,7 @@ typedef struct {
+         uint64_t land_at[5];      /* pending $2001 mask, emphasis, $2005, $2006, $2001 fetch */
+         uint16_t land_value[5];
+         uint8_t  land_half;       /* $2005: the write was the second (Y) half */
+-        uint16_t extra;           /* scanlines added after 240 this frame (0-262) */
++        uint16_t extra;           /* scanlines added after 240 this frame */
+         uint8_t  vblank_done, vblank_suppress;
+         uint8_t  a12;             /* the A12 level last offered to the cartridge */
+         /* A background fetch puts the low address byte out one dot before
+diff --git a/runner/cyc/hw_machine.c b/runner/cyc/hw_machine.c
+index e9b6f2c..13628f4 100644
+--- a/runner/cyc/hw_machine.c
++++ b/runner/cyc/hw_machine.c
+@@ -1189,7 +1189,7 @@ void hw_zapper_pixel(int x, int y, uint16_t color)
+ }
+ bool cyc_set_extra_scanlines(unsigned lines)
+ {
+-    if (lines > 262 || (lines && !cyc_extra_scanlines_supported())) return false;
++    if (lines > CYC_EXTRA_SCANLINES_MAX || (lines && !cyc_extra_scanlines_supported())) return false;
+     hw_extra_timing.extra_scanlines = (uint16_t)lines;
+ #if NESRECOMP_PPU_NATIVE
+     /* The native picture service's deadlines include the added lines' APU
 diff --git a/runner/cyc/hw_ppu_native.inc b/runner/cyc/hw_ppu_native.inc
 index b871df8..9a1e4b9 100644
 --- a/runner/cyc/hw_ppu_native.inc

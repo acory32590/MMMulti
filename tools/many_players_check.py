@@ -14,7 +14,6 @@ waiter   A player who waits leaves the match: the others still wait, then go.
 leader   The leader leaves in the middle of a room change: the others arrive.
 walk     One of five walks off: the others stay where they are, and the walker
          stops at the edge of the shared view (in Mega Man 1, of the room).
-back     Two defeated players, and one who left: the two return at a checkpoint.
 alone    The only player alive leaves: the stage starts again for the others.
 
 The test only places the players and presses buttons. A case that passes
@@ -30,7 +29,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from boss_clear_check import at
+from boss_clear_check import at, route
 from port_checks import GAMES, ROMS, env
 
 CASES = ('exit-1', 'exit-3', 'wait-1234', 'wait-4132', 'missing', 'waiter', 'leader', 'walk-1', 'walk-3', 'alone')
@@ -40,6 +39,7 @@ class MM1:
     """A ladder up from screen 3 of Cut Man's stage."""
     log, poke, first = '--coop-report', '--coop-test-poke', 1
     wait, flags = ['--coop-wait-both', 'on'], []
+    mid = 12
     go, end, go_key, new, walk, wide = 1500, 2000, 'UP', 4, (942, 180), 160
     guard = {0x55: 255}
     dead = {0x6A: 0, 0x600: 244}
@@ -69,7 +69,41 @@ class MM1:
                     waiting=row['waiting'], gone=row['withdrawn'], lives=row['lives'], ready=row['ready'])
 
 
-PLAN = {'mm1': MM1}
+class MM6:
+    """The ladder up from screen 3 of stage 2, and the wide first room of that stage."""
+    log, poke, first = '--mm6-controls-log', '--mm6-coop-poke', 0
+    wait, flags = ['--coop-wait', 'both'], []
+    mid = 30        # the room change runs by then
+    go, end, go_key, new, walk, wide = 3060, 3560, 'UP', 4, (230, 180), 208
+    guard = {0xA2: 60}
+    dead = {0x3E5: 255}
+
+    @staticmethod
+    def lines(walking):
+        return [x for x in route('mm6', 'proto-fixture.route') if at(x) < 2800] + [
+            '2690 HOLD 0051 02', f'2690 HOLD 0684 {0 if walking else 3:02X}', '2810 UNHOLD 0051', '2810 UNHOLD 0684',
+            '2810 HOLD 03A8-03B5 00']
+
+    @staticmethod
+    def stand(x, y=116):
+        return {0x486: x & 255, 0x4CB: y}
+
+    @classmethod
+    def idle(cls, i):
+        return cls.stand((80, 128, 152, 176)[i])
+
+    @classmethod
+    def at_exit(cls):
+        return cls.stand(216, 24)
+
+    @staticmethod
+    def see(row):
+        c = row['coop']
+        return dict(x=[g * 256 + p[0] for g, p in zip(c['pages'], c['players'])], alive=c['alive'], hp=[p[2] for p in c['players']],
+                    leader=c['anchor'], failures=0, waiting=c['waiting'], gone=c['withdrawn'], lives=c['lives'], ready=c['ready'])
+
+
+PLAN = {'mm1': MM1, 'mm6': MM6}
 
 
 def play(a, game, case):
@@ -120,7 +154,7 @@ def play(a, game, case):
             order = [lead]
             if kind == 'leader':
                 leaver = lead
-                leave(lead, T + 12)
+                leave(lead, T + g.mid)
         else:
             flags += g.wait
         if kind == 'missing':

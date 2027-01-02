@@ -207,7 +207,7 @@ def cases(game):
 def energy(path, seat):
     """A player's own energy for the first weapon in Mega Man 6's save state."""
     data = path.read_bytes()
-    start = data.index(b'M6CD') + 17 + 320 * seat
+    start = data.index(b'M6C8') + 36 + 320 * seat
     return data[start + MM6.INDEX[0x689]]
 
 
@@ -278,6 +278,8 @@ def play(a, game, case, seat):
                 poke(last + 20, s, g.back)
         if g.away:
             poke(last + 20, seat, g.back)
+        elif a.players > 2:     # somebody walks to the item the boss left
+            lines += [f'{last + 10} {seat + 1}:RIGHT', f'{last + 130} {seat + 1}:-']
         for f in range(g.there - 60, last, 50):
             for s in guarded:
                 poke(f, s, g.shield)
@@ -317,7 +319,7 @@ def play(a, game, case, seat):
     else:
         goal = g.hall if case in ('back', 'lost') else g.room
         need(all(alive), 'both must be alive')
-        need(pages == [goal] * a.players and max(xs) - min(xs) <= 32, f'both must be together on screen {goal}')
+        need(pages == [goal] * a.players and max(xs) - min(xs) <= max(32, 24 * a.players), f'both must be together on screen {goal}')
         need(health[seat] >= OWN[seat] and (case != 'both' or health == list(OWN[:a.players])), 'lost their own health')
         need(case != 'back' or health[other] >= OWN[other], 'the partner lost their own health')
     if case in ('back', 'lost', 'lost-off'):

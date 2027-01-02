@@ -1,7 +1,7 @@
 """Play an online match with up to eight players on this PC.
 
 usage: python tools/online_players_check.py --exe build/mmmulti/MMMulti.exe --out DIR [--games mm2 ...]
-           [--players 8] [--net PROFILE] [--leave SEAT ...] [--vanish SEAT ...] [--freeze SEAT ...]
+           [--players 8] [--net PROFILE] [--guess-wrong N] [--leave SEAT ...] [--vanish SEAT ...] [--freeze SEAT ...]
 
 The host opens a local room, the others join, everyone sets their controls and
 is ready, and the match starts with co-op on. Player 1 chooses Proto Man and
@@ -10,6 +10,8 @@ then every player presses different buttons. All players must be in the same
 state after the same frame, and the game must run at full speed.
 --net simulates a connection (recomp-net's RNET_SIM_PROFILE), such as
 same-region, cross-country, transatlantic or wifi.
+--guess-wrong N makes every N-th guess of another player's buttons wrong, so
+that the players go back and replay frames all the time. Speed isn't judged then.
 --leave makes these players leave the match halfway; --vanish stops their
 program instead, as when a computer loses its connection; --freeze stops it for
 seven seconds. The others must play on, still in the same state, unless player 1
@@ -69,6 +71,7 @@ def check(exe, out, game, a, port):
                        *controls, *([f'shot:{here[role] / "room.png"}', 'wait:3'] if a.keep else []), 'netplay:ready']
         script += ['netplay:wait-start', 'wait:30', 'quit']
         procs[role] = start(here[role], script, None, TICKS, {
+            **({'NES_RB_FORCE_MISPREDICT': str(a.guess_wrong)} if a.guess_wrong else {}),
             **({'NESRECOMP_REPLAY_RECORD': '1'} if a.keep and i == 0 else {}),
             'NES_NET_TEST_INPUT': str(here[role] / 'presses.txt'), 'NES_NET_SHOT_TICK': str(DIGEST),
             'NES_NET_SHOT_PATH': str(here[role] / 'picture.png'),
@@ -114,7 +117,7 @@ def check(exe, out, game, a, port):
             rate = (DIGEST - PLAY) / (ran[DIGEST] - ran[PLAY])
             driver = re.findall(r'NETPLAY_DRIVER .*?episodes=(\d+).*?resim_ticks=(\d+) desyncs=(\d+)', log)
             seen.append(f'{role} {rate:.1f}' + (f' ({driver[-1][1]} replayed)' if driver else ''))
-            if rate < 0.97 * RATE and not leavers:
+            if rate < 0.97 * RATE and not leavers and not a.guess_wrong:
                 problems.append(f'{role} ran at {rate:.1f} frames a second')
             if driver and driver[-1][2] != '0':
                 problems.append(f'{role}: {driver[-1][2]} desyncs')
@@ -132,6 +135,7 @@ def main():
     ap.add_argument('--games', nargs='+', choices=ORDER, default=ORDER)
     ap.add_argument('--players', type=int, default=8, choices=range(2, 9))
     ap.add_argument('--net')
+    ap.add_argument('--guess-wrong', type=int, default=0)
     ap.add_argument('--leave', type=int, nargs='+', default=[])
     ap.add_argument('--vanish', type=int, nargs='+', default=[])
     ap.add_argument('--freeze', type=int, nargs='+', default=[])

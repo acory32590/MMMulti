@@ -2803,6 +2803,25 @@ index 570a807..d1f22e7 100644
      MM2_PART_PORTRAIT = 64, /* Proto Man portrait or weapon capsule colors */
      MM2_PART_PICKUP = 128,  /* weapon capsule uses the defeating player's palette */
  };
+diff --git a/src/mm2_ws_game.c b/src/mm2_ws_game.c
+index b56e21a..e54a4b4 100644
+--- a/src/mm2_ws_game.c
++++ b/src/mm2_ws_game.c
+@@ -645,8 +645,12 @@ static int game_save(uint8_t *data, int cap) {
+     g.sim_width = g_mm2_view_width;
+     g.sim_reset = (uint8_t)s_sim_reset;
+     g.scene = (uint8_t)mm2_scene_get();
+-    memcpy(g.dstate, s_dstate, sizeof g.dstate);
+-    memcpy(g.dtag, s_dtag, sizeof g.dtag);
++    /* MMMulti: in co-op these only say "seen before", and a restored game derives them again. Saved, they
++     * made online peers that replayed a frame look different. */
++    if (!mm2_coop_enabled()) {
++        memcpy(g.dstate, s_dstate, sizeof g.dstate);
++        memcpy(g.dtag, s_dtag, sizeof g.dtag);
++    }
+     g.e_active = (uint8_t)s_e.active; g.e_cam_lo = s_e.cam_lo; g.e_cam_hi = s_e.cam_hi; g.e_z2d = s_e.z2d; g.e_cam_set = s_e.cam_set; g.e_vcam = s_e.vcam;
+     memcpy(g.e_cx, s_e.cx, sizeof g.e_cx);
+     g.e_context_set=s_e.context_set;g.e_context_lo=s_e.context_lo;g.e_context_hi=s_e.context_hi;
 diff --git a/src/mm2_ws_sprites.c b/src/mm2_ws_sprites.c
 index 58638c8..bdd3aad 100644
 --- a/src/mm2_ws_sprites.c

@@ -301,6 +301,9 @@ playtesting whether to keep it.
 | 18 | Two groups waiting at two different exits ("Wait for everyone") | The first group waits out of sight; anyone at another exit is only held there | So somebody can always still walk to the exit the others wait at |
 | 19 | Everybody standing on one spot after a door or a ladder | Left as it is with two players: all arrive where the leader does | Spreading them out could push somebody into a pit or a wall |
 | 20 | Mega Man 1's start with three or more | Side by side on the nearest floor, which can be lower than the leader's (Cut Man's stage starts on a pile of blocks) | The pile has room for two |
+| 21 | Slowdown in Mega Man 6 with many players | With three or more the game always gets the extra processor time of "Slowdown reduction", whatever that option says, and with five or more three times as much | Without it eight players lose one frame in eight |
+| 22 | Arriving at a rematch boss with seven or eight | Players 7 and 8 share a spot with others, away from the boss | The boss lands on the right; the rest of the floor has room for six |
+| 23 | A very bad connection | The game pauses, two seconds at most, until a late correction is done | Before, the correction was dropped and the players' games drifted apart |
 
 ## Affected games
 
@@ -400,3 +403,19 @@ with separate E-tanks.
   is nothing to put back. The old test expects a later step.
 - **Net test item 10 is settled:** `tools/online_players_check.py` plays online
   co-op with a delayed connection in every game (`--net`).
+
+**Chunk 7, Mega Man 6** (2027-01-02): two to eight players, offline and online.
+
+- A frame takes 1.1 ms with two players and 1.5 ms with eight.
+- The original's processor was too slow for eight players: one game frame in
+  eight was lost. With more processor time it is at most 4 of 1340.
+- Found and fixed on the way, also wrong with two players before: during a rematch
+  boss's entrance only one player was shown.
+- **Online, games could drift apart** when a player's buttons arrived late and
+  frames had to be replayed. This concerned every game and existed before
+  plan 9. Both causes are fixed, and a third, harmless difference in Mega Man 2
+  no longer cancels corrections.
+- New checks: `tools/replay_check.py` (replays frames offline and compares
+  everything that is saved), and `--guess-wrong N` in
+  `tools/online_players_check.py`. Eight copies of Mega Man 6 stayed in
+  the same state while each replayed about 2,500 frames.
