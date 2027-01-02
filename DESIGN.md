@@ -58,9 +58,9 @@ A tick means it works in v0.1, apart from what the text says is still to come.
 | Done | Feature | What it adds |
 |:-------:|---------|--------------|
 | &#9745; | **Save states** | Save and load state at any point, and rewind. Remembering passwords (MM2–MM6) is an optional extra, not built. |
-| &#9745; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. In every game but MM3 (plan 9, open question 2). |
+| &#9745; | **Sprite-flicker / slowdown fixes** | Optional removal of the 8-sprites-per-scanline limit and lag frames. On the Mods page, or in the in-game menu in MM3. |
 | &#9745; | **Local co-op, two players** | Mega Man and Proto Man with independent health/weapons, in all six games; see [Co-op rules](#co-op-rules). |
-| &#9744; | **Co-op, eight players** | v1.0. Up to eight players with independent health/weapons. Every player chooses Mega Man or Proto Man, and each shows a "P1"–"P8" label with a down arrow above their head, in NES Mega Man pixel-art style. Requires the sprite-flicker fix to be on. Design: plan 9. |
+| &#9744; | **Co-op, eight players** | v1.0. Up to eight players with independent health/weapons. Every player chooses Mega Man or Proto Man. With three or more players, each shows a "P1"–"P8" label with a small down arrow above their head, in NES Mega Man pixel-art style, behind the game's own sprites. Turns the sprite-flicker fix on. Design: plan 9. |
 | &#9745; | **Netplay, two players** | Online co-op over a local network or the internet. Little tested between real computers. |
 | &#9744; | **Netplay, eight players** | v1.0. Lobbies for up to eight players. |
 | &#9744; | **Chaos Coop** | v2.0. Up to 50 players in one online lobby; see [Chaos Coop](#chaos-coop). |
